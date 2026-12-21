@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kadiragram — Rasmlar, Reels, hikoyalar</title>
-  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <!-- Toast Container -->
@@ -22,11 +22,11 @@
     <div class="auth-shell">
       <div class="auth-showcase">
         <div class="showcase-card card-back">
-          <img src="/uploads/posts/post_desert.jpg" alt="Qizilqum" />
+          <img data-backend-src="/uploads/posts/post_desert.jpg" alt="Qizilqum" />
           <div class="showcase-pill"><span class="showcase-icon" data-icon="compass"></span>#sayohat</div>
         </div>
         <div class="showcase-card card-front">
-          <img src="/uploads/posts/post_mountains.jpg" alt="Chimyon" />
+          <img data-backend-src="/uploads/posts/post_mountains.jpg" alt="Chimyon" />
           <div class="showcase-overlay">
             <div class="showcase-user">
               <span class="dot-live"></span> @azizbek
@@ -35,7 +35,7 @@
           </div>
         </div>
         <div class="showcase-card card-side">
-          <img src="/uploads/posts/post_night_city.jpg" alt="Toshkent" />
+          <img data-backend-src="/uploads/posts/post_night_city.jpg" alt="Toshkent" />
           <div class="showcase-pill"><span class="showcase-icon" data-icon="image"></span>Toshkent City</div>
         </div>
       </div>
@@ -52,8 +52,18 @@
             <h1 class="brand-wordmark">Kadiragram</h1>
           </div>
           <p class="auth-subtitle">
-            Email manzilingizni tasdiqlash kodi orqali xavfsiz kiring.
+            Google akkauntingiz yoki email tasdiqlash kodi orqali xavfsiz kiring.
           </p>
+
+          <a id="google-auth-link" class="btn btn-secondary btn-block" href="#">
+            <svg aria-hidden="true" viewBox="0 0 48 48" width="20" height="20">
+              <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-2 4.7-4.3 6.1l6.9 5.4c4-3.7 6.3-9.1 6.3-15.2z" />
+              <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.9-5.4c-1.8 1.2-4 1.9-6.6 1.9-5.1 0-9.4-3.4-11-8l-7.1 5.5C9.3 39.6 16.1 44 24 44z" />
+              <path fill="#FBBC05" d="M13 27.6c-.4-1.1-.7-2.3-.7-3.6s.2-2.5.7-3.6l-7.1-5.5C4.7 17.9 4 20.9 4 24s.7 6.1 1.9 9.1l7.1-5.5z" />
+              <path fill="#EA4335" d="M24 12.4c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6.5 29.5 4 24 4 16.1 4 9.3 8.4 5.9 14.9l7.1 5.5c1.6-4.6 5.9-8 11-8z" />
+            </svg>
+            Google bilan kirish
+          </a>
 
           <form id="otp-request-form" class="auth-form">
             <label class="field">
@@ -621,6 +631,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

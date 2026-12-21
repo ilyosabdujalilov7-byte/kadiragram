@@ -22,9 +22,21 @@
 ## Ishga tushirish
 - **`run.bat`** faylini ikki marta bosing **yoki** terminalda:
   ```bash
-  python -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+  python -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 3000
   ```
-- Kompyuterda oching: **`http://127.0.0.1:8000`**
-- Telefonda kompyuter bilan bir xil Wi-Fi tarmog'iga ulanib, kompyuterning IPv4 manzilini oching (masalan, **`http://192.168.1.10:8000`**). IPv4 manzilini Windows'da `ipconfig` buyrug'i orqali toping. Windows Firewall tarmoq orqali ulanishga ruxsat so'rasa, shaxsiy tarmoq uchun ruxsat bering.
+- Frontendni VS Code'da `index.html` faylidan **Go Live** orqali oching; u `frontend/index.html` dagi ilovaga yo'naltiradi.
+- Backend to'g'ridan-to'g'ri ochish uchun: **`http://localhost:3000`**
+- Google Cloud Console'da redirect URI sifatida `.env` dagi `GOOGLE_REDIRECT_URI` qiymatini aynan kiriting (lokal sozlama: `http://localhost:3000/auth/google/callback`).
+- Telefonda kompyuter bilan bir xil Wi-Fi tarmog'iga ulanib, kompyuterning IPv4 manzilini oching (masalan, **`http://192.168.1.10:3000`**). IPv4 manzilini Windows'da `ipconfig` buyrug'i orqali toping. Windows Firewall tarmoq orqali ulanishga ruxsat so'rasa, shaxsiy tarmoq uchun ruxsat bering.
 
 > `.env` faqat backend ishlayotgan kompyuter yoki hosting serverida o'qiladi; telefonga ko'chirish shart emas. Agar sayt hostingda ochilayotgan bo'lsa, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` va `SMTP_PASS` qiymatlarini hostingdagi backend environment sozlamalariga ham kiriting. `SESSION_SECRET` email yuborish uchun ishlatilmaydi.
+
+## Render va Google orqali kirish
+1. Render'da **New + → Blueprint** tanlab, repository'dagi `render.yaml` faylidan servis yarating. Deploy tugagach, Render bergan `https://<service>.onrender.com` manzilini oling.
+2. Google Cloud Console → **APIs & Services → Credentials** dagi OAuth 2.0 Web client'ga quyidagilarni qo'shing:
+   - Authorized JavaScript origin: `https://<service>.onrender.com`
+   - Authorized redirect URI: `https://<service>.onrender.com/auth/google/callback`
+3. `GOOGLE_CLIENT_ID` va `GOOGLE_CLIENT_SECRET` qiymatlarini Google Cloud OAuth client'dan oling; `render.yaml` boshqa maxfiy kalitlarni yaratadi. Render'dagi `RENDER_EXTERNAL_URL` callback manzilini avtomatik aniqlaydi.
+4. OAuth consent screen **Testing** holatida bo'lsa, Google akkauntingizni **Test users** ro'yxatiga kiriting. Aks holda Google orqali kirish bloklanishi mumkin.
+
+Lokal `.env` dagi `localhost:3000` redirect Render'da ishlatilmaydi. Deploy qilingandan keyin brauzerda `localhost` emas, Render bergan HTTPS domen ochilishi kerak.

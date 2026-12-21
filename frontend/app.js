@@ -3,6 +3,28 @@
 (() => {
   "use strict";
 
+  const LIVE_SERVER_PORTS = new Set(["5500", "5501", "5502", "5503", "5504", "5505", "5506", "5507", "5508", "5509"]);
+  const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port) ? "http://localhost:3000" : location.origin;
+
+  function backendUrl(path) {
+    return `${API_BASE_URL}${path}`;
+  }
+
+  function resolveBackendMedia(value) {
+    if (typeof value === "string" && value.startsWith("/uploads/")) {
+      return backendUrl(value);
+    }
+    if (Array.isArray(value)) {
+      return value.map(resolveBackendMedia);
+    }
+    if (value && typeof value === "object") {
+      Object.keys(value).forEach((key) => {
+        value[key] = resolveBackendMedia(value[key]);
+      });
+    }
+    return value;
+  }
+
   const ICONS = {
     home: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z"/></svg>`,
     search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7.2"/><path d="M20 20l-4.2-4.2"/></svg>`,
@@ -234,7 +256,7 @@
     if (options.body && !isFormData && !headers["Content-Type"]) {
       headers["Content-Type"] = "application/json";
     }
-    const resp = await fetch(path, {
+    const resp = await fetch(backendUrl(path), {
       ...options,
       headers,
       body: options.body && !isFormData && typeof options.body !== "string" ? JSON.stringify(options.body) : options.body,
@@ -260,7 +282,7 @@
         : data.detail;
       throw new Error(detail || "So'rovda xatolik yuz berdi.");
     }
-    return data;
+    return resolveBackendMedia(data);
   }
 
   let pendingOtpEmail = "";
@@ -458,8 +480,9 @@
   function connectWs() {
     disconnectWs();
     if (!state.token) return;
-    const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(state.token)}`);
+    const apiUrl = new URL(API_BASE_URL);
+    const proto = apiUrl.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(`${proto}//${apiUrl.host}/ws?token=${encodeURIComponent(state.token)}`);
     state.ws = ws;
 
     ws.onopen = () => {
@@ -2996,8 +3019,37 @@
     bindEvents();
     window.addEventListener("resize", updateBottomNavIndicator);
 
+    const googleAuthLink = $("#google-auth-link");
+    if (googleAuthLink) {
+      const authUrl = new URL("/api/auth/google", API_BASE_URL);
+      authUrl.searchParams.set("frontend_origin", location.origin);
+      googleAuthLink.href = authUrl.toString();
+    }
+    $$("[data-backend-src]").forEach((element) => {
+      element.src = backendUrl(element.dataset.backendSrc);
+    });
+
+    const googleAuthParams = new URLSearchParams(location.hash.slice(1));
+    const googleToken = googleAuthParams.get("google-auth");
+    const googleAuthError = googleAuthParams.get("google-auth-error");
+    if (googleToken || googleAuthError) {
+      history.replaceState(null, "", location.pathname + location.search);
+      if (googleToken) {
+        state.token = googleToken;
+        localStorage.setItem("pixgram_token", googleToken);
+      }
+    }
+
     if (!state.token) {
       showAuth();
+      if (googleAuthError) {
+        showToast(
+          googleAuthError === "cancelled"
+            ? "Google orqali kirish bekor qilindi."
+            : "Google orqali kirishda xatolik yuz berdi. Qayta urinib ko'ring.",
+          "alert",
+        );
+      }
       return;
     }
 

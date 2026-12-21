@@ -77,11 +77,16 @@
     </div>
     <h1>Kadiragram ilovasini ishga tushiring</h1>
     <p>
-      Siz loyiha papkasini Live Server (<code>:5500</code>) orqali ochdingiz.
-      <strong>Kadiragram</strong> ilovasi <strong>http://127.0.0.1:8000</strong> manzilida ishlaydi.
+      Live Server orqali ilovani ochish uchun backend serveri ham ishga tushgan bo'lishi kerak.
     </p>
-    <a class="btn" href="http://127.0.0.1:8000/">Kadiragram'ni ochish (8000)</a>
-    <code>run.bat faylini bosing yoki: python -m uvicorn backend.main:app --port 8000</code>
+    <a class="btn" href="frontend/index.html">Kadiragram'ni Live Server'da ochish</a>
+    <code>Avval run.bat faylini ishga tushiring, so'ng Go Live tugmasini bosing.</code>
   </div>
+  <script>
+    const appUrl = new URL("frontend/index.html", location.href);
+    appUrl.search = location.search;
+    appUrl.hash = location.hash;
+    location.replace(appUrl.href);
+  </script>
 </body>
 </html>
