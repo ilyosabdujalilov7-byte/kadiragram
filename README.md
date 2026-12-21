@@ -14,7 +14,7 @@
 - **Yopiq akkauntlar**: faqat tasdiqlangan obunachilar post va reelslarni ko'radi; obuna so'rovlarini Sozlamalardan boshqarish mumkin.
 
 ## Kirish haqida
-Email va parol faqat mavjud akkauntni tekshirish uchun ishlatiladi. Parol email orqali yuborilmaydi; xato email yoki parol bilan tizimga kirib bo'lmaydi.
+Email va Kadiragram akkaunti yaratilganda belgilangan parol bilan kiring. Gmail paroli yoki `.env` dagi `SMTP_PASS` login uchun ishlatilmaydi; `SMTP_PASS` faqat serverdan email yuboradi. Parol email orqali yuborilmaydi.
 
 Ulangan akkaunt qo'shishda ikkinchi akkaunt paroli faqat tekshiruv uchun ishlatiladi va bazaga yozilmaydi. Keyingi o'tishlar faqat oldindan ulangan akkauntlar uchun ruxsat etiladi.
 

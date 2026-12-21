@@ -577,7 +577,7 @@ def login(payload: LoginRequest):
         if not row or not verify_password(payload.password, row["password_hash"]):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Email yoki parol noto'g'ri.",
+                detail="Email yoki Kadiragram paroli noto'g'ri. Gmail/SMTP paroli bilan kirib bo'lmaydi.",
             )
         user = _serialize_user_stats(conn, row["id"], row["id"])
 
