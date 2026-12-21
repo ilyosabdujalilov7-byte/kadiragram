@@ -47,7 +47,7 @@ from .auth import (
     verify_password,
 )
 from .database import BASE_DIR, UPLOADS_DIR, get_db, init_db, utc_now_iso
-from .mailer import send_otp_email
+from .mailer import is_smtp_configured, send_otp_email
 from .models import (
     AccountLinkRequest,
     CommentCreateRequest,
@@ -55,6 +55,8 @@ from .models import (
     LoginRequest,
     OtpRequest,
     OtpVerifyRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
     ProfileUpdateRequest,
     normalize_filter,
 )
@@ -583,6 +585,128 @@ def login(payload: LoginRequest):
 
     token = create_token(row["id"], row["username"])
     return {"token": token, "user": user}
+
+
+@app.post("/api/auth/password-reset/request")
+def request_password_reset(payload: PasswordResetRequest):
+    if not is_smtp_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email orqali parol tiklash sozlanmagan. Serverdagi SMTP sozlamalarini tekshiring.",
+        )
+
+    email = payload.email
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+    expires_at = (now + timedelta(minutes=10)).isoformat()
+    code = f"{secrets.randbelow(900000) + 100000}"
+
+    with get_db() as conn:
+        conn.execute(
+            "DELETE FROM password_reset_codes WHERE created_at < ?",
+            ((now - timedelta(days=1)).isoformat(),),
+        )
+        recent_requests = conn.execute(
+            """
+            SELECT COUNT(*) FROM password_reset_codes
+            WHERE email = ? AND created_at > ?
+            """,
+            (email, (now - timedelta(minutes=15)).isoformat()),
+        ).fetchone()[0]
+        if recent_requests >= 3:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring.",
+            )
+
+        conn.execute(
+            "UPDATE password_reset_codes SET is_used = 1 WHERE email = ? AND is_used = 0",
+            (email,),
+        )
+        user = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        code_hash = hash_password(code) if user else ""
+        cur = conn.execute(
+            """
+            INSERT INTO password_reset_codes
+                (user_id, email, code_hash, attempts, is_used, expires_at, created_at)
+            VALUES (?, ?, ?, 0, 0, ?, ?)
+            """,
+            (user["id"] if user else None, email, code_hash, expires_at, now_iso),
+        )
+        reset_id = cur.lastrowid
+
+    if user:
+        mail_result = send_otp_email(email, code)
+        if mail_result.get("channel") == "error":
+            with get_db() as conn:
+                conn.execute(
+                    "UPDATE password_reset_codes SET is_used = 1 WHERE id = ?",
+                    (reset_id,),
+                )
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Parolni tiklash kodi emailga yuborilmadi. SMTP sozlamalarini tekshiring.",
+            )
+
+    return {
+        "ok": True,
+        "message": "Agar bu email Kadiragram akkauntiga ulangan bo'lsa, tiklash kodi yuborildi.",
+    }
+
+
+@app.post("/api/auth/password-reset/confirm")
+def confirm_password_reset(payload: PasswordResetConfirmRequest):
+    email = payload.email
+    now_iso = utc_now_iso()
+    reset_error: tuple[int, str] | None = None
+
+    with get_db() as conn:
+        user = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        reset = None
+        if user:
+            reset = conn.execute(
+                """
+                SELECT id, code_hash, attempts, expires_at
+                FROM password_reset_codes
+                WHERE user_id = ? AND email = ? AND is_used = 0
+                ORDER BY id DESC LIMIT 1
+                """,
+                (user["id"], email),
+            ).fetchone()
+
+        if not reset:
+            reset_error = (status.HTTP_400_BAD_REQUEST, "Kod noto'g'ri yoki muddati tugagan.")
+        elif reset["attempts"] >= 5:
+            conn.execute(
+                "UPDATE password_reset_codes SET is_used = 1 WHERE id = ?",
+                (reset["id"],),
+            )
+            reset_error = (status.HTTP_429_TOO_MANY_REQUESTS, "Kod uchun urinishlar tugadi. Yangi kod so'rang.")
+        elif reset["expires_at"] < now_iso:
+            conn.execute(
+                "UPDATE password_reset_codes SET is_used = 1 WHERE id = ?",
+                (reset["id"],),
+            )
+            reset_error = (status.HTTP_400_BAD_REQUEST, "Kod muddati tugagan. Yangi kod so'rang.")
+        elif not verify_password(payload.code, reset["code_hash"]):
+            conn.execute(
+                "UPDATE password_reset_codes SET attempts = attempts + 1 WHERE id = ?",
+                (reset["id"],),
+            )
+            reset_error = (status.HTTP_400_BAD_REQUEST, "Kod noto'g'ri yoki muddati tugagan.")
+        else:
+            conn.execute(
+                "UPDATE users SET password_hash = ? WHERE id = ?",
+                (hash_password(payload.new_password), user["id"]),
+            )
+            conn.execute(
+                "UPDATE password_reset_codes SET is_used = 1 WHERE email = ? AND is_used = 0",
+                (email,),
+            )
+
+    if reset_error:
+        raise HTTPException(status_code=reset_error[0], detail=reset_error[1])
+    return {"ok": True, "message": "Parol yangilandi. Endi yangi parol bilan kiring."}
 
 
 @app.get("/api/auth/accounts")

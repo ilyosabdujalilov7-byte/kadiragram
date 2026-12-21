@@ -229,6 +229,18 @@ def init_db() -> None:
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS password_reset_codes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                email TEXT NOT NULL COLLATE NOCASE,
+                code_hash TEXT NOT NULL DEFAULT '',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                is_used INTEGER NOT NULL DEFAULT 0,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
             CREATE TABLE IF NOT EXISTS app_migrations (
                 version TEXT PRIMARY KEY,
                 applied_at TEXT NOT NULL
@@ -245,6 +257,7 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_direct_messages_sender ON direct_messages(sender_id, recipient_id, id DESC);
             CREATE INDEX IF NOT EXISTS idx_direct_messages_recipient ON direct_messages(recipient_id, sender_id, id DESC);
             CREATE INDEX IF NOT EXISTS idx_email_otp_email ON email_otp_codes(email, created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_password_reset_email ON password_reset_codes(email, created_at DESC);
             """
         )
         user_columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}

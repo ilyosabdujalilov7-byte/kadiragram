@@ -69,6 +69,32 @@
               Kirish
             </button>
           </form>
+          <p id="password-reset-success" class="auth-success hidden"></p>
+          <button id="forgot-password-btn" type="button" class="link-btn">Parolni unutdingizmi?</button>
+          <form id="password-reset-request-form" class="auth-form hidden">
+            <p class="auth-subtitle">Akkauntingiz emailiga parolni tiklash kodi yuboramiz.</p>
+            <label class="field">
+              <span>Email manzilingiz</span>
+              <input id="password-reset-email" type="email" autocomplete="email" required />
+            </label>
+            <div id="password-reset-request-error" class="form-error hidden"></div>
+            <button id="password-reset-request-btn" type="submit" class="btn btn-primary btn-block">Tiklash kodini yuborish</button>
+            <button id="password-reset-cancel-btn" type="button" class="link-btn">Kirishga qaytish</button>
+          </form>
+          <form id="password-reset-confirm-form" class="auth-form hidden">
+            <p id="password-reset-code-info" class="auth-subtitle"></p>
+            <label class="field">
+              <span>6 xonali email kodi</span>
+              <input id="password-reset-code" type="text" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" required />
+            </label>
+            <label class="field">
+              <span>Yangi Kadiragram paroli</span>
+              <input id="password-reset-new-password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required />
+            </label>
+            <div id="password-reset-confirm-error" class="form-error hidden"></div>
+            <button id="password-reset-confirm-btn" type="submit" class="btn btn-primary btn-block">Parolni yangilash</button>
+            <button id="password-reset-change-email-btn" type="button" class="link-btn">Emailni o'zgartirish</button>
+          </form>
 
         </div>
       </div>

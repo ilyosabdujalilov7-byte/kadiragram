@@ -543,6 +543,13 @@ a:hover {
   line-height: 1.5;
 }
 
+.auth-success {
+  margin: 0;
+  color: var(--success);
+  font-size: 0.86rem;
+  text-align: center;
+}
+
 .auth-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;

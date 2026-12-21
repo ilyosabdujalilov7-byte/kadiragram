@@ -16,6 +16,8 @@
 ## Kirish haqida
 Email va Kadiragram akkaunti yaratilganda belgilangan parol bilan kiring. Gmail paroli yoki `.env` dagi `SMTP_PASS` login uchun ishlatilmaydi; `SMTP_PASS` faqat serverdan email yuboradi. Parol email orqali yuborilmaydi.
 
+Parol esdan chiqqan bo'lsa, kirish oynasidagi **Parolni unutdingizmi?** orqali email kodi bilan yangilash mumkin. Kod oddiy kirishda so'ralmaydi.
+
 Ulangan akkaunt qo'shishda ikkinchi akkaunt paroli faqat tekshiruv uchun ishlatiladi va bazaga yozilmaydi. Keyingi o'tishlar faqat oldindan ulangan akkauntlar uchun ruxsat etiladi.
 
 ## Ishga tushirish
@@ -23,8 +25,8 @@ Ulangan akkaunt qo'shishda ikkinchi akkaunt paroli faqat tekshiruv uchun ishlati
   ```bash
   python -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 3000
   ```
-- Backend'ni terminalda ishga tushiring, so'ng VS Code'da [`frontend/index.html`](frontend/index.html) faylidan **Open with Live Server** ni tanlang. Lokal frontend manzili `http://127.0.0.1:5500/frontend/index.html`, backend esa `http://localhost:3000` bo'ladi.
-- Backend to'g'ridan-to'g'ri ochish uchun: **`http://localhost:3000`**
+- Render'dagi akkauntingiz bilan ishlash uchun VS Code'da [`frontend/index.html`](frontend/index.html) faylidan **Open with Live Server** ni tanlang. Live Server frontend so'rovlarini `https://kadiragram.onrender.com` backendiga yuboradi.
+- Lokal backend va alohida lokal baza bilan ishlash uchun yuqoridagi buyruqni ishga tushirib **`http://localhost:3000`** manzilini oching. Lokal va Render bazalari alohida.
 - Telefonda kompyuter bilan bir xil Wi-Fi tarmog'iga ulanib, kompyuterning IPv4 manzilini oching (masalan, **`http://192.168.1.10:3000`**). IPv4 manzilini Windows'da `ipconfig` buyrug'i orqali toping. Windows Firewall tarmoq orqali ulanishga ruxsat so'rasa, shaxsiy tarmoq uchun ruxsat bering.
 
 ## Render'da ishga tushirish

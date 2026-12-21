@@ -4,10 +4,8 @@
   "use strict";
 
   const LIVE_SERVER_PORTS = new Set(["5500", "5501", "5502", "5503", "5504", "5505", "5506", "5507", "5508", "5509"]);
-  const localHostname = ["localhost", "127.0.0.1"].includes(location.hostname.toLowerCase());
-  const backendHostname = localHostname ? "localhost" : location.hostname;
   const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
-    ? `${location.protocol}//${backendHostname}:3000`
+    ? "https://kadiragram.onrender.com"
     : location.origin;
 
   function backendUrl(path) {
@@ -2324,6 +2322,7 @@
       e.preventDefault();
       const errBox = $("#login-error");
       errBox.classList.add("hidden");
+      $("#password-reset-success").classList.add("hidden");
       const btn = $("#login-btn");
       const email = $("#login-email-input").value.trim();
       const password = $("#login-password-input").value;
@@ -2337,6 +2336,90 @@
       } finally {
         btn.disabled = false;
         btn.textContent = "Kirish";
+      }
+    });
+
+    $("#forgot-password-btn").addEventListener("click", () => {
+      $("#login-form").classList.add("hidden");
+      $("#forgot-password-btn").classList.add("hidden");
+      $("#password-reset-success").classList.add("hidden");
+      $("#login-error").classList.add("hidden");
+      $("#password-reset-request-error").classList.add("hidden");
+      $("#password-reset-email").value = $("#login-email-input").value.trim();
+      $("#password-reset-request-form").classList.remove("hidden");
+    });
+
+    $("#password-reset-cancel-btn").addEventListener("click", () => {
+      $("#password-reset-request-form").classList.add("hidden");
+      $("#login-form").classList.remove("hidden");
+      $("#forgot-password-btn").classList.remove("hidden");
+    });
+
+    $("#password-reset-request-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const error = $("#password-reset-request-error");
+      const button = $("#password-reset-request-btn");
+      error.classList.add("hidden");
+      button.disabled = true;
+      button.textContent = "Yuborilmoqda...";
+      try {
+        const result = await api("/api/auth/password-reset/request", {
+          method: "POST",
+          body: { email: $("#password-reset-email").value.trim() },
+        });
+        $("#password-reset-code-info").textContent = result.message;
+        $("#password-reset-request-form").classList.add("hidden");
+        $("#password-reset-confirm-error").classList.add("hidden");
+        $("#password-reset-confirm-form").classList.remove("hidden");
+      } catch (err) {
+        error.textContent = err.message;
+        error.classList.remove("hidden");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Tiklash kodini yuborish";
+      }
+    });
+
+    $("#password-reset-change-email-btn").addEventListener("click", () => {
+      $("#password-reset-confirm-form").classList.add("hidden");
+      $("#password-reset-request-form").classList.remove("hidden");
+      $("#password-reset-code").value = "";
+      $("#password-reset-new-password").value = "";
+    });
+
+    $("#password-reset-confirm-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const error = $("#password-reset-confirm-error");
+      const button = $("#password-reset-confirm-btn");
+      error.classList.add("hidden");
+      button.disabled = true;
+      button.textContent = "Yangilanmoqda...";
+      try {
+        const email = $("#password-reset-email").value.trim();
+        await api("/api/auth/password-reset/confirm", {
+          method: "POST",
+          body: {
+            email,
+            code: $("#password-reset-code").value.trim(),
+            new_password: $("#password-reset-new-password").value,
+          },
+        });
+        $("#password-reset-confirm-form").classList.add("hidden");
+        $("#login-form").classList.remove("hidden");
+        $("#forgot-password-btn").classList.remove("hidden");
+        $("#login-email-input").value = email;
+        $("#login-password-input").value = "";
+        $("#password-reset-code").value = "";
+        $("#password-reset-new-password").value = "";
+        $("#login-error").classList.add("hidden");
+        $("#password-reset-success").textContent = "Parol yangilandi. Endi yangi parol bilan kiring.";
+        $("#password-reset-success").classList.remove("hidden");
+      } catch (err) {
+        error.textContent = err.message;
+        error.classList.remove("hidden");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Parolni yangilash";
       }
     });
 

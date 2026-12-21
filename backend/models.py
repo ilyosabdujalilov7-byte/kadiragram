@@ -49,6 +49,31 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class PasswordResetRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=120)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        clean = value.strip().lower()
+        if "@" not in clean or "." not in clean.split("@")[-1]:
+            raise ValueError("Email manzil noto'g'ri kiritilgan.")
+        return clean
+
+
+class PasswordResetConfirmRequest(PasswordResetRequest):
+    code: str = Field(min_length=6, max_length=6)
+    new_password: str = Field(min_length=6, max_length=128)
+
+    @field_validator("code")
+    @classmethod
+    def validate_code(cls, value: str) -> str:
+        digits = value.strip()
+        if not digits.isdigit() or len(digits) != 6:
+            raise ValueError("Tasdiqlash kodi 6 ta raqamdan iborat bo'lishi kerak.")
+        return digits
+
+
 class AccountLinkRequest(BaseModel):
     email: str = Field(min_length=5, max_length=120)
     password: str = Field(min_length=1, max_length=128)
