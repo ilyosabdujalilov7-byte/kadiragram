@@ -482,6 +482,10 @@ def _render_external_origin() -> Optional[str]:
 
 
 def _google_callback_origin() -> Optional[str]:
+    render_origin = _render_external_origin()
+    if render_origin:
+        return render_origin
+
     redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
     parsed = urlsplit(redirect_uri)
     if (
@@ -504,13 +508,7 @@ def _google_oauth_settings() -> tuple[str, str, str, str]:
     session_secret = os.environ.get("SESSION_SECRET", "").strip()
     render_origin = _render_external_origin()
     if render_origin:
-        configured_redirect = urlsplit(redirect_uri)
-        if (
-            not redirect_uri
-            or not configured_redirect.hostname
-            or (configured_redirect.hostname or "").lower() in {"localhost", "127.0.0.1", "::1"}
-        ):
-            redirect_uri = f"{render_origin}/auth/google/callback"
+        redirect_uri = f"{render_origin}/auth/google/callback"
 
     settings = (client_id, client_secret, redirect_uri, session_secret)
     if not all(settings):
