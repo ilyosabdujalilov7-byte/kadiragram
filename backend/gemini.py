@@ -4,12 +4,16 @@ import urllib.error
 import urllib.request
 
 
-def send_otp_email(to_email: str, otp_code: str) -> None:
+def send_otp_email(to_email: str, otp_code: str) -> dict:
     api_key = os.getenv("RESEND_API_KEY", "").strip()
     email_from = os.getenv("EMAIL_FROM", "onboarding@resend.dev").strip()
 
     if not api_key:
-        raise RuntimeError("RESEND_API_KEY topilmadi")
+        return {
+            "ok": False,
+            "channel": "error",
+            "error": "RESEND_API_KEY topilmadi",
+        }
 
     payload = {
         "from": email_from,
@@ -31,9 +35,28 @@ def send_otp_email(to_email: str, otp_code: str) -> None:
 
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
+            body = resp.read().decode("utf-8", errors="ignore")
             if resp.status not in (200, 201, 202):
-                body = resp.read().decode("utf-8", errors="ignore")
-                raise RuntimeError(f"Resend xatosi ({resp.status}): {body}")
+                return {
+                    "ok": False,
+                    "channel": "error",
+                    "error": f"Resend xatosi ({resp.status}): {body}",
+                }
+            return {
+                "ok": True,
+                "channel": "resend",
+                "response": body,
+            }
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", errors="ignore")
-        raise RuntimeError(f"Resend HTTP {e.code}: {body}") from e
+        return {
+            "ok": False,
+            "channel": "error",
+            "error": f"Resend HTTP {e.code}: {body}",
+        }
+    except Exception as e:
+        return {
+            "ok": False,
+            "channel": "error",
+            "error": str(e),
+        }
