@@ -36,7 +36,8 @@
 2. Google Cloud Console → **APIs & Services → Credentials** dagi OAuth 2.0 Web client'ga quyidagilarni qo'shing:
    - Authorized JavaScript origin: `https://<service>.onrender.com`
    - Authorized redirect URI: `https://<service>.onrender.com/auth/google/callback`
-3. `GOOGLE_CLIENT_ID` va `GOOGLE_CLIENT_SECRET` qiymatlarini Google Cloud OAuth client'dan oling; `render.yaml` boshqa maxfiy kalitlarni yaratadi. Render'dagi `RENDER_EXTERNAL_URL` callback manzilini avtomatik aniqlaydi.
+3. `GOOGLE_CLIENT_ID` va `GOOGLE_CLIENT_SECRET` qiymatlarini Google Cloud OAuth client'dan oling; `render.yaml` SMTP foydalanuvchisi/parolini so'raydi va boshqa maxfiy kalitlarni yaratadi. Render'dagi `RENDER_EXTERNAL_URL` callback manzilini avtomatik aniqlaydi.
 4. OAuth consent screen **Testing** holatida bo'lsa, Google akkauntingizni **Test users** ro'yxatiga kiriting. Aks holda Google orqali kirish bloklanishi mumkin.
 
 Lokal `.env` dagi `localhost:3000` redirect Render'da ishlatilmaydi. Deploy qilingandan keyin brauzerda `localhost` emas, Render bergan HTTPS domen ochilishi kerak.
+Telefonda lokal Go Live ishlatilsa, frontend backend'ga kompyuterning LAN IP manzili orqali ulanadi; `.env` esa backend ishlayotgan kompyuterda qoladi. Lokal Google callback telefon uchun ishlamaydi, shuning uchun telefonda Google bilan kirish uchun Render HTTPS manzilini oching.

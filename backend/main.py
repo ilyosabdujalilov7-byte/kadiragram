@@ -52,7 +52,7 @@ from .auth import (
     verify_password,
 )
 from .database import BASE_DIR, UPLOADS_DIR, get_db, init_db, utc_now_iso
-from .gemini import send_otp_email
+from .mailer import send_otp_email
 from .models import (
     CommentCreateRequest,
     DirectMessageCreateRequest,
@@ -557,9 +557,12 @@ def _google_frontend_origin(frontend_origin: Optional[str], request: FastAPIRequ
         port = None
     if (
         parsed.scheme == "http"
-        and (parsed.hostname or "").lower() in {"localhost", "127.0.0.1"}
         and port is not None
         and 5500 <= port <= 5509
+        and (
+            (parsed.hostname or "").lower() in {"localhost", "127.0.0.1"}
+            or (parsed.hostname or "").lower() == (request.url.hostname or "").lower()
+        )
     ):
         return origin
     raise HTTPException(status_code=400, detail="Frontend manzili ruxsat etilmagan.")
@@ -582,6 +585,14 @@ def _google_auth_redirect(
 def google_login(request: FastAPIRequest, frontend_origin: Optional[str] = None):
     client_id, _, redirect_uri, session_secret = _google_oauth_settings()
     frontend_origin = _google_frontend_origin(frontend_origin, request)
+    callback_host = (urlsplit(redirect_uri).hostname or "").lower()
+    frontend_host = (urlsplit(frontend_origin).hostname or "").lower()
+    if callback_host in {"localhost", "127.0.0.1", "::1"} and frontend_host not in {
+        "localhost",
+        "127.0.0.1",
+        "::1",
+    }:
+        return _google_auth_redirect(frontend_origin, error="phone-requires-render")
     state = secrets.token_urlsafe(32)
     encoded_origin = base64.urlsafe_b64encode(frontend_origin.encode("utf-8")).rstrip(b"=").decode("ascii")
     state_signature = hmac.new(
@@ -772,14 +783,15 @@ def request_otp(payload: OtpRequest):
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"Email yuborishda xatolik: {mail_result['error']}. .env SMTP sozlamalarini tekshiring.",
         )
+    sent_real_email = mail_result.get("sent_real_email") is True
 
     response: dict[str, Any] = {
         "ok": True,
         "email": email,
         "expires_in": 600,
-       "sent_real_email": mail_result.get("sent_real_email", bool(mail_result.get("ok"))),
+        "sent_real_email": sent_real_email,
     }
-    if mail_result.get("sent_real_email", bool(mail_result.get("ok"))):
+    if sent_real_email:
         response["message"] = f"6 xonali tasdiqlash kodi {email} manziliga yuborildi."
     else:
         response["message"] = (

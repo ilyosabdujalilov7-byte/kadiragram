@@ -4,7 +4,11 @@
   "use strict";
 
   const LIVE_SERVER_PORTS = new Set(["5500", "5501", "5502", "5503", "5504", "5505", "5506", "5507", "5508", "5509"]);
-  const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port) ? "http://localhost:3000" : location.origin;
+  const localHostname = ["localhost", "127.0.0.1"].includes(location.hostname.toLowerCase());
+  const backendHostname = localHostname ? "localhost" : location.hostname;
+  const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
+    ? `${location.protocol}//${backendHostname}:3000`
+    : location.origin;
 
   function backendUrl(path) {
     return `${API_BASE_URL}${path}`;
@@ -3043,10 +3047,13 @@
     if (!state.token) {
       showAuth();
       if (googleAuthError) {
+        const errorMessage = googleAuthError === "cancelled"
+          ? "Google orqali kirish bekor qilindi."
+          : googleAuthError === "phone-requires-render"
+            ? "Telefonda Google orqali kirish uchun ilovani Render HTTPS manzilidan oching."
+            : "Google orqali kirishda xatolik yuz berdi. Qayta urinib ko'ring.";
         showToast(
-          googleAuthError === "cancelled"
-            ? "Google orqali kirish bekor qilindi."
-            : "Google orqali kirishda xatolik yuz berdi. Qayta urinib ko'ring.",
+          errorMessage,
           "alert",
         );
       }
