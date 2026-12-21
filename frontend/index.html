@@ -51,21 +51,52 @@
             </span>
             <h1 class="brand-wordmark">Kadiragram</h1>
           </div>
-          <p class="auth-subtitle">Email va parolingiz bilan kiring.</p>
+          <p class="auth-subtitle">Email va parolingizni kiriting. Tasdiqlash kodi shu sahifada chiqadi.</p>
 
-          <form id="login-form" class="auth-form">
+          <form id="otp-request-form" class="auth-form">
             <label class="field">
               <span>Email manzilingiz</span>
-              <input id="login-email-input" type="email" name="email" placeholder="example@gmail.com" autocomplete="email" required />
+              <input id="otp-email-input" type="email" name="email" placeholder="example@gmail.com" autocomplete="email" required />
             </label>
             <label class="field">
               <span>Parol</span>
-              <input id="login-password-input" type="password" name="password" autocomplete="current-password" required />
+              <input id="otp-password-input" type="password" name="password" placeholder="Kamida 6 ta belgi" minlength="6" autocomplete="current-password" required />
             </label>
-            <div id="login-error" class="form-error hidden"></div>
-            <button type="submit" id="login-btn" class="btn btn-primary btn-block">
-              Kirish
+            <div id="otp-request-error" class="form-error hidden"></div>
+            <button type="submit" id="otp-send-btn" class="btn btn-primary btn-block">
+              Davom etish — kod olish
             </button>
+          </form>
+
+          <form id="otp-verify-form" class="auth-form hidden">
+            <div class="otp-info-box">
+              Tasdiqlash uchun kod tayyor: <strong id="otp-target-email"></strong>
+            </div>
+            <div id="otp-dev-notice" class="otp-dev-notice hidden">
+              Sayt ichidagi tasdiqlash kodi: <strong id="otp-site-code"></strong>
+            </div>
+            <label class="field">
+              <span>6 xonali tasdiqlash kodi</span>
+              <input
+                id="otp-code-input"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                placeholder="123456"
+                class="otp-code-input"
+                autocomplete="one-time-code"
+                required
+              />
+            </label>
+            <div id="otp-verify-error" class="form-error hidden"></div>
+            <button type="submit" id="otp-verify-btn" class="btn btn-primary btn-block">
+              Tasdiqlash va kirish
+            </button>
+            <div class="otp-actions-row">
+              <button type="button" id="otp-back-btn" class="link-btn subtle"><span class="inline-icon" data-icon="arrowLeft"></span>Emailni o'zgartirish</button>
+              <button type="button" id="otp-resend-btn" class="link-btn">Yangi kod olish</button>
+            </div>
           </form>
 
         </div>

@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import io
 import json
 import os
 import re
+import secrets
 import sqlite3
 import uuid
 from contextlib import asynccontextmanager
@@ -48,6 +51,8 @@ from .models import (
     AccountLinkRequest,
     CommentCreateRequest,
     DirectMessageCreateRequest,
+    EmailOtpRequest,
+    EmailOtpVerifyRequest,
     LoginRequest,
     ProfileUpdateRequest,
     normalize_filter,
@@ -422,6 +427,144 @@ async def websocket_endpoint(websocket: WebSocket, token: Optional[str] = Query(
 @app.get("/api/health")
 def health_check():
     return {"status": "ok", "service": "kadr", "time": utc_now_iso()}
+
+
+def _hash_otp_code(email: str, code: str) -> str:
+    return hashlib.sha256(f"kadr-otp:{email}:{code}".encode("utf-8")).hexdigest()
+
+
+def _make_unique_username(conn: sqlite3.Connection, email: str) -> str:
+    base = re.sub(r"[^a-zA-Z0-9._]", "", email.split("@", 1)[0].lower())
+    if len(base) < 3:
+        base = f"{base}user"
+    base = base[:24]
+    candidate = base
+    counter = 1
+    while conn.execute("SELECT 1 FROM users WHERE username = ?", (candidate,)).fetchone():
+        candidate = f"{base[:20]}{counter}"
+        counter += 1
+    return candidate
+
+
+@app.post("/api/auth/request-otp")
+def request_otp(payload: EmailOtpRequest):
+    email = payload.email
+    now = datetime.now(timezone.utc)
+    expires = now + timedelta(minutes=10)
+    code = f"{secrets.randbelow(900000) + 100000}"
+    code_hash = _hash_otp_code(email, code)
+
+    with get_db() as conn:
+        existing = conn.execute(
+            "SELECT id, password_hash FROM users WHERE email = ?",
+            (email,),
+        ).fetchone()
+        if existing:
+            if not verify_password(payload.password, existing["password_hash"]):
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Email yoki parol noto'g'ri.",
+                )
+            pending_password_hash = ""
+        else:
+            pending_password_hash = hash_password(payload.password)
+
+        conn.execute(
+            "UPDATE email_otp_codes SET is_used = 1 WHERE email = ? AND is_used = 0",
+            (email,),
+        )
+        conn.execute(
+            """
+            INSERT INTO email_otp_codes
+                (email, code_hash, pending_password_hash, attempts, is_used, expires_at, created_at)
+            VALUES (?, ?, ?, 0, 0, ?, ?)
+            """,
+            (email, code_hash, pending_password_hash, expires.isoformat(), now.isoformat()),
+        )
+
+    return {
+        "ok": True,
+        "email": email,
+        "expires_in": 600,
+        "message": "Tasdiqlash kodi shu sahifada ko'rsatiladi.",
+        "delivery": "site",
+        "dev_code": code,
+    }
+
+
+@app.post("/api/auth/verify-otp")
+def verify_otp(payload: EmailOtpVerifyRequest):
+    email = payload.email
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+    verification_error: tuple[int, str] | None = None
+    with get_db() as conn:
+        otp_row = conn.execute(
+            """
+            SELECT * FROM email_otp_codes
+            WHERE email = ? AND is_used = 0
+            ORDER BY id DESC LIMIT 1
+            """,
+            (email,),
+        ).fetchone()
+        if not otp_row:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Tasdiqlash kodi topilmadi. Qaytadan kod so'rang.",
+            )
+        if datetime.fromisoformat(otp_row["expires_at"]) <= now:
+            conn.execute("UPDATE email_otp_codes SET is_used = 1 WHERE id = ?", (otp_row["id"],))
+            verification_error = (
+                status.HTTP_400_BAD_REQUEST,
+                "Kodning amal qilish muddati tugagan. Qaytadan kod yuboring.",
+            )
+        elif otp_row["attempts"] >= 5:
+            conn.execute("UPDATE email_otp_codes SET is_used = 1 WHERE id = ?", (otp_row["id"],))
+            verification_error = (
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "Juda ko'p noto'g'ri urinish. Yangi kod so'rang.",
+            )
+        else:
+            expected_hash = _hash_otp_code(email, payload.code)
+            if not hmac.compare_digest(expected_hash, otp_row["code_hash"]):
+                conn.execute(
+                    "UPDATE email_otp_codes SET attempts = attempts + 1 WHERE id = ?",
+                    (otp_row["id"],),
+                )
+                verification_error = (
+                    status.HTTP_400_BAD_REQUEST,
+                    "Tasdiqlash kodi noto'g'ri. Qaytadan tekshiring.",
+                )
+            else:
+                conn.execute("UPDATE email_otp_codes SET is_used = 1 WHERE id = ?", (otp_row["id"],))
+                user_row = conn.execute(
+                    "SELECT id, username FROM users WHERE email = ?",
+                    (email,),
+                ).fetchone()
+                if user_row:
+                    user_id = user_row["id"]
+                    username = user_row["username"]
+                else:
+                    username = _make_unique_username(conn, email)
+                    full_name = email.split("@", 1)[0].replace(".", " ").replace("_", " ").title()[:50] or username
+                    password_hash = otp_row["pending_password_hash"] or hash_password(secrets.token_urlsafe(16))
+                    cursor = conn.execute(
+                        """
+                        INSERT INTO users
+                            (username, email, full_name, password_hash, bio, website, avatar_url, is_verified, created_at)
+                        VALUES (?, ?, ?, ?, '', '', '', 0, ?)
+                        """,
+                        (username, email, full_name, password_hash, now_iso),
+                    )
+                    user_id = cursor.lastrowid
+
+                user = _serialize_user_stats(conn, user_id, user_id)
+
+    if verification_error:
+        error_status, error_detail = verification_error
+        raise HTTPException(status_code=error_status, detail=error_detail)
+    token = create_token(user_id, username)
+    return {"token": token, "user": user}
 
 
 @app.post("/api/auth/login")

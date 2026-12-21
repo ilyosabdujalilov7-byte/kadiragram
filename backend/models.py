@@ -49,6 +49,32 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class EmailOtpRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=120)
+    password: str = Field(min_length=6, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        clean = value.strip().lower()
+        if "@" not in clean or "." not in clean.split("@")[-1]:
+            raise ValueError("Email manzil noto'g'ri kiritilgan.")
+        return clean
+
+
+class EmailOtpVerifyRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=120)
+    code: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        clean = value.strip().lower()
+        if "@" not in clean or "." not in clean.split("@")[-1]:
+            raise ValueError("Email manzil noto'g'ri kiritilgan.")
+        return clean
+
+
 class AccountLinkRequest(BaseModel):
     email: str = Field(min_length=5, max_length=120)
     password: str = Field(min_length=1, max_length=128)
