@@ -43,7 +43,7 @@ from .auth import (
     verify_password,
 )
 from .database import BASE_DIR, UPLOADS_DIR, get_db, init_db, utc_now_iso
-from .mailer import send_otp_email
+from .gemini import send_otp_email
 from .models import (
     CommentCreateRequest,
     DirectMessageCreateRequest,
