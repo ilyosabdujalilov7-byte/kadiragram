@@ -24,9 +24,9 @@
   ```bash
   python -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 3000
   ```
-- Frontendni VS Code'da `index.html` faylidan **Go Live** orqali oching; u `frontend/index.html` dagi ilovaga yo'naltiradi.
+- Backend'ni terminalda ishga tushiring, so'ng VS Code'da [`frontend/index.html`](frontend/index.html) faylidan **Open with Live Server** ni tanlang. Lokal frontend manzili `http://127.0.0.1:5500/frontend/index.html`, backend esa `http://localhost:3000` bo'ladi.
 - Backend to'g'ridan-to'g'ri ochish uchun: **`http://localhost:3000`**
-- Google Cloud Console'da redirect URI sifatida `.env` dagi `GOOGLE_REDIRECT_URI` qiymatini aynan kiriting (lokal sozlama: `http://localhost:3000/auth/google/callback`).
+- Google Cloud Console'da Authorized JavaScript origin sifatida `http://127.0.0.1:5500`, Authorized redirect URI sifatida `.env` dagi `GOOGLE_REDIRECT_URI` qiymatini aynan kiriting (`http://localhost:3000/auth/google/callback`). Redirect URI backend callback'i bo'lgani uchun uni Live Server'in `5500` portiga o'zgartirmang.
 - Telefonda kompyuter bilan bir xil Wi-Fi tarmog'iga ulanib, kompyuterning IPv4 manzilini oching (masalan, **`http://192.168.1.10:3000`**). IPv4 manzilini Windows'da `ipconfig` buyrug'i orqali toping. Windows Firewall tarmoq orqali ulanishga ruxsat so'rasa, shaxsiy tarmoq uchun ruxsat bering.
 
 > `.env` faqat backend ishlayotgan kompyuter yoki hosting serverida o'qiladi; telefonga ko'chirish shart emas. Agar sayt hostingda ochilayotgan bo'lsa, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` va `SMTP_PASS` qiymatlarini hostingdagi backend environment sozlamalariga ham kiriting. `SESSION_SECRET` email yuborish uchun ishlatilmaydi.
