@@ -495,7 +495,7 @@ def request_otp(payload: OtpRequest):
         "ok": True,
         "email": email,
         "expires_in": 600,
-        "sent_real_email": mail_result["sent_real_email"],
+       "sent_real_email": mail_result.get("sent_real_email", bool(mail_result.get("ok"))),
     }
     if mail_result["sent_real_email"]:
         response["message"] = f"6 xonali tasdiqlash kodi {email} manziliga yuborildi."
