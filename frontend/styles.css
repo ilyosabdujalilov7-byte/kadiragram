@@ -141,49 +141,6 @@ a:hover {
   font-size: 1.52rem;
 }
 
-.otp-info-box {
-  background: rgba(59, 130, 246, 0.1);
-  border: 1px solid rgba(59, 130, 246, 0.25);
-  color: var(--text);
-  border-radius: 11px;
-  padding: 10px 12px;
-  font-size: 0.86rem;
-  text-align: center;
-  line-height: 1.45;
-}
-
-.otp-dev-notice {
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  color: var(--text);
-  border-radius: 11px;
-  padding: 10px 12px;
-  font-size: 0.82rem;
-  line-height: 1.48;
-  text-align: center;
-}
-
-.otp-dev-notice strong {
-  font-size: 1.05rem;
-  letter-spacing: 3px;
-  color: #f59e0b;
-}
-
-.otp-code-input {
-  text-align: center !important;
-  font-size: 1.65rem !important;
-  font-weight: 800 !important;
-  letter-spacing: 10px !important;
-  padding: 13px 12px !important;
-}
-
-.otp-actions-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 /* Filters */
 .flt-normal { filter: none; }
 .flt-warm { filter: sepia(0.22) saturate(1.22) brightness(1.04) contrast(1.04); }

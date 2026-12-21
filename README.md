@@ -3,7 +3,7 @@
 **Kadiragram** — zamonaviy, real-time rasmlar, **Reels**, **Hikoyalar** va ijtimoiy lenta platformasi (**Python FastAPI + WebSocket + SQLite** backend va **HTML / CSS / JS** frontend).
 
 ## Imkoniyatlar
-- **Kod bilan kirish**: Email va parolni kiriting, so'ng shu sahifada ko'rsatilgan 6 xonali kodni tasdiqlang. Birinchi marta kirayotgan email uchun kod tasdiqlangach akkaunt yaratiladi.
+- **Email va parol bilan kirish**: Mavjud akkaunt email hamda parol bilan kiradi. Tasdiqlash kodi yuborilmaydi; noto'g'ri email yoki parolda kirish rad etiladi.
 - **Ulangan akkauntlar**: Sozlamalarda ikkinchi akkauntni email va parol bilan bir marta ulang, keyin akkauntlar orasida parolsiz o'ting. Parol saqlanmaydi va ulanish serverda saqlanib, boshqa qurilmalarda ham ishlaydi.
 - **Reels**: Vertikal snap-scroll videolar (MP4/WebM/MOV), joylashdan oldin 50–200% video kattalashtirish/kichraytirish, animatsion demo reels, ovoz tugmasi, double-tap like, izohlar va saqlash.
 - **Postlar & Hikoyalar**: Rasm yoki video yuklash (video MP4/WebM/MOV/M4V, 45 MB gacha), rasmlar uchun 8 ta filtr, emoji paneli va 24 soatlik hikoyalar.
@@ -14,11 +14,9 @@
 - **Yopiq akkauntlar**: faqat tasdiqlangan obunachilar post va reelslarni ko'radi; obuna so'rovlarini Sozlamalardan boshqarish mumkin.
 
 ## Kirish haqida
-Email va parolni kiriting, so'ng saytning o'zida ko'rsatilgan 6 xonali kodni tasdiqlang. Mavjud akkaunt uchun email va parol mos bo'lishi kerak. Birinchi marta kirayotgan email uchun tasdiqlashdan keyin akkaunt yaratiladi. Kod 10 daqiqa amal qiladi.
+Mavjud akkaunt email va parolini kiriting. To'g'ri bo'lsa ilova ochiladi; noto'g'ri bo'lsa kirish rad etiladi. Kirishda tasdiqlash kodi yoki Google orqali kirish ishlatilmaydi.
 
 Ulangan akkaunt qo'shishda ikkinchi akkaunt paroli faqat tekshiruv uchun ishlatiladi va bazaga yozilmaydi. Keyingi o'tishlar faqat oldindan ulangan akkauntlar uchun ruxsat etiladi.
-
-Kod emailga yuborilmaydi; tasdiqlash kodi shu sahifada ko'rsatiladi. Buning uchun SMTP yoki email sozlamalari kerak emas.
 
 ## Ishga tushirish
 - **`run.bat`** faylini ikki marta bosing **yoki** terminalda:

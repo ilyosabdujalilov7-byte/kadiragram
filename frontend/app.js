@@ -129,9 +129,6 @@
       pausedBeforeViewers: false,
     },
   };
-  let pendingOtpEmail = "";
-  let pendingOtpPassword = "";
-
   // Helpers
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -275,9 +272,7 @@
     if (
       resp.status === 401 &&
       !path.startsWith("/api/auth/login") &&
-      !path.startsWith("/api/auth/accounts/link") &&
-      !path.startsWith("/api/auth/request-otp") &&
-      !path.startsWith("/api/auth/verify-otp")
+      !path.startsWith("/api/auth/accounts/link")
     ) {
       logout(true);
       throw new Error(data.detail || "Sessiya tugagan.");
@@ -294,43 +289,19 @@
   function showAuth() {
     $("#app-view").classList.add("hidden");
     $("#auth-view").classList.remove("hidden");
-    resetOtpUi();
     disconnectWs();
   }
 
-  function resetOtpUi() {
-    pendingOtpEmail = "";
-    pendingOtpPassword = "";
-    $("#otp-request-form")?.classList.remove("hidden");
-    $("#otp-verify-form")?.classList.add("hidden");
-    $("#otp-request-error")?.classList.add("hidden");
-    $("#otp-verify-error")?.classList.add("hidden");
-    $("#otp-dev-notice")?.classList.add("hidden");
-    const siteCode = $("#otp-site-code");
-    if (siteCode) siteCode.textContent = "";
-    const codeInput = $("#otp-code-input");
-    if (codeInput) codeInput.value = "";
-  }
-
-  async function requestEmailOtp(email, password) {
-    const result = await api("/api/auth/request-otp", {
+  async function loginWithCredentials(email, password) {
+    const data = await api("/api/auth/login", {
       method: "POST",
-      body: { email, password },
+      body: { identifier: email, password },
     });
-    if (typeof result.dev_code !== "string" || !/^\d{6}$/.test(result.dev_code)) {
-      throw new Error("Sayt ichidagi kodni chiqarish uchun backendni yangilash kerak.");
-    }
-    pendingOtpEmail = result.email;
-    pendingOtpPassword = password;
-    $("#otp-target-email").textContent = result.email;
-    $("#otp-site-code").textContent = result.dev_code;
-    $("#otp-dev-notice").classList.remove("hidden");
-    $("#otp-request-form").classList.add("hidden");
-    $("#otp-verify-form").classList.remove("hidden");
-    $("#otp-verify-error").classList.add("hidden");
-    $("#otp-code-input").value = "";
-    $("#otp-code-input").focus();
-    showToast(result.message, "messages");
+    state.token = data.token;
+    state.user = data.user;
+    localStorage.setItem("pixgram_token", data.token);
+    showToast(`Xush kelibsiz, @${data.user.username}!`, "logout");
+    showApp();
   }
 
   function showApp() {
@@ -2344,76 +2315,23 @@
   function bindEvents() {
     const reelTapTimers = new WeakMap();
 
-    $("#otp-request-form").addEventListener("submit", async (e) => {
+    $("#login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const errBox = $("#otp-request-error");
+      const errBox = $("#login-error");
       errBox.classList.add("hidden");
-      const btn = $("#otp-send-btn");
-      const email = $("#otp-email-input").value.trim();
-      const password = $("#otp-password-input").value;
-      btn.disabled = true;
-      btn.textContent = "Kod tayyorlanmoqda...";
-      try {
-        await requestEmailOtp(email, password);
-      } catch (err) {
-        errBox.textContent = err.message;
-        errBox.classList.remove("hidden");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Davom etish — kod olish";
-      }
-    });
-
-    $("#otp-verify-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const errBox = $("#otp-verify-error");
-      errBox.classList.add("hidden");
-      const btn = $("#otp-verify-btn");
-      const code = $("#otp-code-input").value.replace(/\D/g, "");
-      if (code.length !== 6) {
-        errBox.textContent = "6 xonali raqamli kodni to'liq kiriting.";
-        errBox.classList.remove("hidden");
-        return;
-      }
+      const btn = $("#login-btn");
+      const email = $("#login-email-input").value.trim();
+      const password = $("#login-password-input").value;
       btn.disabled = true;
       btn.textContent = "Tekshirilmoqda...";
       try {
-        const data = await api("/api/auth/verify-otp", {
-          method: "POST",
-          body: { email: pendingOtpEmail, code },
-        });
-        pendingOtpEmail = "";
-        pendingOtpPassword = "";
-        $("#otp-password-input").value = "";
-        $("#otp-code-input").value = "";
-        state.token = data.token;
-        state.user = data.user;
-        localStorage.setItem("pixgram_token", data.token);
-        showToast(`Xush kelibsiz, @${data.user.username}!`, "check");
-        showApp();
+        await loginWithCredentials(email, password);
       } catch (err) {
         errBox.textContent = err.message;
         errBox.classList.remove("hidden");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Tasdiqlash va kirish";
-      }
-    });
-
-    $("#otp-back-btn").addEventListener("click", resetOtpUi);
-    $("#otp-resend-btn").addEventListener("click", async () => {
-      if (!pendingOtpEmail || !pendingOtpPassword) {
-        resetOtpUi();
-        return;
-      }
-      const btn = $("#otp-resend-btn");
-      btn.disabled = true;
-      try {
-        await requestEmailOtp(pendingOtpEmail, pendingOtpPassword);
-      } catch (err) {
-        showToast(err.message, "alert");
-      } finally {
-        btn.disabled = false;
+        btn.textContent = "Kirish";
       }
     });
 
