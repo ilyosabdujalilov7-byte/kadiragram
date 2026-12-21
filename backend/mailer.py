@@ -59,7 +59,7 @@ def send_otp_email(to_email: str, code: str) -> dict:
     msg["To"] = to_email
     msg.set_content(
         f"Salom!\n\n"
-        f"Kadiragram hisobingiz uchun tasdiqlash kodingiz: {code}\n\n"
+        f"Kadiragram hisobingizga kirish uchun tasdiqlash kodingiz: {code}\n\n"
         f"Kod 10 daqiqa davomida amal qiladi. Agar bu so'rovni siz yubormagan bo'lsangiz, e'tibor bermang.\n"
     )
     msg.add_alternative(
@@ -67,7 +67,7 @@ def send_otp_email(to_email: str, code: str) -> dict:
         <div style="font-family:Inter,Arial,sans-serif;max-width:460px;margin:0 auto;padding:28px;background:#0e0f18;color:#f5f5f7;border-radius:16px;">
           <div style="font-size:24px;font-weight:800;letter-spacing:-0.5px;color:#38bdf8;margin-bottom:10px;">Kadiragram</div>
           <p style="font-size:15px;color:#d4d4d8;line-height:1.5;">
-            Kadiragram hisobingiz uchun quyidagi 6 xonali tasdiqlash kodini kiriting:
+            Google hisobingiz bilan kirishni tasdiqlash uchun quyidagi 6 xonali kodni kiriting:
           </p>
           <div style="margin:22px 0;padding:16px;text-align:center;font-size:34px;font-weight:800;letter-spacing:10px;background:#1a1c2b;border:1px solid #2c3150;border-radius:12px;color:#ffffff;">
             {code}

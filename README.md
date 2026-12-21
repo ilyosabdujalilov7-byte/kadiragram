@@ -14,9 +14,7 @@
 - **Yopiq akkauntlar**: faqat tasdiqlangan obunachilar post va reelslarni ko'radi; obuna so'rovlarini Sozlamalardan boshqarish mumkin.
 
 ## Kirish haqida
-Email va Kadiragram akkaunti yaratilganda belgilangan parol bilan kiring. Gmail paroli yoki `.env` dagi `SMTP_PASS` login uchun ishlatilmaydi; `SMTP_PASS` faqat serverdan email yuboradi. Parol email orqali yuborilmaydi.
-
-Parol esdan chiqqan bo'lsa, kirish oynasidagi **Parolni unutdingizmi?** orqali email kodi bilan yangilash mumkin. Kod oddiy kirishda so'ralmaydi.
+Mavjud akkauntga email va parol bilan kiring. To'g'ri ma'lumotda ilova ochiladi; noto'g'ri email yoki parolda kirish rad etiladi. Kirishda tasdiqlash kodi va Google orqali kirish ishlatilmaydi.
 
 Ulangan akkaunt qo'shishda ikkinchi akkaunt paroli faqat tekshiruv uchun ishlatiladi va bazaga yozilmaydi. Keyingi o'tishlar faqat oldindan ulangan akkauntlar uchun ruxsat etiladi.
 
@@ -32,5 +30,5 @@ Ulangan akkaunt qo'shishda ikkinchi akkaunt paroli faqat tekshiruv uchun ishlati
 ## Render'da ishga tushirish
 - Render'da **New + → Blueprint** tanlab, repository'dagi `render.yaml` faylidan servis yarating. Deploy tugagach, Render bergan HTTPS manzilini oching.
 
-> `.env` faqat backend ishlayotgan kompyuter yoki hosting serverida o'qiladi; telefonga ko'chirish shart emas. Agar sayt hostingda ochilayotgan bo'lsa, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` va `SMTP_PASS` qiymatlarini hostingdagi backend environment sozlamalariga ham kiriting.
+> `.env` faqat backend ishlayotgan kompyuter yoki hosting serverida o'qiladi; telefonga ko'chirish shart emas.
 
