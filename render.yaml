@@ -15,11 +15,5 @@ services:
         sync: false
       - key: SMTP_PASS
         sync: false
-      - key: GOOGLE_CLIENT_ID
-        sync: false
-      - key: GOOGLE_CLIENT_SECRET
-        sync: false
-      - key: SESSION_SECRET
-        generateValue: true
       - key: PIXGRAM_SECRET
         generateValue: true

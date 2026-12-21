@@ -96,6 +96,7 @@
     suggested: [],
     onlineIds: new Set(),
     unreadNotifs: 0,
+    unreadMessageSenders: 0,
     followRequests: [],
     settingsReturnUsername: null,
     activeProfileUsername: null,
@@ -337,6 +338,7 @@
     $("#app-view").classList.remove("hidden");
     syncMyAvatars();
     updateNotifBadge();
+    loadChatConversations();
     connectWs();
     const sharedProfile = new URLSearchParams(location.search).get("profile");
     navigate(sharedProfile ? "profile" : "home", sharedProfile);
@@ -371,6 +373,17 @@
       settingsCount.textContent = count > 99 ? "99+" : String(count);
       settingsCount.classList.toggle("hidden", count === 0);
     }
+  }
+
+  function updateMessagesBadge() {
+    const count = state.unreadMessageSenders || 0;
+    const label = count > 99 ? "99+" : String(count);
+    ["#sidebar-message-badge", "#mobile-message-badge"].forEach((selector) => {
+      const badge = $(selector);
+      if (!badge) return;
+      badge.textContent = label;
+      badge.classList.toggle("hidden", count === 0);
+    });
   }
 
   function updatePrivacySetting() {
@@ -634,14 +647,10 @@
 
     if (msg.type === "direct_message" && msg.message) {
       const message = msg.message;
-      if (state.currentView === "chat") {
-        loadChatConversations();
-        if (Number(state.activeChatUserId) === Number(message.sender_id)) {
-          loadChatThread(message.sender_id);
-        } else {
-          showToast(`@${message.sender_username} sizga xabar yubordi`, "comment");
-        }
+      if (state.currentView === "chat" && Number(state.activeChatUserId) === Number(message.sender_id)) {
+        loadChatThread(message.sender_id);
       } else {
+        loadChatConversations();
         showToast(`@${message.sender_username} sizga xabar yubordi`, "comment");
       }
       return;
@@ -1308,6 +1317,10 @@
     try {
       const data = await api("/api/messages");
       state.chatConversations = data.conversations || [];
+      state.unreadMessageSenders = state.chatConversations.filter(
+        (conversation) => Number(conversation.unread_count) > 0,
+      ).length;
+      updateMessagesBadge();
       if (state.currentView === "chat" && !$("#chat-people-search").value.trim()) {
         renderChatConversations();
       }
@@ -3023,40 +3036,12 @@
     bindEvents();
     window.addEventListener("resize", updateBottomNavIndicator);
 
-    const googleAuthLink = $("#google-auth-link");
-    if (googleAuthLink) {
-      const authUrl = new URL("/api/auth/google", API_BASE_URL);
-      authUrl.searchParams.set("frontend_origin", location.origin);
-      googleAuthLink.href = authUrl.toString();
-    }
     $$("[data-backend-src]").forEach((element) => {
       element.src = backendUrl(element.dataset.backendSrc);
     });
 
-    const googleAuthParams = new URLSearchParams(location.hash.slice(1));
-    const googleToken = googleAuthParams.get("google-auth");
-    const googleAuthError = googleAuthParams.get("google-auth-error");
-    if (googleToken || googleAuthError) {
-      history.replaceState(null, "", location.pathname + location.search);
-      if (googleToken) {
-        state.token = googleToken;
-        localStorage.setItem("pixgram_token", googleToken);
-      }
-    }
-
     if (!state.token) {
       showAuth();
-      if (googleAuthError) {
-        const errorMessage = googleAuthError === "cancelled"
-          ? "Google orqali kirish bekor qilindi."
-          : googleAuthError === "phone-requires-render"
-            ? "Telefonda Google orqali kirish uchun ilovani Render HTTPS manzilidan oching."
-            : "Google orqali kirishda xatolik yuz berdi. Qayta urinib ko'ring.";
-        showToast(
-          errorMessage,
-          "alert",
-        );
-      }
       return;
     }
 

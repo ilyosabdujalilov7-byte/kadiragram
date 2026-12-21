@@ -691,6 +691,27 @@ a:hover {
   border: 2px solid var(--surface);
 }
 
+.mobile-header-actions .icon-btn {
+  position: relative;
+}
+
+.message-count-badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  padding: 0 4px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
 /* Mobile Header & Bottom Nav */
 .mobile-header,
 .bottom-nav {

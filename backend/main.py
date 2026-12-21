@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import hashlib
 import hmac
 import io
@@ -17,10 +16,6 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
-from urllib.error import URLError
-from urllib.parse import quote, urlencode, urlsplit
-from urllib.request import Request, urlopen
-
 from dotenv import load_dotenv
 from fastapi import (
     Depends,
@@ -36,7 +31,7 @@ from fastapi import (
     status,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -461,305 +456,6 @@ def _auto_follow_featured(conn: sqlite3.Connection, user_id: int, created_at: st
             "INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)",
             (user_id, r["id"], created_at),
         )
-
-
-def _render_external_origin() -> Optional[str]:
-    external_url = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
-    if not external_url:
-        return None
-    parsed = urlsplit(external_url)
-    if (
-        parsed.scheme not in {"http", "https"}
-        or not parsed.netloc
-        or parsed.username
-        or parsed.password
-        or parsed.path
-        or parsed.query
-        or parsed.fragment
-    ):
-        return None
-    return f"{parsed.scheme}://{parsed.netloc}"
-
-
-def _google_callback_origin() -> Optional[str]:
-    render_origin = _render_external_origin()
-    if render_origin:
-        return render_origin
-
-    redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
-    parsed = urlsplit(redirect_uri)
-    if (
-        parsed.scheme not in {"http", "https"}
-        or not parsed.netloc
-        or not parsed.hostname
-        or parsed.username
-        or parsed.password
-    ):
-        return None
-    if (parsed.hostname or "").lower() in {"localhost", "127.0.0.1", "::1"}:
-        return None
-    return f"{parsed.scheme}://{parsed.netloc}"
-
-
-def _google_oauth_settings() -> tuple[str, str, str, str]:
-    client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
-    client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
-    redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
-    session_secret = os.environ.get("SESSION_SECRET", "").strip()
-    render_origin = _render_external_origin()
-    if render_origin:
-        redirect_uri = f"{render_origin}/auth/google/callback"
-
-    missing_settings = [
-        name
-        for name, value in (
-            ("GOOGLE_CLIENT_ID", client_id),
-            ("GOOGLE_CLIENT_SECRET", client_secret),
-            ("GOOGLE_REDIRECT_URI", redirect_uri),
-            ("SESSION_SECRET", session_secret),
-        )
-        if not value
-    ]
-    if missing_settings:
-        location = (
-            "Render Dashboard > Environment"
-            if render_origin
-            else ".env fayli"
-        )
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "Google orqali kirish sozlanmagan. "
-                f"{location} bo'limida quyidagilarni sozlang: {', '.join(missing_settings)}."
-            ),
-        )
-    return client_id, client_secret, redirect_uri, session_secret
-
-
-def _google_json_request(request: Request) -> dict[str, Any]:
-    with urlopen(request, timeout=10) as response:
-        payload = json.loads(response.read(65536).decode("utf-8"))
-    if not isinstance(payload, dict):
-        raise ValueError("Google javobi noto'g'ri formatda.")
-    return payload
-
-
-def _google_frontend_origin(frontend_origin: Optional[str], request: FastAPIRequest) -> str:
-    backend_origin = (
-        _google_callback_origin()
-        or _render_external_origin()
-        or f"{request.url.scheme}://{request.url.netloc}"
-    )
-    if not frontend_origin:
-        return backend_origin
-
-    parsed = urlsplit(frontend_origin)
-    if (
-        parsed.scheme not in {"http", "https"}
-        or parsed.username
-        or parsed.password
-        or parsed.path not in ("", "/")
-        or parsed.query
-        or parsed.fragment
-    ):
-        raise HTTPException(status_code=400, detail="Frontend manzili noto'g'ri.")
-    origin = f"{parsed.scheme}://{parsed.netloc}"
-    if origin == backend_origin:
-        return origin
-    try:
-        port = parsed.port
-    except ValueError:
-        port = None
-    if (
-        parsed.scheme == "http"
-        and port is not None
-        and 5500 <= port <= 5509
-        and (
-            (parsed.hostname or "").lower() in {"localhost", "127.0.0.1"}
-            or (parsed.hostname or "").lower() == (request.url.hostname or "").lower()
-        )
-    ):
-        return origin
-    raise HTTPException(status_code=400, detail="Frontend manzili ruxsat etilmagan.")
-
-
-def _google_auth_redirect(
-    frontend_origin: str,
-    token: Optional[str] = None,
-    error: Optional[str] = None,
-) -> RedirectResponse:
-    if token:
-        return RedirectResponse(f"{frontend_origin}/#google-auth={quote(token, safe='')}", status_code=303)
-    return RedirectResponse(
-        f"{frontend_origin}/#google-auth-error={quote(error or 'failed', safe='')}",
-        status_code=303,
-    )
-
-
-@app.get("/api/auth/google")
-def google_login(request: FastAPIRequest, frontend_origin: Optional[str] = None):
-    client_id, _, redirect_uri, session_secret = _google_oauth_settings()
-    frontend_origin = _google_frontend_origin(frontend_origin, request)
-    callback_host = (urlsplit(redirect_uri).hostname or "").lower()
-    frontend_host = (urlsplit(frontend_origin).hostname or "").lower()
-    if callback_host in {"localhost", "127.0.0.1", "::1"} and frontend_host not in {
-        "localhost",
-        "127.0.0.1",
-        "::1",
-    }:
-        return _google_auth_redirect(frontend_origin, error="phone-requires-render")
-    state = secrets.token_urlsafe(32)
-    encoded_origin = base64.urlsafe_b64encode(frontend_origin.encode("utf-8")).rstrip(b"=").decode("ascii")
-    state_signature = hmac.new(
-        session_secret.encode("utf-8"),
-        f"{state}.{encoded_origin}".encode("ascii"),
-        hashlib.sha256,
-    ).hexdigest()
-    oauth_url = "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(
-        {
-            "client_id": client_id,
-            "redirect_uri": redirect_uri,
-            "response_type": "code",
-            "scope": "openid email profile",
-            "state": state,
-            "prompt": "select_account",
-        }
-    )
-    response = RedirectResponse(oauth_url, status_code=302)
-    response.set_cookie(
-        "google_oauth_state",
-        f"{state}.{encoded_origin}.{state_signature}",
-        max_age=600,
-        httponly=True,
-        secure=frontend_origin.startswith("https://"),
-        samesite="lax",
-        path="/",
-    )
-    return response
-
-
-@app.get("/api/auth/google/callback")
-@app.get("/auth/google/callback")
-def google_login_callback(
-    request: FastAPIRequest,
-    code: Optional[str] = None,
-    state: Optional[str] = None,
-    error: Optional[str] = None,
-):
-    try:
-        client_id, client_secret, redirect_uri, session_secret = _google_oauth_settings()
-    except HTTPException:
-        return _google_auth_redirect(f"{request.url.scheme}://{request.url.netloc}", error="failed")
-
-    backend_origin = (
-        _google_callback_origin()
-        or _render_external_origin()
-        or f"{request.url.scheme}://{request.url.netloc}"
-    )
-    cookie_parts = request.cookies.get("google_oauth_state", "").split(".")
-    frontend_origin = backend_origin
-    valid_state = False
-    if len(cookie_parts) == 3 and state:
-        cookie_state, encoded_origin, cookie_signature = cookie_parts
-        try:
-            expected_signature = hmac.new(
-                session_secret.encode("utf-8"),
-                f"{cookie_state}.{encoded_origin}".encode("ascii"),
-                hashlib.sha256,
-            ).hexdigest()
-            padding = "=" * (-len(encoded_origin) % 4)
-            decoded_origin = base64.urlsafe_b64decode(encoded_origin + padding).decode("utf-8")
-            candidate_origin = _google_frontend_origin(decoded_origin, request)
-            valid_state = (
-                hmac.compare_digest(cookie_state, state)
-                and hmac.compare_digest(cookie_signature, expected_signature)
-            )
-        except (HTTPException, ValueError, UnicodeError):
-            valid_state = False
-        if valid_state:
-            frontend_origin = candidate_origin
-
-    response = _google_auth_redirect(
-        frontend_origin,
-        error="cancelled" if error == "access_denied" and valid_state else "failed",
-    )
-    response.delete_cookie("google_oauth_state", path="/")
-    if error or not code or not state or not valid_state:
-        return response
-
-    try:
-        token_data = _google_json_request(
-            Request(
-                "https://oauth2.googleapis.com/token",
-                data=urlencode(
-                    {
-                        "code": code,
-                        "client_id": client_id,
-                        "client_secret": client_secret,
-                        "redirect_uri": redirect_uri,
-                        "grant_type": "authorization_code",
-                    }
-                ).encode("utf-8"),
-                headers={"Content-Type": "application/x-www-form-urlencoded"},
-                method="POST",
-            )
-        )
-        access_token = token_data.get("access_token")
-        if not isinstance(access_token, str) or not access_token:
-            return response
-        google_user = _google_json_request(
-            Request(
-                "https://openidconnect.googleapis.com/v1/userinfo",
-                headers={"Authorization": f"Bearer {access_token}"},
-            )
-        )
-        email = google_user.get("email")
-        google_id = google_user.get("sub")
-        email_verified = google_user.get("email_verified") is True or google_user.get("email_verified") == "true"
-        if (
-            not email_verified
-            or not isinstance(email, str)
-            or "@" not in email
-            or not isinstance(google_id, str)
-            or not google_id
-        ):
-            return response
-    except (OSError, URLError, ValueError):
-        return response
-
-    email = email.strip().lower()
-    full_name = google_user.get("name")
-    if not isinstance(full_name, str) or len(full_name.strip()) < 2:
-        full_name = email.split("@", 1)[0].replace(".", " ").replace("_", " ").title()
-    full_name = full_name.strip()[:60]
-    picture = google_user.get("picture")
-    avatar_url = picture if isinstance(picture, str) and picture.startswith("https://") else ""
-    created_at = utc_now_iso()
-
-    with get_db() as conn:
-        user_row = conn.execute(
-            "SELECT id, username FROM users WHERE email = ?",
-            (email,),
-        ).fetchone()
-        if user_row:
-            user_id = user_row["id"]
-            username = user_row["username"]
-        else:
-            username = _make_unique_username(conn, email)
-            password_hash = hash_password(secrets.token_urlsafe(32))
-            cursor = conn.execute(
-                """
-                INSERT INTO users (username, email, full_name, password_hash, bio, website, avatar_url, is_verified, created_at)
-                VALUES (?, ?, ?, ?, '', '', ?, 0, ?)
-                """,
-                (username, email, full_name, password_hash, avatar_url, created_at),
-            )
-            user_id = cursor.lastrowid
-            _auto_follow_featured(conn, user_id, created_at)
-        user = _serialize_user_stats(conn, user_id, user_id)
-
-    token = create_token(user_id, username)
-    return _google_auth_redirect(frontend_origin, token=token)
 
 
 @app.post("/api/auth/request-otp")
@@ -2104,6 +1800,7 @@ async def add_reel_comment(
     current_user: dict = Depends(get_current_user),
 ):
     me = current_user["id"]
+    notif = None
     with get_db() as conn:
         reel = conn.execute("SELECT id, user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
         if not reel:
@@ -2124,7 +1821,16 @@ async def add_reel_comment(
             (cur.lastrowid,),
         ).fetchone()
         comments_count = conn.execute("SELECT COUNT(*) FROM reel_comments WHERE reel_id = ?", (reel_id,)).fetchone()[0]
+        notif = _create_notification(
+            conn,
+            recipient_id=reel["user_id"],
+            actor_id=me,
+            notif_type="comment",
+            message=f"reels videongizga izoh qoldirdi: \"{payload.body[:48]}\"",
+        )
     comment = {**dict(row), "is_verified": bool(row["is_verified"])}
+    if notif:
+        await ws_manager.send_to_user(reel["user_id"], {"type": "notification", "notification": notif})
     return {"comment": comment, "comments_count": comments_count}
 
 
