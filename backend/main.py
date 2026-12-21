@@ -510,13 +510,30 @@ def _google_oauth_settings() -> tuple[str, str, str, str]:
     if render_origin:
         redirect_uri = f"{render_origin}/auth/google/callback"
 
-    settings = (client_id, client_secret, redirect_uri, session_secret)
-    if not all(settings):
+    missing_settings = [
+        name
+        for name, value in (
+            ("GOOGLE_CLIENT_ID", client_id),
+            ("GOOGLE_CLIENT_SECRET", client_secret),
+            ("GOOGLE_REDIRECT_URI", redirect_uri),
+            ("SESSION_SECRET", session_secret),
+        )
+        if not value
+    ]
+    if missing_settings:
+        location = (
+            "Render Dashboard > Environment"
+            if render_origin
+            else ".env fayli"
+        )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Google orqali kirish sozlanmagan. .env faylidagi Google OAuth sozlamalarini tekshiring.",
+            detail=(
+                "Google orqali kirish sozlanmagan. "
+                f"{location} bo'limida quyidagilarni sozlang: {', '.join(missing_settings)}."
+            ),
         )
-    return settings
+    return client_id, client_secret, redirect_uri, session_secret
 
 
 def _google_json_request(request: Request) -> dict[str, Any]:

@@ -36,7 +36,7 @@
 2. Google Cloud Console → **APIs & Services → Credentials** dagi OAuth 2.0 Web client'ga quyidagilarni qo'shing:
    - Authorized JavaScript origin: `https://<service>.onrender.com`
    - Authorized redirect URI: `https://<service>.onrender.com/auth/google/callback`
-3. `GOOGLE_CLIENT_ID` va `GOOGLE_CLIENT_SECRET` qiymatlarini Google Cloud OAuth client'dan oling va Render Environment sozlamalariga kiriting; `render.yaml` SMTP foydalanuvchisi/parolini so'raydi va boshqa maxfiy kalitlarni yaratadi. Render'da callback manzili `RENDER_EXTERNAL_URL` qiymatidan avtomatik tuziladi (`https://<service>.onrender.com/auth/google/callback`); `GOOGLE_REDIRECT_URI` lokal ishga tushirish uchungina ishlatiladi.
+3. Google Cloud OAuth client'dan olingan `GOOGLE_CLIENT_ID` va `GOOGLE_CLIENT_SECRET` ni Render Dashboard → **kadiragram** → **Environment** bo'limida aynan shu nomlar bilan kiriting. `SESSION_SECRET` bo'lmasa, uzun va tasodifiy qiymat yarating (`render.yaml` Blueprint orqali yaratilgan bo'lsa, u avtomatik sozlanadi). Saqlagandan so'ng servisni qayta deploy qiling. Render callback manzilini `RENDER_EXTERNAL_URL` dan avtomatik tuzadi (`https://<service>.onrender.com/auth/google/callback`); `GOOGLE_REDIRECT_URI` faqat lokal ishga tushirishda ishlatiladi.
 4. OAuth consent screen **Testing** holatida bo'lsa, Google akkauntingizni **Test users** ro'yxatiga kiriting. Aks holda Google orqali kirish bloklanishi mumkin.
 
 Lokal `.env` dagi `localhost:3000` redirect Render'da ishlatilmaydi. Deploy qilingandan keyin brauzerda `localhost` emas, Render bergan HTTPS domen ochilishi kerak.
