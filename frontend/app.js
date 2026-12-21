@@ -276,7 +276,8 @@
       resp.status === 401 &&
       !path.startsWith("/api/auth/login") &&
       !path.startsWith("/api/auth/request-otp") &&
-      !path.startsWith("/api/auth/verify-otp")
+      !path.startsWith("/api/auth/verify-otp") &&
+      !path.startsWith("/api/auth/accounts/link")
     ) {
       logout(true);
       throw new Error(data.detail || "Sessiya tugagan.");
@@ -290,47 +291,10 @@
     return resolveBackendMedia(data);
   }
 
-  let pendingOtpEmail = "";
-  let pendingOtpPassword = "";
-
-  // Auth Flow
-  function resetOtpUi() {
-    $("#otp-request-form")?.classList.remove("hidden");
-    $("#otp-verify-form")?.classList.add("hidden");
-    $("#otp-request-error")?.classList.add("hidden");
-    $("#otp-verify-error")?.classList.add("hidden");
-    $("#otp-dev-notice")?.classList.add("hidden");
-    const codeInput = $("#otp-code-input");
-    if (codeInput) codeInput.value = "";
-  }
-
   function showAuth() {
     $("#app-view").classList.add("hidden");
     $("#auth-view").classList.remove("hidden");
-    resetOtpUi();
     disconnectWs();
-  }
-
-  async function requestEmailOtp(email, password) {
-    const res = await api("/api/auth/request-otp", {
-      method: "POST",
-      body: { email, password },
-    });
-    pendingOtpEmail = res.email;
-    pendingOtpPassword = password;
-    $("#otp-target-email").textContent = res.email;
-    $("#otp-request-form").classList.add("hidden");
-    $("#otp-verify-form").classList.remove("hidden");
-    $("#otp-verify-error").classList.add("hidden");
-    const devNotice = $("#otp-dev-notice");
-    if (res.dev_mode && res.dev_code) {
-      devNotice.innerHTML = `SMTP hali sozlanmagan (demo rejim).<br/>Tasdiqlash kodi: <strong>${esc(res.dev_code)}</strong><br/><span style="opacity:0.8;">Haqiqiy Gmail'ga yuborish uchun <code>.env</code> faylini to'ldiring.</span>`;
-      devNotice.classList.remove("hidden");
-    } else {
-      devNotice.classList.add("hidden");
-    }
-    setTimeout(() => $("#otp-code-input")?.focus(), 80);
-    showToast(res.message, "messages");
   }
 
   function showApp() {
@@ -431,6 +395,57 @@
     updatePrivacySetting();
     navigate("settings");
     loadFollowRequests();
+    loadLinkedAccounts();
+  }
+
+  async function loadLinkedAccounts() {
+    const list = $("#linked-accounts-list");
+    if (!list) return;
+    list.innerHTML = `<p class="settings-muted">Akkauntlar yuklanmoqda...</p>`;
+    try {
+      const data = await api("/api/auth/accounts");
+      const accounts = data.accounts || [];
+      list.innerHTML = accounts.length
+        ? accounts.map((account) => `
+            <div class="linked-account-row">
+              <span class="linked-account-info">
+                <strong>@${esc(account.username)}${verifiedHtml(account.is_verified)}</strong>
+                <small>${esc(account.email)}</small>
+              </span>
+              <span class="linked-account-actions">
+                <button type="button" class="btn btn-primary btn-sm" data-action="switch-linked-account" data-account-id="${account.id}">O'tish</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="unlink-account" data-account-id="${account.id}">Uzish</button>
+              </span>
+            </div>
+          `).join("")
+        : `<p class="settings-muted">Hali boshqa akkaunt ulanmagan.</p>`;
+    } catch (err) {
+      list.innerHTML = `<p class="form-error">${esc(err.message)}</p>`;
+    }
+  }
+
+  async function switchLinkedAccount(accountId, button) {
+    button.disabled = true;
+    try {
+      const data = await api(`/api/auth/accounts/${accountId}/switch`, { method: "POST" });
+      state.token = data.token;
+      localStorage.setItem("pixgram_token", data.token);
+      window.location.reload();
+    } catch (err) {
+      button.disabled = false;
+      showToast(err.message, "alert");
+    }
+  }
+
+  async function unlinkAccount(accountId) {
+    if (!confirm("Bu akkaunt bilan bog'lanishni uzmoqchimisiz?")) return;
+    try {
+      await api(`/api/auth/accounts/${accountId}`, { method: "DELETE" });
+      await loadLinkedAccounts();
+      showToast("Akkaunt bog'lanishi uzildi", "check");
+    } catch (err) {
+      showToast(err.message, "alert");
+    }
   }
 
   async function toggleAccountPrivacy() {
@@ -2305,72 +2320,50 @@
   function bindEvents() {
     const reelTapTimers = new WeakMap();
 
-    // Step 1: Request 6-digit OTP to Google email
-    $("#otp-request-form").addEventListener("submit", async (e) => {
+    $("#login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const errBox = $("#otp-request-error");
+      const errBox = $("#login-error");
       errBox.classList.add("hidden");
-      const btn = $("#otp-send-btn");
-      const email = $("#otp-email-input").value.trim();
-      const password = $("#otp-password-input").value;
-      btn.disabled = true;
-      btn.textContent = "Kod yuborilmoqda...";
-      try {
-        await requestEmailOtp(email, password);
-      } catch (err) {
-        errBox.textContent = err.message;
-        errBox.classList.remove("hidden");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Davom etish — kod yuborish";
-      }
-    });
-
-    // Step 2: Verify 6-digit OTP and sign in
-    $("#otp-verify-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const errBox = $("#otp-verify-error");
-      errBox.classList.add("hidden");
-      const btn = $("#otp-verify-btn");
-      const code = $("#otp-code-input").value.replace(/\D/g, "");
-      if (code.length !== 6) {
-        errBox.textContent = "6 xonali raqamli kodni to'liq kiriting.";
-        errBox.classList.remove("hidden");
-        return;
-      }
+      const btn = $("#login-btn");
+      const email = $("#login-email-input").value.trim();
+      const password = $("#login-password-input").value;
       btn.disabled = true;
       btn.textContent = "Tekshirilmoqda...";
       try {
-        const data = await api("/api/auth/verify-otp", {
-          method: "POST",
-          body: { email: pendingOtpEmail, code },
-        });
-        state.token = data.token;
-        state.user = data.user;
-        localStorage.setItem("pixgram_token", data.token);
-        showToast(`Xush kelibsiz, @${data.user.username}!`, "check");
-        showApp();
+        await loginWithCredentials(email, password);
       } catch (err) {
         errBox.textContent = err.message;
         errBox.classList.remove("hidden");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Tasdiqlash va kirish";
+        btn.textContent = "Kirish";
       }
     });
 
-    // Back / Resend buttons
-    $("#otp-back-btn").addEventListener("click", resetOtpUi);
-    $("#otp-resend-btn").addEventListener("click", async () => {
-      if (!pendingOtpEmail || !pendingOtpPassword) return resetOtpUi();
-      const btn = $("#otp-resend-btn");
-      btn.disabled = true;
+    $("#link-account-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const error = $("#link-account-error");
+      const button = $("#link-account-submit");
+      error.classList.add("hidden");
+      button.disabled = true;
+      button.textContent = "Ulanmoqda...";
       try {
-        await requestEmailOtp(pendingOtpEmail, pendingOtpPassword);
+        const data = await api("/api/auth/accounts/link", {
+          method: "POST",
+          body: {
+            email: $("#link-account-email").value.trim(),
+            password: $("#link-account-password").value,
+          },
+        });
+        $("#link-account-password").value = "";
+        await loadLinkedAccounts();
+        showToast(`@${data.account.username} akkaunti ulandi`, "check");
       } catch (err) {
-        showToast(err.message, "alert");
+        error.textContent = err.message;
+        error.classList.remove("hidden");
       } finally {
-        btn.disabled = false;
+        button.disabled = false;
+        button.textContent = "Akkauntni ulash";
       }
     });
 
@@ -2893,6 +2886,8 @@
       else if (action === "open-create") openCreateModal("post");
       else if (action === "open-settings") openSettingsPage();
       else if (action === "settings-back") navigate("profile", state.settingsReturnUsername || state.user?.username);
+      else if (action === "switch-linked-account") await switchLinkedAccount(Number(actionEl.getAttribute("data-account-id")), actionEl);
+      else if (action === "unlink-account") await unlinkAccount(Number(actionEl.getAttribute("data-account-id")));
       else if (action === "toggle-private") await toggleAccountPrivacy();
       else if (action === "accept-follow-request") await respondToFollowRequest(Number(actionEl.getAttribute("data-request-id")), true);
       else if (action === "reject-follow-request") await respondToFollowRequest(Number(actionEl.getAttribute("data-request-id")), false);

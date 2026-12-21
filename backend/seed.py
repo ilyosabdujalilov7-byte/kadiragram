@@ -520,24 +520,6 @@ def seed_if_empty() -> None:
             )
             user_ids[u["username"]] = cur.lastrowid
 
-        # Follow relationships
-        follow_pairs = [
-            ("azizbek", "malika"),
-            ("azizbek", "madina"),
-            ("malika", "azizbek"),
-            ("malika", "jasur"),
-            ("jasur", "azizbek"),
-            ("jasur", "malika"),
-            ("madina", "azizbek"),
-            ("madina", "malika"),
-            ("madina", "jasur"),
-        ]
-        for follower, following in follow_pairs:
-            conn.execute(
-                "INSERT INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)",
-                (user_ids[follower], user_ids[following], (now - timedelta(days=10)).isoformat()),
-            )
-
         # Posts
         demo_posts = [
             (

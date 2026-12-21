@@ -2299,6 +2299,49 @@ a:hover {
   font-size: 1rem;
 }
 
+.linked-accounts-list,
+.linked-account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.linked-accounts-list {
+  margin: 12px 0;
+}
+
+.linked-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.linked-account-info {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.linked-account-info strong,
+.linked-account-info small {
+  overflow-wrap: anywhere;
+}
+
+.linked-account-info small {
+  color: var(--text-muted);
+}
+
+.linked-account-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
 .follow-requests-list {
   display: flex;
   flex-direction: column;

@@ -49,6 +49,7 @@ from .auth import (
 from .database import BASE_DIR, UPLOADS_DIR, get_db, init_db, utc_now_iso
 from .mailer import send_otp_email
 from .models import (
+    AccountLinkRequest,
     CommentCreateRequest,
     DirectMessageCreateRequest,
     LoginRequest,
@@ -446,18 +447,6 @@ def _make_unique_username(conn: sqlite3.Connection, email: str) -> str:
     return candidate
 
 
-def _auto_follow_featured(conn: sqlite3.Connection, user_id: int, created_at: str) -> None:
-    demo_rows = conn.execute(
-        "SELECT id FROM users WHERE username IN ('azizbek', 'malika', 'jasur') AND id != ?",
-        (user_id,),
-    ).fetchall()
-    for r in demo_rows:
-        conn.execute(
-            "INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)",
-            (user_id, r["id"], created_at),
-        )
-
-
 @app.post("/api/auth/request-otp")
 def request_otp(payload: OtpRequest):
     email = payload.email.strip().lower()
@@ -570,7 +559,6 @@ def verify_otp(payload: OtpVerifyRequest):
                 (username, email, full_name, pw_hash, now_iso),
             )
             user_id = cur.lastrowid
-            _auto_follow_featured(conn, user_id, now_iso)
 
         user = _serialize_user_stats(conn, user_id, user_id)
 
@@ -595,6 +583,102 @@ def login(payload: LoginRequest):
 
     token = create_token(row["id"], row["username"])
     return {"token": token, "user": user}
+
+
+@app.get("/api/auth/accounts")
+def list_linked_accounts(current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT u.id, u.username, u.email, u.full_name, u.avatar_url, u.is_verified
+            FROM user_account_links l
+            JOIN users u ON u.id = l.linked_user_id
+            WHERE l.owner_user_id = ?
+            ORDER BY l.linked_at, u.id
+            """,
+            (current_user["id"],),
+        ).fetchall()
+    return {
+        "accounts": [
+            {**dict(row), "is_verified": bool(row["is_verified"])}
+            for row in rows
+        ]
+    }
+
+
+@app.post("/api/auth/accounts/link", status_code=status.HTTP_201_CREATED)
+def link_account(payload: AccountLinkRequest, current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        target = conn.execute(
+            "SELECT id, username, email, full_name, avatar_url, is_verified, password_hash FROM users WHERE email = ?",
+            (payload.email,),
+        ).fetchone()
+        if not target or not verify_password(payload.password, target["password_hash"]):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Email yoki parol noto'g'ri.",
+            )
+        if target["id"] == current_user["id"]:
+            raise HTTPException(status_code=400, detail="Bu akkaunt hozirning o'zida ochiq.")
+
+        linked_at = utc_now_iso()
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO user_account_links (owner_user_id, linked_user_id, linked_at)
+            VALUES (?, ?, ?)
+            """,
+            (current_user["id"], target["id"], linked_at),
+        )
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO user_account_links (owner_user_id, linked_user_id, linked_at)
+            VALUES (?, ?, ?)
+            """,
+            (target["id"], current_user["id"], linked_at),
+        )
+        account = {
+            key: target[key]
+            for key in ("id", "username", "email", "full_name", "avatar_url", "is_verified")
+        }
+        account["is_verified"] = bool(account["is_verified"])
+    return {"account": account}
+
+
+@app.post("/api/auth/accounts/{account_id}/switch")
+def switch_linked_account(account_id: int, current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT u.id, u.username
+            FROM user_account_links l
+            JOIN users u ON u.id = l.linked_user_id
+            WHERE l.owner_user_id = ? AND l.linked_user_id = ?
+            """,
+            (current_user["id"], account_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Ulangan akkaunt topilmadi.")
+        user = _serialize_user_stats(conn, row["id"], row["id"])
+
+    return {"token": create_token(row["id"], row["username"]), "user": user}
+
+
+@app.delete("/api/auth/accounts/{account_id}")
+def unlink_account(account_id: int, current_user: dict = Depends(get_current_user)):
+    if account_id == current_user["id"]:
+        raise HTTPException(status_code=400, detail="Joriy akkauntni uzib bo'lmaydi.")
+    with get_db() as conn:
+        result = conn.execute(
+            """
+            DELETE FROM user_account_links
+            WHERE (owner_user_id = ? AND linked_user_id = ?)
+               OR (owner_user_id = ? AND linked_user_id = ?)
+            """,
+            (current_user["id"], account_id, account_id, current_user["id"]),
+        )
+        if result.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Ulangan akkaunt topilmadi.")
+    return {"unlinked": True}
 
 
 @app.get("/api/auth/me")

@@ -122,6 +122,16 @@ def init_db() -> None:
                 FOREIGN KEY (target_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS user_account_links (
+                owner_user_id INTEGER NOT NULL,
+                linked_user_id INTEGER NOT NULL,
+                linked_at TEXT NOT NULL,
+                PRIMARY KEY (owner_user_id, linked_user_id),
+                CHECK (owner_user_id != linked_user_id),
+                FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (linked_user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
             CREATE TABLE IF NOT EXISTS stories (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL,
@@ -219,6 +229,11 @@ def init_db() -> None:
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS app_migrations (
+                version TEXT PRIMARY KEY,
+                applied_at TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_posts_user_created ON posts(user_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_posts_created ON posts(created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id, created_at ASC);
@@ -238,3 +253,14 @@ def init_db() -> None:
         reel_columns = {row["name"] for row in conn.execute("PRAGMA table_info(reels)")}
         if "media_scale" not in reel_columns:
             conn.execute("ALTER TABLE reels ADD COLUMN media_scale REAL NOT NULL DEFAULT 1.0")
+        migration_version = "clear_existing_follow_graph_v1"
+        if not conn.execute(
+            "SELECT 1 FROM app_migrations WHERE version = ?",
+            (migration_version,),
+        ).fetchone():
+            conn.execute("DELETE FROM follows")
+            conn.execute("DELETE FROM follow_requests")
+            conn.execute(
+                "INSERT INTO app_migrations (version, applied_at) VALUES (?, ?)",
+                (migration_version, utc_now_iso()),
+            )

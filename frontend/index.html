@@ -52,51 +52,22 @@
             <h1 class="brand-wordmark">Kadiragram</h1>
           </div>
           <p class="auth-subtitle">
-            Email tasdiqlash kodi orqali xavfsiz kiring.
+            Email va parolingiz bilan kiring.
           </p>
 
-          <form id="otp-request-form" class="auth-form">
+          <form id="login-form" class="auth-form">
             <label class="field">
               <span>Email manzilingiz</span>
-              <input id="otp-email-input" type="email" name="email" placeholder="example@gmail.com" autocomplete="email" required />
+              <input id="login-email-input" type="email" name="email" placeholder="example@gmail.com" autocomplete="email" required />
             </label>
             <label class="field">
               <span>Parol</span>
-              <input id="otp-password-input" type="password" name="password" placeholder="Kamida 6 ta belgi" minlength="6" autocomplete="current-password" required />
+              <input id="login-password-input" type="password" name="password" autocomplete="current-password" required />
             </label>
-            <div id="otp-request-error" class="form-error hidden"></div>
-            <button type="submit" id="otp-send-btn" class="btn btn-primary btn-block">
-              Davom etish — kod yuborish
+            <div id="login-error" class="form-error hidden"></div>
+            <button type="submit" id="login-btn" class="btn btn-primary btn-block">
+              Kirish
             </button>
-          </form>
-
-          <!-- Step 2: 6-digit Verification Code -->
-          <form id="otp-verify-form" class="auth-form hidden">
-            <div class="otp-info-box">
-              Tasdiqlash kodi yuborildi: <strong id="otp-target-email"></strong>
-            </div>
-            <div id="otp-dev-notice" class="otp-dev-notice hidden"></div>
-            <label class="field">
-              <span>6 xonali tasdiqlash kodi</span>
-              <input
-                id="otp-code-input"
-                type="text"
-                inputmode="numeric"
-                maxlength="6"
-                placeholder="123456"
-                class="otp-code-input"
-                autocomplete="one-time-code"
-                required
-              />
-            </label>
-            <div id="otp-verify-error" class="form-error hidden"></div>
-            <button type="submit" id="otp-verify-btn" class="btn btn-primary btn-block">
-              Tasdiqlash va kirish
-            </button>
-            <div class="otp-actions-row">
-              <button type="button" id="otp-back-btn" class="link-btn subtle"><span class="inline-icon" data-icon="arrowLeft"></span>Emailni o'zgartirish</button>
-              <button type="button" id="otp-resend-btn" class="link-btn">Kodni qayta yuborish</button>
-            </div>
           </form>
 
         </div>
@@ -402,6 +373,23 @@
               <strong id="settings-username"></strong>
               <span id="settings-email" class="settings-muted"></span>
             </div>
+            <section class="settings-section">
+              <h2>Ulangan akkauntlar</h2>
+              <p class="settings-muted">Boshqa akkauntni bir marta email va parol bilan ulang. Parol saqlanmaydi; keyin akkauntlar orasida parolsiz o'tasiz.</p>
+              <div id="linked-accounts-list" class="linked-accounts-list"></div>
+              <form id="link-account-form" class="linked-account-form">
+                <label class="field">
+                  <span>Ulanadigan akkaunt emaili</span>
+                  <input id="link-account-email" type="email" autocomplete="email" required />
+                </label>
+                <label class="field">
+                  <span>Ulanadigan akkaunt paroli</span>
+                  <input id="link-account-password" type="password" autocomplete="current-password" required />
+                </label>
+                <div id="link-account-error" class="form-error hidden"></div>
+                <button id="link-account-submit" type="submit" class="btn btn-primary btn-block">Akkauntni ulash</button>
+              </form>
+            </section>
             <section id="follow-requests-section" class="settings-section hidden">
               <h2>Obuna so'rovlari</h2>
               <div id="follow-requests-list" class="follow-requests-list"></div>
