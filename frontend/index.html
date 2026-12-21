@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kadiragram — Rasmlar, Reels, hikoyalar</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- AUTH VIEW -->
+  <section id="auth-view" class="auth-screen hidden">
+    <div class="auth-shell">
+      <div class="auth-showcase">
+        <div class="showcase-card card-back">
+          <img src="/uploads/posts/post_desert.jpg" alt="Qizilqum" />
+          <div class="showcase-pill"><span class="showcase-icon" data-icon="compass"></span>#sayohat</div>
+        </div>
+        <div class="showcase-card card-front">
+          <img src="/uploads/posts/post_mountains.jpg" alt="Chimyon" />
+          <div class="showcase-overlay">
+            <div class="showcase-user">
+              <span class="dot-live"></span> @azizbek
+            </div>
+            <div class="showcase-likes"><span class="showcase-icon" data-icon="heartFilled"></span>124</div>
+          </div>
+        </div>
+        <div class="showcase-card card-side">
+          <img src="/uploads/posts/post_night_city.jpg" alt="Toshkent" />
+          <div class="showcase-pill"><span class="showcase-icon" data-icon="image"></span>Toshkent City</div>
+        </div>
+      </div>
+
+      <div class="auth-panel">
+        <div class="auth-card">
+          <div class="brand-lockup">
+            <span class="brand-icon" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <path d="M5 10.5L14 4l9 6.5v7L14 24l-9-6.5v-7z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+                <path d="M11.6 10.8L18 14l-6.4 3.2v-6.4z" fill="currentColor" />
+              </svg>
+            </span>
+            <h1 class="brand-wordmark">Kadiragram</h1>
+          </div>
+          <p class="auth-subtitle">
+            Email manzilingizni tasdiqlash kodi orqali xavfsiz kiring.
+          </p>
+
+          <form id="otp-request-form" class="auth-form">
+            <label class="field">
+              <span>Email manzilingiz</span>
+              <input id="otp-email-input" type="email" name="email" placeholder="example@gmail.com" autocomplete="email" required />
+            </label>
+            <label class="field">
+              <span>Parol</span>
+              <input id="otp-password-input" type="password" name="password" placeholder="Kamida 6 ta belgi" minlength="6" autocomplete="current-password" required />
+            </label>
+            <div id="otp-request-error" class="form-error hidden"></div>
+            <button type="submit" id="otp-send-btn" class="btn btn-primary btn-block">
+              Davom etish — kod yuborish
+            </button>
+          </form>
+
+          <!-- Step 2: 6-digit Verification Code -->
+          <form id="otp-verify-form" class="auth-form hidden">
+            <div class="otp-info-box">
+              Tasdiqlash kodi yuborildi: <strong id="otp-target-email"></strong>
+            </div>
+            <div id="otp-dev-notice" class="otp-dev-notice hidden"></div>
+            <label class="field">
+              <span>6 xonali tasdiqlash kodi</span>
+              <input
+                id="otp-code-input"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                placeholder="123456"
+                class="otp-code-input"
+                autocomplete="one-time-code"
+                required
+              />
+            </label>
+            <div id="otp-verify-error" class="form-error hidden"></div>
+            <button type="submit" id="otp-verify-btn" class="btn btn-primary btn-block">
+              Tasdiqlash va kirish
+            </button>
+            <div class="otp-actions-row">
+              <button type="button" id="otp-back-btn" class="link-btn subtle"><span class="inline-icon" data-icon="arrowLeft"></span>Emailni o'zgartirish</button>
+              <button type="button" id="otp-resend-btn" class="link-btn">Kodni qayta yuborish</button>
+            </div>
+          </form>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-view" class="app-shell hidden">
+    <!-- Mobile Top Header -->
+    <header class="mobile-header">
+      <div id="mobile-header-default" class="mobile-header-default">
+        <button type="button" class="brand-lockup compact" data-nav="home">
+          <span class="brand-icon small" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none">
+              <path d="M5 10.5L14 4l9 6.5v7L14 24l-9-6.5v-7z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+              <path d="M11.6 10.8L18 14l-6.4 3.2v-6.4z" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="brand-wordmark small">Kadiragram</span>
+        </button>
+        <div class="mobile-header-actions">
+          <button type="button" class="icon-btn" data-nav="chat" aria-label="Xabarlar" title="Xabarlar">
+            <span class="nav-svg" data-icon="messages"></span>
+          </button>
+          <button type="button" class="icon-btn has-badge" data-action="toggle-notifications" aria-label="Bildirishnomalar">
+            <span class="nav-svg" data-icon="bell"></span>
+            <span id="mobile-notif-badge" class="badge-dot hidden"></span>
+          </button>
+        </div>
+      </div>
+      <div id="mobile-profile-header" class="mobile-profile-header hidden">
+        <button type="button" class="icon-btn" data-action="open-create" aria-label="Yaratish">
+          <span class="nav-svg" data-icon="plus-square"></span>
+        </button>
+        <div class="mobile-profile-title">
+          <span id="mobile-profile-username"></span><span class="profile-title-chevron inline-icon" data-icon="chevronDown" aria-hidden="true"></span>
+        </div>
+        <div class="mobile-profile-actions">
+          <button type="button" class="icon-btn" data-action="share-profile" aria-label="Profilni ulashish" title="Profilni ulashish">
+            <span class="nav-svg" data-icon="share"></span>
+          </button>
+          <button type="button" class="icon-btn" data-action="open-settings" aria-label="Sozlamalar" title="Sozlamalar">
+            <span class="nav-svg" data-icon="menu"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar">
+      <button type="button" class="sidebar-logo brand-lockup compact" data-nav="home">
+        <span class="brand-icon small" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <path d="M5 10.5L14 4l9 6.5v7L14 24l-9-6.5v-7z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+            <path d="M11.6 10.8L18 14l-6.4 3.2v-6.4z" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="brand-wordmark small">Kadiragram</span>
+      </button>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-nav="home">
+          <span class="nav-svg" data-icon="home"></span>
+          <span class="nav-label">Lenta</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="search">
+          <span class="nav-svg" data-icon="search"></span>
+          <span class="nav-label">Qidiruv</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="explore">
+          <span class="nav-svg" data-icon="compass"></span>
+          <span class="nav-label">Kashf etish</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="reels">
+          <span class="nav-svg" data-icon="reels"></span>
+          <span class="nav-label">Reels</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="chat">
+          <span class="nav-svg" data-icon="messages"></span>
+          <span class="nav-label">Xabarlar</span>
+        </button>
+        <button type="button" class="nav-item has-badge" data-action="toggle-notifications">
+          <span class="nav-svg" data-icon="bell"></span>
+          <span class="nav-label">Bildirishnomalar</span>
+          <span id="sidebar-notif-badge" class="badge-count hidden">0</span>
+        </button>
+        <button type="button" class="nav-item" data-action="open-create">
+          <span class="nav-svg" data-icon="plus-square"></span>
+          <span class="nav-label">Yaratish</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="profile">
+          <img id="sidebar-avatar" class="nav-avatar" src="" alt="Profil" />
+          <span class="nav-label">Akkaunt</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="nav-item" id="desktop-theme-btn">
+          <span class="nav-svg" data-icon="moon"></span>
+          <span class="nav-label">Tungi rejim</span>
+        </button>
+        <button type="button" class="nav-item" data-action="logout">
+          <span class="nav-svg" data-icon="logout"></span>
+          <span class="nav-label">Chiqish</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Slide-over Search Drawer -->
+    <div id="search-drawer" class="drawer hidden" aria-hidden="true">
+      <div class="drawer-header">
+        <h2>Qidiruv</h2>
+        <button type="button" class="icon-btn" data-action="close-drawers" aria-label="Yopish"><span data-icon="close"></span></button>
+      </div>
+      <div class="search-input-wrap">
+        <span class="search-icon" data-icon="search"></span>
+        <input id="drawer-search-input" type="search" placeholder="Foydalanuvchi, #hashtag yoki joy..." />
+      </div>
+      <div id="drawer-search-results" class="drawer-body">
+        <div class="drawer-empty"><span class="empty-icon" data-icon="search"></span>Qidirish uchun matn kiriting</div>
+      </div>
+    </div>
+
+    <!-- Slide-over Notifications Drawer -->
+    <div id="notifications-drawer" class="drawer hidden" aria-hidden="true">
+      <div class="drawer-header">
+        <h2>Bildirishnomalar</h2>
+        <div class="drawer-header-actions">
+          <button type="button" class="link-btn" id="mark-all-read-btn">Barchasini o'qilgan</button>
+          <button type="button" class="icon-btn" data-action="close-drawers" aria-label="Yopish"><span data-icon="close"></span></button>
+        </div>
+      </div>
+      <div id="notifications-list" class="drawer-body"></div>
+    </div>
+
+    <div id="drawer-backdrop" class="drawer-backdrop hidden" data-action="close-drawers"></div>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- HOME FEED VIEW -->
+      <section id="view-home" class="page-view">
+        <div class="home-layout">
+          <div class="feed-column">
+            <!-- Stories Bar -->
+            <div class="stories-card">
+              <div id="stories-bar" class="stories-bar"></div>
+            </div>
+
+            <!-- Feed Switch Tabs -->
+            <div class="feed-tabs">
+              <button type="button" class="feed-tab active" data-feed-mode="all">Tavsiyalar</button>
+              <button type="button" class="feed-tab" data-feed-mode="following">Obunalar</button>
+              <span id="live-status-pill" class="live-pill" title="Real-time WebSocket holati">
+                <span class="live-dot"></span> Jonli
+              </span>
+            </div>
+
+            <!-- Live New Post Banner -->
+            <button type="button" id="new-posts-banner" class="new-posts-banner hidden">
+              <span class="inline-icon" data-icon="arrowUp"></span> Yangi postlar qo'shildi — ko'rish
+            </button>
+
+            <!-- Posts Feed -->
+            <div id="feed-list" class="feed-list"></div>
+          </div>
+
+          <!-- Right Rail (Desktop) -->
+          <aside class="right-rail">
+            <div id="rail-me" class="rail-me"></div>
+            <div class="rail-section-head">
+              <span>Siz uchun tavsiyalar</span>
+              <button type="button" class="link-btn subtle" data-nav="explore">Hammasi</button>
+            </div>
+            <div id="suggested-users-list" class="suggested-list"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- EXPLORE VIEW -->
+      <section id="view-explore" class="page-view hidden">
+        <div class="explore-shell">
+          <div class="explore-topbar">
+            <div class="search-input-wrap wide">
+              <span class="search-icon" data-icon="search"></span>
+              <input id="explore-search-input" type="search" placeholder="#hashtag, joy yoki post qidirish..." />
+            </div>
+            <div id="trending-tags" class="tags-row"></div>
+          </div>
+          <div id="explore-active-filter" class="active-filter-row hidden"></div>
+          <div id="explore-grid" class="media-grid"></div>
+        </div>
+      </section>
+
+      <!-- SEARCH PAGE VIEW -->
+      <section id="view-search" class="page-view hidden">
+        <div class="search-page-shell">
+          <div class="search-hero">
+            <h2>Qidiruv</h2>
+            <p>Akkauntlar, postlar, reels va hashtaglarni toping</p>
+            <div class="search-input-wrap wide big">
+              <span class="search-icon" data-icon="search"></span>
+              <input id="page-search-input" type="search" placeholder="@username, #hashtag, post yoki reel..." />
+            </div>
+            <div class="search-filter-tabs">
+              <button type="button" class="feed-tab active" data-search-tab="all">Hammasi</button>
+              <button type="button" class="feed-tab" data-search-tab="users">Akkauntlar</button>
+              <button type="button" class="feed-tab" data-search-tab="posts">Postlar</button>
+              <button type="button" class="feed-tab" data-search-tab="reels">Reels</button>
+            </div>
+          </div>
+          <div id="page-search-results" class="search-results-area"></div>
+        </div>
+      </section>
+
+      <!-- REELS VIEW -->
+      <section id="view-reels" class="page-view hidden">
+        <div class="reels-page-shell">
+          <div class="reels-topbar">
+            <div>
+              <h2>Reels</h2>
+              <span>Qisqa vertikal videolar va animatsiyalar</span>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="add-reel-btn"><span class="inline-icon" data-icon="plus"></span>Reel joylash</button>
+          </div>
+          <div id="reels-feed" class="reels-feed"></div>
+        </div>
+      </section>
+
+      <!-- DIRECT MESSAGES VIEW -->
+      <section id="view-chat" class="page-view hidden">
+        <div id="chat-shell" class="chat-shell">
+          <aside class="chat-list-panel">
+            <div class="chat-list-header">
+              <h2>Xabarlar</h2>
+              <label class="chat-search-wrap">
+                <span class="nav-svg" data-icon="search" aria-hidden="true"></span>
+                <input id="chat-people-search" type="search" placeholder="Odamlarni qidiring" autocomplete="off" />
+              </label>
+            </div>
+            <div id="chat-conversations-list" class="chat-conversations-list">
+              <div class="drawer-empty">Suhbatlar yuklanmoqda...</div>
+            </div>
+            <div id="chat-people-results" class="chat-people-results hidden"></div>
+          </aside>
+          <section class="chat-conversation-panel">
+            <div id="chat-empty-state" class="chat-empty-state">
+              <span class="chat-empty-icon" data-icon="messages"></span>
+              <h2>Xabarlaringiz</h2>
+              <p>Suhbatni tanlang yoki yangi odamni qidirib, xabar yozing.</p>
+            </div>
+            <div id="chat-thread" class="chat-thread hidden">
+              <header class="chat-thread-header">
+                <button type="button" id="chat-back-btn" class="chat-back-btn" aria-label="Suhbatlar ro'yxatiga qaytish"><span class="inline-icon" data-icon="arrowLeft"></span></button>
+                <img id="chat-user-avatar" class="avatar sm" src="" alt="" />
+                <div class="chat-thread-user">
+                  <strong id="chat-user-name"></strong>
+                  <span id="chat-user-status"></span>
+                </div>
+              </header>
+              <div id="chat-messages" class="chat-messages"></div>
+              <form id="chat-form" class="chat-form">
+                <textarea id="chat-message-input" rows="1" maxlength="2000" placeholder="Xabar yozing..." autocomplete="off"></textarea>
+                <button type="submit" id="chat-send-btn" aria-label="Xabar yuborish">Yuborish</button>
+              </form>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- PROFILE / ACCOUNT VIEW -->
+      <section id="view-profile" class="page-view hidden">
+        <div class="profile-shell">
+          <div id="profile-header" class="profile-header"></div>
+          <div id="profile-tabs" class="profile-tabs">
+            <button type="button" class="profile-tab active" data-profile-tab="posts">
+              <span class="tab-icon" data-icon="grid"></span> Postlar
+            </button>
+            <button type="button" class="profile-tab" data-profile-tab="reels">
+              <span class="tab-icon" data-icon="reels"></span> Reels
+            </button>
+            <button type="button" id="profile-saved-tab" class="profile-tab hidden" data-profile-tab="saved">
+              <span class="tab-icon" data-icon="bookmark"></span> Saqlanganlar
+            </button>
+          </div>
+          <div id="profile-completion" class="profile-completion hidden"></div>
+          <div id="profile-grid" class="media-grid"></div>
+        </div>
+      </section>
+
+      <section id="view-settings" class="page-view hidden">
+        <div class="settings-page-shell">
+          <div class="settings-page-header">
+            <button type="button" class="icon-btn" data-action="settings-back" aria-label="Profilga qaytish"><span class="nav-svg" data-icon="arrowLeft"></span></button>
+            <h1>Sozlamalar</h1>
+            <button type="button" class="icon-btn settings-header-logout" data-action="logout" aria-label="Akkauntdan chiqish" title="Akkauntdan chiqish"><span class="nav-svg" data-icon="logout"></span></button>
+          </div>
+          <div class="settings-page-body">
+            <div class="settings-account">
+              <span class="settings-label">Akkaunt</span>
+              <strong id="settings-username"></strong>
+              <span id="settings-email" class="settings-muted"></span>
+            </div>
+            <section id="follow-requests-section" class="settings-section hidden">
+              <h2>Obuna so'rovlari</h2>
+              <div id="follow-requests-list" class="follow-requests-list"></div>
+            </section>
+            <button type="button" id="privacy-toggle" class="settings-action" data-action="toggle-private" aria-pressed="false">
+              <span class="settings-action-copy">
+                <strong>Yopiq akkaunt</strong>
+                <small>Faqat tasdiqlangan obunachilar post va reelslaringizni ko'radi.</small>
+              </span>
+              <span id="privacy-toggle-status" class="settings-toggle-status">Ochiq</span>
+            </button>
+            <button type="button" class="settings-action" data-action="settings-notifications">
+              <span class="settings-action-leading">
+                <span class="settings-action-icon" data-icon="bell"></span>
+                <span>Bildirishnomalar</span>
+              </span>
+              <span id="settings-notif-count" class="settings-count hidden"></span>
+            </button>
+            <button type="button" id="settings-theme-btn" class="settings-action" data-action="toggle-theme"></button>
+            <button type="button" class="settings-action" data-action="settings-edit-profile">
+              <span>Profilni tahrirlash</span><span class="inline-icon" data-icon="chevronRight" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="btn btn-danger btn-block settings-logout" data-action="logout">
+              <span class="settings-action-icon" data-icon="logout"></span>Akkauntdan chiqish
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="bottom-nav">
+      <button type="button" class="bottom-nav-item active" data-nav="home" aria-label="Lenta">
+        <span class="nav-svg" data-icon="home"></span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-nav="reels" aria-label="Reels">
+        <span class="nav-svg" data-icon="reels"></span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-action="open-create" aria-label="Yaratish">
+        <span class="nav-svg" data-icon="plus-square"></span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-nav="search" aria-label="Qidiruv">
+        <span class="nav-svg" data-icon="search"></span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-nav="profile" aria-label="Akkaunt">
+        <img id="bottom-avatar" class="nav-avatar small" src="" alt="Profil" />
+      </button>
+    </nav>
+  </div>
+
+  <!-- CREATE POST / STORY MODAL -->
+  <div id="create-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="create-modal-title">
+    <div class="modal-card modal-create">
+      <div class="modal-header">
+        <h3 id="create-modal-title">Yangi post yaratish</h3>
+        <button type="button" class="icon-btn" data-close-modal="create-modal" aria-label="Yopish"><span data-icon="close"></span></button>
+      </div>
+      <div class="create-mode-tabs">
+        <button type="button" class="create-mode-tab active" data-create-mode="post">Post</button>
+        <button type="button" class="create-mode-tab" data-create-mode="reel">Reels (Video)</button>
+        <button type="button" class="create-mode-tab" data-create-mode="story">Hikoya (24 soat)</button>
+      </div>
+      <form id="create-form" class="create-body">
+        <div class="create-left">
+          <div id="dropzone" class="dropzone">
+            <input id="create-file-input" type="file" accept="image/*" hidden />
+            <div id="dropzone-placeholder" class="dropzone-placeholder">
+              <div class="dropzone-icon" id="dropzone-icon" data-icon="image"></div>
+              <p id="dropzone-title">Rasmni bu yerga tashlang</p>
+              <span id="dropzone-hint">yoki kompyuterdan tanlang</span>
+              <button type="button" id="pick-file-btn" class="btn btn-primary btn-sm">Fayl tanlash</button>
+            </div>
+            <img id="create-preview-img" class="create-preview-img hidden" alt="Oldindan ko'rish" />
+            <video id="create-preview-video" class="create-preview-img hidden" controls playsinline muted loop></video>
+            <button type="button" id="clear-preview-btn" class="preview-clear-btn hidden" title="Boshqa fayl" aria-label="Tanlangan faylni olib tashlash"><span data-icon="close"></span></button>
+          </div>
+          <div id="filter-strip" class="filter-strip hidden"></div>
+        </div>
+
+        <div class="create-right">
+          <div class="create-author">
+            <img id="create-author-avatar" class="avatar sm" src="" alt="" />
+            <span id="create-author-name"></span>
+          </div>
+          <label class="field">
+            <span id="caption-label">Izoh</span>
+            <textarea
+              id="create-caption"
+              rows="5"
+              maxlength="1200"
+              placeholder="Fikringizni yozing... #kadr #toshkent"
+            ></textarea>
+          </label>
+          <label id="location-field" class="field">
+            <span>Joylashuv (ixtiyoriy)</span>
+            <input id="create-location" type="text" maxlength="100" placeholder="Masalan: Toshkent" />
+          </label>
+          <label id="audio-field" class="field hidden">
+            <span>Musiqa / Audio nomi (ixtiyoriy)</span>
+            <input id="create-audio" type="text" maxlength="80" placeholder="Masalan: Chill Lo-Fi · Original" />
+          </label>
+          <div id="reel-scale-field" class="reel-scale-field hidden">
+            <label for="reel-scale-input">Video o'lchami <output id="reel-scale-value">100%</output></label>
+            <input id="reel-scale-input" type="range" min="0.5" max="2" step="0.05" value="1" />
+            <small>Reels ekrani 100% qoladi</small>
+          </div>
+          <div id="create-error" class="form-error hidden"></div>
+          <button type="submit" id="create-submit-btn" class="btn btn-primary btn-block">Ulashish</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- REEL COMMENTS MODAL -->
+  <div id="reel-comments-modal" class="modal-backdrop reel-comments-backdrop hidden" role="dialog" aria-modal="true" aria-label="Reel izohlari">
+    <div class="modal-card modal-sm reel-comments-sheet">
+      <div class="reel-comments-handle" aria-hidden="true"></div>
+      <div class="reel-comments-header">
+        <h3>Izohlar</h3>
+        <button type="button" class="icon-btn" data-close-modal="reel-comments-modal" aria-label="Yopish"><span data-icon="close"></span></button>
+      </div>
+      <div id="reel-comments-list" class="pm-comments reel-comments-list"></div>
+      <form id="reel-comment-form" class="post-comment-form reel-comment-form">
+        <img id="reel-comment-avatar" class="avatar reel-comment-avatar" src="" alt="" />
+        <div class="reel-comment-input-shell">
+          <input id="reel-comment-input" type="text" placeholder="Izoh qoldiring..." maxlength="600" autocomplete="off" />
+        </div>
+        <button type="submit" id="reel-comment-submit" class="reel-comment-submit hidden">Yuborish</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- POST DETAIL MODAL -->
+  <div id="post-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <button type="button" class="modal-float-close" data-close-modal="post-modal" aria-label="Yopish"><span data-icon="close"></span></button>
+    <div id="post-modal-content" class="modal-card modal-post"></div>
+  </div>
+
+  <!-- EDIT PROFILE MODAL -->
+  <div id="edit-profile-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>Profilni tahrirlash</h3>
+        <button type="button" class="icon-btn" data-close-modal="edit-profile-modal" aria-label="Yopish"><span data-icon="close"></span></button>
+      </div>
+      <div class="modal-body-pad">
+        <div class="avatar-edit-row">
+          <img id="edit-avatar-preview" class="avatar lg" src="" alt="Avatar" />
+          <div>
+            <div id="edit-username-label" class="edit-username"></div>
+            <input id="edit-avatar-input" type="file" accept="image/*" hidden />
+            <button type="button" id="change-avatar-btn" class="link-btn">Rasmni o'zgartirish</button>
+          </div>
+        </div>
+        <form id="edit-profile-form" class="stack-form">
+          <label class="field">
+            <span>Foydalanuvchi nomi (nik)</span>
+            <input id="edit-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="yangi_nik" required />
+            <span class="field-hint">Uzunlik yoki belgi turi cheklanmagan; nik bo'sh bo'lmasin.</span>
+          </label>
+          <label class="field">
+            <span>To'liq ism</span>
+            <input id="edit-full-name" type="text" maxlength="60" required />
+          </label>
+          <label class="field">
+            <span>Bio</span>
+            <textarea id="edit-bio" rows="3" maxlength="220" placeholder="O'zingiz haqingizda..."></textarea>
+          </label>
+          <label class="field">
+            <span>Veb-sayt</span>
+            <input id="edit-website" type="text" maxlength="200" placeholder="https://example.uz" />
+          </label>
+          <div id="edit-profile-error" class="form-error hidden"></div>
+          <button type="submit" class="btn btn-primary btn-block">Saqlash</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- USERS LIST MODAL (FOLLOWERS / FOLLOWING) -->
+  <div id="users-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="users-modal-title">Obunachilar</h3>
+        <button type="button" class="icon-btn" data-close-modal="users-modal" aria-label="Yopish"><span data-icon="close"></span></button>
+      </div>
+      <div id="users-modal-list" class="modal-body-pad users-modal-list"></div>
+    </div>
+  </div>
+
+  <!-- STORY VIEWER MODAL -->
+  <div id="story-modal" class="story-viewer hidden" role="dialog" aria-modal="true">
+    <button type="button" class="story-close" id="story-close-btn" aria-label="Yopish"><span data-icon="close"></span></button>
+    <div class="story-frame" id="story-frame">
+      <div id="story-progress" class="story-progress-bars"></div>
+      <div class="story-top">
+        <div class="story-author" id="story-author-info"></div>
+        <div class="story-top-actions">
+          <button type="button" id="story-delete-btn" class="story-icon-btn hidden" title="O'chirish" aria-label="Hikoyani o'chirish"><span data-icon="trash"></span></button>
+          <button type="button" id="story-mute-btn" class="story-icon-btn hidden" title="Ovozni yoqish/o'chirish" aria-label="Ovozni yoqish yoki o'chirish"></button>
+          <button type="button" id="story-pause-btn" class="story-icon-btn" title="To'xtatish/Davom" aria-label="Hikoyani to'xtatish"><span data-icon="pause"></span></button>
+        </div>
+      </div>
+      <img id="story-img" class="story-img" src="" alt="Hikoya" />
+      <video id="story-video" class="story-img hidden" playsinline></video>
+      <div id="story-caption" class="story-caption hidden"></div>
+      <div class="story-tap-prev" id="story-prev"></div>
+      <div class="story-tap-next" id="story-next"></div>
+      <div class="story-bottom">
+        <button type="button" id="story-views" class="story-views-btn"></button>
+      </div>
+      <div id="story-viewers-panel" class="story-viewers-panel hidden" aria-label="Hikoyani ko'rganlar">
+        <div class="story-viewers-header">
+          <strong>Ko'rganlar</strong>
+          <button type="button" id="story-viewers-close" aria-label="Ro'yxatni yopish"><span data-icon="close"></span></button>
+        </div>
+        <div id="story-viewers-list" class="story-viewers-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
