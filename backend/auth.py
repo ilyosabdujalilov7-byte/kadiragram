@@ -21,14 +21,20 @@ SECRET_FILE = DATA_DIR / ".secret_key"
 TOKEN_TTL_SECONDS = 60 * 60 * 24 * 14  # 14 days
 PBKDF2_ITERATIONS = 120_000
 
+USER_COLUMNS = (
+    "id, username, email, full_name, bio, website, avatar_url, is_verified, created_at"
+)
+
 
 def _load_secret() -> bytes:
-    env_secret = os.environ.get("PIXGRAM_SECRET")
+    env_secret = os.environ.get("PIXGRAM_SECRET", "").strip()
     if env_secret:
         return env_secret.encode("utf-8")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     if SECRET_FILE.exists():
-        return SECRET_FILE.read_bytes().strip()
+        stored = SECRET_FILE.read_bytes().strip()
+        if stored:
+            return stored
     key = secrets.token_hex(32).encode("ascii")
     SECRET_FILE.write_bytes(key)
     return key
@@ -76,8 +82,14 @@ def _b64decode(encoded: str) -> bytes:
     return base64.urlsafe_b64decode(encoded + padding)
 
 
+def _sign(signing_input: bytes) -> str:
+    return _b64encode(hmac.new(_SECRET_KEY, signing_input, hashlib.sha256).digest())
+
+
 def create_token(user_id: int, username: str) -> str:
-    header = _b64encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode("utf-8"))
+    header = _b64encode(
+        json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode("utf-8")
+    )
     now = int(time.time())
     payload = _b64encode(
         json.dumps(
@@ -86,35 +98,7 @@ def create_token(user_id: int, username: str) -> str:
         ).encode("utf-8")
     )
     signing_input = f"{header}.{payload}".encode("ascii")
-    sig = _b64encode(hmac.new(_SECRET_KEY, signing_input, hashlib.sha256).digest())
-    return f"{header}.{payload}.{sig}"
-
-
-def create_media_token(user_id: int, media_path: str) -> str:
-    payload = _b64encode(
-        json.dumps(
-            {"sub": user_id, "path": media_path, "exp": int(time.time()) + TOKEN_TTL_SECONDS},
-            separators=(",", ":"),
-        ).encode("utf-8")
-    )
-    signature = _b64encode(hmac.new(_SECRET_KEY, payload.encode("ascii"), hashlib.sha256).digest())
-    return f"{payload}.{signature}"
-
-
-def get_media_token_user_id(token: Optional[str], media_path: str) -> Optional[int]:
-    if not token:
-        return None
-    try:
-        payload_part, signature = token.split(".")
-        expected = _b64encode(hmac.new(_SECRET_KEY, payload_part.encode("ascii"), hashlib.sha256).digest())
-        if not hmac.compare_digest(signature, expected):
-            return None
-        payload = json.loads(_b64decode(payload_part).decode("utf-8"))
-        if payload.get("path") != media_path or int(payload.get("exp", 0)) < int(time.time()):
-            return None
-        return int(payload["sub"])
-    except (ValueError, TypeError, KeyError, UnicodeDecodeError):
-        return None
+    return f"{header}.{payload}.{_sign(signing_input)}"
 
 
 def decode_token(token: str) -> Optional[dict]:
@@ -123,8 +107,7 @@ def decode_token(token: str) -> Optional[dict]:
         if len(parts) != 3:
             return None
         header, payload, sig = parts
-        signing_input = f"{header}.{payload}".encode("ascii")
-        expected_sig = _b64encode(hmac.new(_SECRET_KEY, signing_input, hashlib.sha256).digest())
+        expected_sig = _sign(f"{header}.{payload}".encode("ascii"))
         if not hmac.compare_digest(sig, expected_sig):
             return None
         data = json.loads(_b64decode(payload).decode("utf-8"))
@@ -135,34 +118,41 @@ def decode_token(token: str) -> Optional[dict]:
         return None
 
 
-def get_current_user(authorization: Optional[str] = Header(default=None)) -> dict:
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Avtorizatsiya talab qilinadi. Iltimos, tizimga kiring.",
-        )
-    token = authorization.split(" ", 1)[1].strip()
-    payload = decode_token(token)
-    if not payload or "sub" not in payload:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Sessiya muddati tugagan yoki token noto'g'ri.",
-        )
-    user_id = int(payload["sub"])
+def create_media_token(user_id: int, media_path: str) -> str:
+    payload = _b64encode(
+        json.dumps(
+            {"sub": user_id, "path": media_path, "exp": int(time.time()) + TOKEN_TTL_SECONDS},
+            separators=(",", ":"),
+        ).encode("utf-8")
+    )
+    return f"{payload}.{_sign(payload.encode('ascii'))}"
+
+
+def get_media_token_user_id(token: Optional[str], media_path: str) -> Optional[int]:
+    if not token:
+        return None
+    try:
+        parts = token.split(".")
+        if len(parts) != 2:
+            return None
+        payload_part, signature = parts
+        if not hmac.compare_digest(signature, _sign(payload_part.encode("ascii"))):
+            return None
+        payload = json.loads(_b64decode(payload_part).decode("utf-8"))
+        if payload.get("path") != media_path or int(payload.get("exp", 0)) < int(time.time()):
+            return None
+        return int(payload["sub"])
+    except (ValueError, TypeError, KeyError, UnicodeDecodeError):
+        return None
+
+
+def _fetch_user_by_id(user_id: int) -> Optional[dict]:
     with get_db() as conn:
         row = conn.execute(
-            """
-            SELECT id, username, email, full_name, bio, website, avatar_url, is_verified, created_at
-            FROM users WHERE id = ?
-            """,
+            f"SELECT {USER_COLUMNS} FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
-    if not row:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Foydalanuvchi topilmadi.",
-        )
-    return dict(row)
+    return dict(row) if row else None
 
 
 def get_user_from_token_str(token: Optional[str]) -> Optional[dict]:
@@ -171,13 +161,24 @@ def get_user_from_token_str(token: Optional[str]) -> Optional[dict]:
     payload = decode_token(token)
     if not payload or "sub" not in payload:
         return None
-    user_id = int(payload["sub"])
-    with get_db() as conn:
-        row = conn.execute(
-            """
-            SELECT id, username, email, full_name, bio, website, avatar_url, is_verified, created_at
-            FROM users WHERE id = ?
-            """,
-            (user_id,),
-        ).fetchone()
-    return dict(row) if row else None
+    try:
+        user_id = int(payload["sub"])
+    except (ValueError, TypeError):
+        return None
+    return _fetch_user_by_id(user_id)
+
+
+def get_current_user(authorization: Optional[str] = Header(default=None)) -> dict:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Avtorizatsiya talab qilinadi. Iltimos, tizimga kiring.",
+        )
+    token = authorization.split(" ", 1)[1].strip()
+    user = get_user_from_token_str(token)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sessiya muddati tugagan yoki token noto'g'ri.",
+        )
+    return user

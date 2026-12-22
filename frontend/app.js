@@ -3,10 +3,14 @@
 (() => {
   "use strict";
 
-  const LIVE_SERVER_PORTS = new Set(["5500", "5501", "5502", "5503", "5504", "5505", "5506", "5507", "5508", "5509"]);
-  const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
-    ? "https://kadiragram.onrender.com"
-    : location.origin;
+const LIVE_SERVER_PORTS = new Set(["5500", "5501", "5502", "5503", "5504", "5505", "5506", "5507", "5508", "5509"]);
+const RENDER_API_URL = "https://kadiragram.onrender.com";
+const LOCAL_API_URL = "http://127.0.0.1:8000";
+
+const isLocalHost = ["127.0.0.1", "localhost"].includes(location.hostname);
+const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
+  ? (isLocalHost ? LOCAL_API_cURL : RENDER_API_URL)
+  : location.origin;
 
   function backendUrl(path) {
     return `${API_BASE_URL}${path}`;
@@ -55,6 +59,7 @@
     check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>`,
     lock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>`,
     eye: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`,
+    eyeOff: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m1 1 22 22"/></svg>`,
     volumeOn: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/></svg>`,
     volumeOff: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m16 9 5 6m0-6-5 6"/></svg>`,
     music: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
@@ -129,7 +134,7 @@
       pausedBeforeViewers: false,
     },
   };
-  // Helpers
+
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
@@ -203,6 +208,7 @@
 
   function showToast(message, icon = "info") {
     const container = $("#toast-container");
+    if (!container) return;
     const el = document.createElement("div");
     el.className = "toast";
     el.innerHTML = `<span class="toast-icon">${ICONS[icon] || ICONS.info}</span><span>${esc(message)}</span>`;
@@ -229,8 +235,6 @@
     localStorage.setItem("pixgram_theme", state.theme);
     updateThemeButtons();
   }
-
-
 
   function updateThemeButtons() {
     const isDark = state.theme === "dark";
@@ -287,16 +291,20 @@
   }
 
   function showAuth() {
-    $("#app-view").classList.add("hidden");
-    $("#auth-view").classList.remove("hidden");
+    $("#app-view")?.classList.add("hidden");
+    $("#auth-view")?.classList.remove("hidden");
     disconnectWs();
   }
 
   async function loginWithCredentials(email, password) {
+    const normalizedEmail = String(email || "").trim().toLowerCase();
     const data = await api("/api/auth/login", {
       method: "POST",
-      body: { identifier: email, password },
+      body:{ identifier: normalizedEmail, password },
     });
+    if (!data?.token || !data?.user) {
+      throw new Error("Parol yoki email xato.");
+    }
     state.token = data.token;
     state.user = data.user;
     localStorage.setItem("pixgram_token", data.token);
@@ -305,10 +313,11 @@
   }
 
   function showApp() {
-    $("#auth-view").classList.add("hidden");
-    $("#app-view").classList.remove("hidden");
+    $("#auth-view")?.classList.add("hidden");
+    $("#app-view")?.classList.remove("hidden");
     syncMyAvatars();
     updateNotifBadge();
+    updateMessagesBadge();
     loadChatConversations();
     connectWs();
     const sharedProfile = new URLSearchParams(location.search).get("profile");
@@ -335,7 +344,6 @@
       sb.textContent = count > 99 ? "99+" : String(count);
       sb.classList.toggle("hidden", count === 0);
     }
-
     const mb = $("#mobile-notif-badge");
     if (mb) {
       mb.classList.toggle("hidden", count === 0);
@@ -495,6 +503,8 @@
     state.posts = [];
     state.storyGroups = [];
     state.unreadNotifs = 0;
+    state.unreadMessageSenders = 0;
+    updateMessagesBadge();
     localStorage.removeItem("pixgram_token");
     closeAllDrawers();
     $$(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
@@ -965,7 +975,6 @@
     } catch (_) {}
   }
 
-  // Explore
   async function loadExplore() {
     try {
       const query = state.exploreTag ? `?tag=${encodeURIComponent(state.exploreTag)}` : "";
@@ -1012,7 +1021,6 @@
       .join("");
   }
 
-  // Dedicated Search Page
   async function loadSearchPage(rawQuery) {
     const area = $("#page-search-results");
     const q = (rawQuery || "").trim();
@@ -1144,7 +1152,6 @@
     }
   }
 
-  // Reels Feed
   async function loadReels(startReelId = null) {
     const feed = $("#reels-feed");
     stopReelPlayback();
@@ -1456,7 +1463,6 @@
     list.scrollTop = list.scrollHeight;
   }
 
-  // Profile
   async function loadProfile(username) {
     try {
       const data = await api(`/api/profiles?username=${encodeURIComponent(username)}`);
@@ -1595,7 +1601,6 @@
     }
   }
 
-  // Post Detail Modal
   async function openPostModal(postId) {
     try {
       const data = await api(`/api/posts/${postId}`);
@@ -1690,11 +1695,10 @@
     list.scrollTop = list.scrollHeight;
   }
 
-  // Drawers
   function closeAllDrawers() {
-    $("#search-drawer").classList.add("hidden");
-    $("#notifications-drawer").classList.add("hidden");
-    $("#drawer-backdrop").classList.add("hidden");
+    $("#search-drawer")?.classList.add("hidden");
+    $("#notifications-drawer")?.classList.add("hidden");
+    $("#drawer-backdrop")?.classList.add("hidden");
   }
 
   function toggleDrawer(id) {
@@ -1784,7 +1788,6 @@
     }, 240);
   }
 
-  // Create Post / Story Modal
   function openEditProfileModal() {
     if (!state.user) return;
     $("#edit-username-label").textContent = `@${state.user.username}`;
@@ -1958,7 +1961,6 @@
     if (id === "post-modal") state.activePostId = null;
   }
 
-  // Story Viewer
   function openStoryViewer(groupIndex) {
     if (!state.storyGroups[groupIndex]) return;
     hideStoryViewers(false);
@@ -1974,10 +1976,10 @@
     hideStoryViewers(false);
     stopStoryTimer();
     const video = $("#story-video");
-    video.pause();
-    video.removeAttribute("src");
-    video.load();
-    $("#story-modal").classList.add("hidden");
+    video?.pause();
+    video?.removeAttribute("src");
+    video?.load();
+    $("#story-modal")?.classList.add("hidden");
   }
 
   function hideStoryViewers(resumePlayback = true) {
@@ -2190,7 +2192,6 @@
     closeStoryViewer();
   }
 
-  // Follow / Like / Bookmark / Comment actions
   async function handleFollowToggle(username, btn) {
     try {
       const res = await api(`/api/follows?username=${encodeURIComponent(username)}`, { method: "POST" });
@@ -2311,63 +2312,79 @@
     }
   }
 
-  // Event Binding
   function bindEvents() {
     const reelTapTimers = new WeakMap();
 
-    $("#login-form").addEventListener("submit", async (e) => {
+    $("#login-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const errBox = $("#login-error");
-      errBox.classList.add("hidden");
+      errBox?.classList.add("hidden");
       const btn = $("#login-btn");
-      const email = $("#login-email-input").value.trim();
-      const password = $("#login-password-input").value;
-      btn.disabled = true;
-      btn.textContent = "Tekshirilmoqda...";
+      const email = ($("#login-email-input")?.value || "").trim().toLowerCase();
+      const password = $("#login-password-input")?.value || "";
+      if (!email || !password) {
+        if (errBox) {
+          errBox.textContent = "Email va parolni kiriting.";
+          errBox.classList.remove("hidden");
+        }
+        return;
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Tekshirilmoqda...";
+      }
       try {
         await loginWithCredentials(email, password);
       } catch (err) {
-        errBox.textContent = err.message;
-        errBox.classList.remove("hidden");
+        if (errBox) {
+          errBox.textContent = err.message;
+          errBox.classList.remove("hidden");
+        }
       } finally {
-        btn.disabled = false;
-        btn.textContent = "Kirish";
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Kirish";
+        }
       }
     });
 
-    $("#link-account-form").addEventListener("submit", async (e) => {
+    $("#link-account-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const error = $("#link-account-error");
       const button = $("#link-account-submit");
-      error.classList.add("hidden");
-      button.disabled = true;
-      button.textContent = "Ulanmoqda...";
+      error?.classList.add("hidden");
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Ulanmoqda...";
+      }
       try {
         const data = await api("/api/auth/accounts/link", {
           method: "POST",
           body: {
-            email: $("#link-account-email").value.trim(),
-            password: $("#link-account-password").value,
+            email: ($("#link-account-email")?.value || "").trim().toLowerCase(),
+            password: $("#link-account-password")?.value || "",
           },
         });
-        $("#link-account-password").value = "";
+        if ($("#link-account-password")) $("#link-account-password").value = "";
         await loadLinkedAccounts();
         showToast(`@${data.account.username} akkaunti ulandi`, "check");
       } catch (err) {
-        error.textContent = err.message;
-        error.classList.remove("hidden");
+        if (error) {
+          error.textContent = err.message;
+          error.classList.remove("hidden");
+        }
       } finally {
-        button.disabled = false;
-        button.textContent = "Akkauntni ulash";
+        if (button) {
+          button.disabled = false;
+          button.textContent = "Akkauntni ulash";
+        }
       }
     });
 
-    // Theme Toggles
     ["#desktop-theme-btn", "#mobile-theme-btn"].forEach((id) => {
       $(id)?.addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
     });
 
-    // Feed Tabs
     $$("[data-feed-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.feedMode = btn.getAttribute("data-feed-mode");
@@ -2376,14 +2393,12 @@
       });
     });
 
-    // New Posts Banner
-    $("#new-posts-banner").addEventListener("click", () => {
+    $("#new-posts-banner")?.addEventListener("click", () => {
       $("#new-posts-banner").classList.add("hidden");
       loadFeed();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
-    // Profile Tabs
     $$("[data-profile-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.profileTab = btn.getAttribute("data-profile-tab");
@@ -2391,10 +2406,8 @@
       });
     });
 
-    // Search Drawer Input
-    $("#drawer-search-input").addEventListener("input", (e) => handleDrawerSearch(e.target.value));
+    $("#drawer-search-input")?.addEventListener("input", (e) => handleDrawerSearch(e.target.value));
 
-    // Dedicated Search Page Input & Filter Tabs
     let pageSearchTimer = null;
     $("#page-search-input")?.addEventListener("input", (e) => {
       clearTimeout(pageSearchTimer);
@@ -2409,28 +2422,26 @@
       });
     });
 
-    // Add Reel Button
     $("#add-reel-btn")?.addEventListener("click", () => openCreateModal("reel"));
 
-    // Direct Messages
-    $("#chat-people-search").addEventListener("input", (e) => {
+    $("#chat-people-search")?.addEventListener("input", (e) => {
       clearTimeout(state.chatSearchTimer);
       state.chatSearchTimer = setTimeout(() => searchChatPeople(e.target.value), 250);
     });
-    $("#chat-back-btn").addEventListener("click", () => {
+    $("#chat-back-btn")?.addEventListener("click", () => {
       state.activeChatUserId = null;
       state.activeChatUser = null;
       $("#chat-shell").classList.remove("has-active-chat");
       $("#chat-thread").classList.add("hidden");
       $("#chat-empty-state").classList.remove("hidden");
     });
-    $("#chat-message-input").addEventListener("keydown", (e) => {
+    $("#chat-message-input")?.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         $("#chat-form").requestSubmit();
       }
     });
-    $("#chat-form").addEventListener("submit", async (e) => {
+    $("#chat-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const input = $("#chat-message-input");
       const body = input.value.trim();
@@ -2451,7 +2462,6 @@
       }
     });
 
-    // Reel Comment Form Submit
     $("#reel-comment-input")?.addEventListener("input", (e) => {
       $("#reel-comment-submit").classList.toggle("hidden", !e.target.value.trim());
     });
@@ -2485,9 +2495,8 @@
       }
     });
 
-    // Explore Search Input
     let expTimer = null;
-    $("#explore-search-input").addEventListener("input", (e) => {
+    $("#explore-search-input")?.addEventListener("input", (e) => {
       clearTimeout(expTimer);
       const q = e.target.value.trim();
       expTimer = setTimeout(async () => {
@@ -2502,41 +2511,37 @@
       }, 250);
     });
 
-    // Notifications Mark All Read
-    $("#mark-all-read-btn").addEventListener("click", async () => {
+    $("#mark-all-read-btn")?.addEventListener("click", async () => {
       await api("/api/notifications/read-all", { method: "POST" });
       state.unreadNotifs = 0;
       updateNotifBadge();
       $$(".notif-item.unread").forEach((el) => el.classList.remove("unread"));
     });
 
-    // Create Modal Mode Tabs
     $$(".create-mode-tab").forEach((btn) => {
       btn.addEventListener("click", () => setCreateMode(btn.getAttribute("data-create-mode")));
     });
 
-    // File Pick & Drag/Drop
-    $("#pick-file-btn").addEventListener("click", () => $("#create-file-input").click());
-    $("#create-file-input").addEventListener("change", (e) => {
+    $("#pick-file-btn")?.addEventListener("click", () => $("#create-file-input").click());
+    $("#create-file-input")?.addEventListener("change", (e) => {
       if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
     });
-    $("#reel-scale-input").addEventListener("input", updateReelScaleControl);
-    $("#clear-preview-btn").addEventListener("click", clearSelectedFile);
+    $("#reel-scale-input")?.addEventListener("input", updateReelScaleControl);
+    $("#clear-preview-btn")?.addEventListener("click", clearSelectedFile);
 
     const dz = $("#dropzone");
-    dz.addEventListener("dragover", (e) => {
+    dz?.addEventListener("dragover", (e) => {
       e.preventDefault();
       dz.classList.add("dragover");
     });
-    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
-    dz.addEventListener("drop", (e) => {
+    dz?.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz?.addEventListener("drop", (e) => {
       e.preventDefault();
       dz.classList.remove("dragover");
       if (e.dataTransfer.files?.[0]) setSelectedFile(e.dataTransfer.files[0]);
     });
 
-    // Create Form Submit
-    $("#create-form").addEventListener("submit", async (e) => {
+    $("#create-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const errBox = $("#create-error");
       errBox.classList.add("hidden");
@@ -2589,9 +2594,8 @@
       }
     });
 
-    // Edit Profile Form
-    $("#change-avatar-btn").addEventListener("click", () => $("#edit-avatar-input").click());
-    $("#edit-avatar-input").addEventListener("change", async (e) => {
+    $("#change-avatar-btn")?.addEventListener("click", () => $("#edit-avatar-input").click());
+    $("#edit-avatar-input")?.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       try {
@@ -2607,7 +2611,7 @@
       }
     });
 
-    $("#edit-profile-form").addEventListener("submit", async (e) => {
+    $("#edit-profile-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const errBox = $("#edit-profile-error");
       errBox.classList.add("hidden");
@@ -2647,15 +2651,14 @@
       }
     });
 
-    // Story Viewer Controls
-    $("#story-close-btn").addEventListener("click", closeStoryViewer);
-    $("#story-prev").addEventListener("click", () => advanceStory(-1));
-    $("#story-next").addEventListener("click", () => advanceStory(1));
-    $("#story-views").addEventListener("click", openStoryViewers);
-    $("#story-viewers-close").addEventListener("click", () => hideStoryViewers());
+    $("#story-close-btn")?.addEventListener("click", closeStoryViewer);
+    $("#story-prev")?.addEventListener("click", () => advanceStory(-1));
+    $("#story-next")?.addEventListener("click", () => advanceStory(1));
+    $("#story-views")?.addEventListener("click", openStoryViewers);
+    $("#story-viewers-close")?.addEventListener("click", () => hideStoryViewers());
     const storyFrame = $("#story-frame");
     let storyTouchStart = null;
-    storyFrame.addEventListener("touchstart", (event) => {
+    storyFrame?.addEventListener("touchstart", (event) => {
       if (event.touches.length !== 1) return;
       storyTouchStart = {
         x: event.touches[0].clientX,
@@ -2663,13 +2666,13 @@
         inViewersPanel: Boolean(event.target.closest("#story-viewers-panel")),
       };
     }, { passive: true });
-    storyFrame.addEventListener("touchmove", (event) => {
+    storyFrame?.addEventListener("touchmove", (event) => {
       if (!storyTouchStart || storyTouchStart.inViewersPanel || event.touches.length !== 1) return;
       const dx = event.touches[0].clientX - storyTouchStart.x;
       const dy = event.touches[0].clientY - storyTouchStart.y;
       if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) event.preventDefault();
     }, { passive: false });
-    storyFrame.addEventListener("touchend", (event) => {
+    storyFrame?.addEventListener("touchend", (event) => {
       if (!storyTouchStart || storyTouchStart.inViewersPanel) {
         storyTouchStart = null;
         return;
@@ -2681,7 +2684,7 @@
       if (dy < 0) openStoryViewers();
       else if (state.storyViewer.viewersOpen) hideStoryViewers();
     }, { passive: true });
-    $("#story-pause-btn").addEventListener("click", () => {
+    $("#story-pause-btn")?.addEventListener("click", () => {
       const sv = state.storyViewer;
       sv.paused = !sv.paused;
       $("#story-pause-btn").innerHTML = sv.paused ? ICONS.play : ICONS.pause;
@@ -2693,12 +2696,12 @@
         startStoryTick();
       }
     });
-    $("#story-mute-btn").addEventListener("click", () => {
+    $("#story-mute-btn")?.addEventListener("click", () => {
       const video = $("#story-video");
       video.muted = !video.muted;
       $("#story-mute-btn").innerHTML = video.muted ? ICONS.volumeOff : ICONS.volumeOn;
     });
-    $("#story-delete-btn").addEventListener("click", async () => {
+    $("#story-delete-btn")?.addEventListener("click", async () => {
       const sv = state.storyViewer;
       const story = state.storyGroups[sv.groupIndex]?.stories[sv.storyIndex];
       if (!story || !confirm("Bu hikoyani o'chirasizmi?")) return;
@@ -2712,14 +2715,12 @@
       }
     });
 
-    // Modal Backdrops Close
     $$(".modal-backdrop").forEach((backdrop) => {
       backdrop.addEventListener("click", (e) => {
         if (e.target === backdrop) closeModal(backdrop.id);
       });
     });
 
-    // Escape key
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeAllDrawers();
@@ -2729,7 +2730,6 @@
       }
     });
 
-    // Global Delegated Clicks
     document.addEventListener("click", async (e) => {
       const reelMedia = e.target.closest(".reel-card .reel-media");
       if (reelMedia) {
@@ -2886,13 +2886,9 @@
       else if (action === "toggle-private") await toggleAccountPrivacy();
       else if (action === "accept-follow-request") await respondToFollowRequest(Number(actionEl.getAttribute("data-request-id")), true);
       else if (action === "reject-follow-request") await respondToFollowRequest(Number(actionEl.getAttribute("data-request-id")), false);
-      else if (action === "settings-notifications") {
-        toggleDrawer("notifications-drawer");
-      }
+      else if (action === "settings-notifications") toggleDrawer("notifications-drawer");
       else if (action === "toggle-theme") applyTheme(state.theme === "dark" ? "light" : "dark");
-      else if (action === "settings-edit-profile") {
-        openEditProfileModal();
-      }
+      else if (action === "settings-edit-profile") openEditProfileModal();
       else if (action === "share-profile") await shareProfile();
       else if (action === "open-create-story") openCreateModal("story");
       else if (action === "logout") logout();
@@ -2967,7 +2963,6 @@
       }
     });
 
-    // Double-click heart burst on posts
     document.addEventListener("dblclick", (e) => {
       const media = e.target.closest("[data-dbl-like]");
       if (!media) return;
@@ -2981,7 +2976,6 @@
       handleLike(postId, true);
     });
 
-    // Delegated Comment Form Submit
     document.addEventListener("submit", async (e) => {
       const form = e.target.closest("[data-comment-form]");
       if (!form) return;
@@ -3019,7 +3013,6 @@
     });
   }
 
-  // Init
   async function init() {
     applyTheme(state.theme);
     injectIcons();
@@ -3052,5 +3045,66 @@
     }
   }
 
-  document.addEventListener("DOMContentLoaded", init);
+  document.addEventListener("DOMContentLoaded", () => {
+    init();
+    document.querySelectorAll(".password-toggle-btn").forEach((btn) => {
+      const container =
+        btn.closest(".password-field, .input-group, .auth-password-wrap, .form-group") ||
+        btn.parentElement;
+      const targetSelector = btn.getAttribute("data-target");
+      const input =
+        (targetSelector ? document.querySelector(targetSelector) : null) ||
+        container?.querySelector('input[type="password"], input[type="text"], input') ||
+        btn.previousElementSibling;
+      if (input && "type" in input) {
+        syncPasswordToggleState(btn, input.type === "text");
+      }
+    });
+  });
+  // Password visibility toggle (ko'zcha tugmasi)
+  const EYE_OPEN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+  const EYE_CLOSED_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m1 1 22 22"/></svg>`;
+
+  function syncPasswordToggleState(toggleBtn, isVisible) {
+    toggleBtn.setAttribute("aria-pressed", String(isVisible));
+    toggleBtn.setAttribute(
+      "aria-label",
+      isVisible ? "Parolni yashirish" : "Parolni ko'rsatish"
+    );
+    toggleBtn.classList.toggle("is-visible", isVisible);
+
+    const iconEl = toggleBtn.querySelector("[data-eye-icon]") || toggleBtn;
+    if (iconEl.hasAttribute("data-eye-icon")) {
+      iconEl.dataset.eyeIcon = isVisible ? "visible" : "hidden";
+    }
+    const svg = toggleBtn.querySelector("svg");
+    if (svg) {
+      const wrapper = document.createElement("span");
+      wrapper.innerHTML = isVisible ? EYE_CLOSED_SVG : EYE_OPEN_SVG;
+      const nextSvg = wrapper.firstElementChild;
+      if (nextSvg) svg.replaceWith(nextSvg);
+    } else if (!toggleBtn.querySelector("[data-eye-icon]")) {
+      toggleBtn.innerHTML = isVisible ? EYE_CLOSED_SVG : EYE_OPEN_SVG;
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    const toggleBtn = event.target.closest(".password-toggle-btn");
+    if (!toggleBtn) return;
+
+    const container =
+      toggleBtn.closest(".password-field, .input-group, .auth-password-wrap, .form-group") ||
+      toggleBtn.parentElement;
+    const targetSelector = toggleBtn.getAttribute("data-target");
+    const input =
+      (targetSelector ? document.querySelector(targetSelector) : null) ||
+      container?.querySelector('input[type="password"], input[type="text"], input') ||
+      toggleBtn.previousElementSibling;
+
+    if (!input || !("type" in input)) return;
+
+    const nextVisible = input.type === "password";
+    input.type = nextVisible ? "text" : "password";
+    syncPasswordToggleState(toggleBtn, nextVisible);
+  });
 })();

@@ -60,14 +60,27 @@
             </label>
             <label class="field">
               <span>Parol</span>
-              <input id="login-password-input" type="password" name="password" autocomplete="current-password" required />
+              <div class="password-field">
+                <input
+                  id="login-password-input"
+                  type="password"
+                  name="password"
+                  placeholder="Parol"
+                  autocomplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  class="password-toggle-btn"
+                  data-toggle-password="#login-password-input"
+                  aria-label="Parolni ko'rsatish"
+                  aria-pressed="false"
+                ></button>
+              </div>
             </label>
             <div id="login-error" class="form-error hidden"></div>
-            <button type="submit" id="login-btn" class="btn btn-primary btn-block">
-              Kirish
-            </button>
+            <button id="login-btn" type="submit" class="btn btn-primary btn-block">Kirish</button>
           </form>
-
         </div>
       </div>
     </div>
@@ -382,7 +395,22 @@
                 </label>
                 <label class="field">
                   <span>Ulanadigan akkaunt paroli</span>
-                  <input id="link-account-password" type="password" autocomplete="current-password" required />
+                  <div class="password-field">
+                    <input
+                      id="link-account-password"
+                      type="password"
+                      placeholder="Parol"
+                      autocomplete="current-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      class="password-toggle-btn"
+                      data-toggle-password="#link-account-password"
+                      aria-label="Parolni ko'rsatish"
+                      aria-pressed="false"
+                    ></button>
+                  </div>
                 </label>
                 <div id="link-account-error" class="form-error hidden"></div>
                 <button id="link-account-submit" type="submit" class="btn btn-primary btn-block">Akkauntni ulash</button>
@@ -609,6 +637,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=direct-login"></script>
+<script src="./app.js?v=direct-login"></script>
 </body>
 </html>
