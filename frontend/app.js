@@ -9,7 +9,7 @@ const LOCAL_API_URL = "http://127.0.0.1:8000";
 
 const isLocalHost = ["127.0.0.1", "localhost"].includes(location.hostname);
 const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
-  ? (isLocalHost ? LOCAL_API_cURL : RENDER_API_URL)
+  ? (isLocalHost ? LOCAL_API_URL : RENDER_API_URL)
   : location.origin;
 
   function backendUrl(path) {
@@ -89,6 +89,8 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
     token: localStorage.getItem("pixgram_token") || "",
     user: null,
     theme: localStorage.getItem("pixgram_theme") || "dark",
+    authPhone: "",
+    authEmail: "",
     currentView: "home",
     feedMode: "all",
     posts: [],
@@ -145,6 +147,12 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function normalizePhone(raw) {
+    const digits = String(raw || "").replace(/[^\d+]/g, "");
+    if (!digits) return "";
+    return digits.startsWith("+") ? digits : `+${digits}`;
   }
 
   function isVideoMedia(mediaType, mediaUrl) {
@@ -276,6 +284,7 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
     if (
       resp.status === 401 &&
       !path.startsWith("/api/auth/login") &&
+      !path.startsWith("/api/auth/telegram/") &&
       !path.startsWith("/api/auth/accounts/link")
     ) {
       logout(true);
@@ -296,18 +305,63 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
     disconnectWs();
   }
 
-  async function loginWithCredentials(email, password) {
+  function showTelegramLinkStep(startLink, message) {
+    const box = $("#telegram-link-box");
+    const text = $("#telegram-link-text");
+    const anchor = $("#telegram-bot-link");
+    if (box) box.classList.remove("hidden");
+    if (text) {
+      text.textContent =
+        message || "OTP kod olish uchun Telegram botda Start bosing, keyin 6 xonali kodni kiriting.";
+    }
+    if (anchor && startLink) {
+      anchor.href = startLink;
+    }
+    $("#telegram-otp-form")?.classList.remove("hidden");
+  }
+
+  async function requestTelegramOtp(email, phone, password = "") {
     const normalizedEmail = String(email || "").trim().toLowerCase();
-    const data = await api("/api/auth/login", {
+    const normalizedPhone = normalizePhone(phone);
+    const payload = { email: normalizedEmail, phone: normalizedPhone };
+    if (password) payload.password = password;
+
+    const data = await api("/api/auth/telegram/request-otp", {
       method: "POST",
-      body:{ identifier: normalizedEmail, password },
+      body: payload,
+    });
+
+    state.authEmail = normalizedEmail;
+    state.authPhone = normalizedPhone;
+
+    if (data?.status === "link_telegram") {
+      showTelegramLinkStep(data.start_link, data.message);
+      showToast("Telegram botda Start bosing va kodni kiriting.", "info");
+      return data;
+    }
+
+    $("#telegram-link-box")?.classList.add("hidden");
+    $("#telegram-otp-form")?.classList.remove("hidden");
+    $("#login-otp-input")?.focus();
+    showToast(data?.message || "Telegram’ga 6 xonali kod yuborildi!", "check");
+    return data;
+  }
+
+  async function verifyTelegramOtp(phone, code) {
+    const normalizedPhone = normalizePhone(phone || state.authPhone);
+    const cleanCode = String(code || "").trim();
+    const data = await api("/api/auth/telegram/verify-otp", {
+      method: "POST",
+      body: { phone: normalizedPhone, code: cleanCode },
     });
     if (!data?.token || !data?.user) {
-      throw new Error("Parol yoki email xato.");
+      throw new Error("Kod noto'g'ri yoki muddati o'tgan.");
     }
     state.token = data.token;
     state.user = data.user;
     localStorage.setItem("pixgram_token", data.token);
+    $("#telegram-link-box")?.classList.add("hidden");
+    $("#telegram-otp-form")?.classList.add("hidden");
     showToast(`Xush kelibsiz, @${data.user.username}!`, "logout");
     showApp();
   }
@@ -2321,10 +2375,44 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
       errBox?.classList.add("hidden");
       const btn = $("#login-btn");
       const email = ($("#login-email-input")?.value || "").trim().toLowerCase();
+      const phone = ($("#login-phone-input")?.value || "").trim();
       const password = $("#login-password-input")?.value || "";
-      if (!email || !password) {
+      if (!email || !phone || !password) {
         if (errBox) {
-          errBox.textContent = "Email va parolni kiriting.";
+          errBox.textContent = "Email, telefon raqam va parolni kiriting.";
+          errBox.classList.remove("hidden");
+        }
+        return;
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Yuborilmoqda...";
+      }
+      try {
+        await requestTelegramOtp(email, phone, password);
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err.message;
+          errBox.classList.remove("hidden");
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "OTP yuborish";
+        }
+      }
+    });
+
+    $("#telegram-otp-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = $("#telegram-otp-error");
+      errBox?.classList.add("hidden");
+      const btn = $("#verify-otp-btn");
+      const code = ($("#login-otp-input")?.value || "").trim();
+      const phone = ($("#login-phone-input")?.value || state.authPhone || "").trim();
+      if (!code) {
+        if (errBox) {
+          errBox.textContent = "6 xonali OTP kodni kiriting.";
           errBox.classList.remove("hidden");
         }
         return;
@@ -2334,7 +2422,7 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
         btn.textContent = "Tekshirilmoqda...";
       }
       try {
-        await loginWithCredentials(email, password);
+        await verifyTelegramOtp(phone, code);
       } catch (err) {
         if (errBox) {
           errBox.textContent = err.message;
@@ -2343,8 +2431,35 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.textContent = "Kirish";
+          btn.textContent = "Kodni tasdiqlash";
         }
+      }
+    });
+
+    $("#resend-otp-btn")?.addEventListener("click", async () => {
+      const errBox = $("#telegram-otp-error");
+      const btn = $("#resend-otp-btn");
+      errBox?.classList.add("hidden");
+      const email = ($("#login-email-input")?.value || state.authEmail || "").trim().toLowerCase();
+      const phone = ($("#login-phone-input")?.value || state.authPhone || "").trim();
+      const password = $("#login-password-input")?.value || "";
+      if (!email || !phone) {
+        if (errBox) {
+          errBox.textContent = "Email va telefon raqamni kiriting.";
+          errBox.classList.remove("hidden");
+        }
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        await requestTelegramOtp(email, phone, password);
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err.message;
+          errBox.classList.remove("hidden");
+        }
+      } finally {
+        if (btn) btn.disabled = false;
       }
     });
 
