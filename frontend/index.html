@@ -1,95 +1,413 @@
 <!DOCTYPE html>
-<html lang="uz">
+<html lang="uz" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kadiragram</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="styles.css" />
+  <style>
+    :root {
+      --bg-app: #07080c;
+      --bg-card: rgba(18, 20, 28, 0.94);
+      --bg-elevated: #191c26;
+      --bg-input: #0e1017;
+      --text-main: #f5f7fb;
+      --text-muted: #9ca3af;
+      --border-subtle: rgba(255, 255, 255, 0.12);
+      --accent: #0ea5e9;
+      --brand-grad: linear-gradient(135deg, #06b6d4 0%, #3b82f6 52%, #7c3aed 100%);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .auth-shell {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      background:
+        radial-gradient(circle at 22% 30%, rgba(56, 189, 248, 0.14), transparent 40%),
+        radial-gradient(circle at 75% 70%, rgba(124, 58, 237, 0.16), transparent 45%),
+        var(--bg-app);
+      color: var(--text-main);
+    }
+
+    .auth-stage {
+      width: 100%;
+      max-width: 1040px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 44px;
+      align-items: center;
+    }
+
+    .auth-showcase {
+      position: relative;
+      height: 440px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .showcase-card {
+      position: absolute;
+      width: 225px;
+      height: 350px;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 28px 65px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 16px;
+      color: #fff;
+    }
+
+    .showcase-card.back-left {
+      transform: translate(-135px, 16px) rotate(-11deg);
+      background: linear-gradient(180deg, #1d1b4b 0%, #312e81 48%, #0f172a 100%);
+      z-index: 1;
+    }
+
+    .showcase-card.back-right {
+      transform: translate(135px, 22px) rotate(11deg);
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 55%, #020617 100%);
+      z-index: 1;
+    }
+
+    .showcase-card.front {
+      width: 245px;
+      height: 380px;
+      background: linear-gradient(180deg, #f59e0b 0%, #ea580c 36%, #6d28d9 74%, #1e1b4b 100%);
+      z-index: 2;
+    }
+
+    .showcase-sun {
+      position: absolute;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fef08a 0%, #fb923c 70%, transparent 100%);
+      box-shadow: 0 0 40px rgba(251, 146, 60, 0.65);
+    }
+
+    .showcase-meta {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 410px;
+      justify-self: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 32px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .auth-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      background: var(--brand-grad);
+      color: #fff;
+      font-weight: 800;
+      font-size: 1.25rem;
+      display: grid;
+      place-items: center;
+    }
+
+    .auth-brand h1 {
+      margin: 0;
+      font-size: 1.55rem;
+    }
+
+    .auth-brand p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.88rem;
+      color: #d1d5db;
+    }
+
+    .field input,
+    .field textarea {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .field input:focus,
+    .field textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.22);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-weight: 600;
+      font-size: 0.95rem;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: #0284c7;
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: #0369a1;
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      border-color: var(--border-subtle);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .btn-sm {
+      padding: 8px 12px;
+      font-size: 0.85rem;
+    }
+
+    .form-error {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      font-size: 0.86rem;
+    }
+
+    .telegram-link-box {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(14, 165, 233, 0.32);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.86rem;
+    }
+
+    #telegram-otp-form {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .auth-actions-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+    }
+
+    .toast-container {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+    }
+
+    @media (max-width: 880px) {
+      .auth-stage {
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+
+      .auth-showcase {
+        height: 230px;
+      }
+
+      .showcase-card,
+      .showcase-card.front {
+        width: 150px;
+        height: 215px;
+      }
+
+      .showcase-card.back-left {
+        transform: translate(-86px, 8px) rotate(-10deg);
+      }
+
+      .showcase-card.back-right {
+        transform: translate(86px, 12px) rotate(10deg);
+      }
+    }
+  </style>
 </head>
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <!-- AUTH VIEW (Email + Telefon raqam + Telegram OTP) -->
+  <!-- AUTH VIEW -->
   <section id="auth-view" class="auth-shell">
-    <div class="auth-card">
-      <div class="auth-brand">
-        <span class="brand-logo" aria-hidden="true">K</span>
-        <div>
+    <div class="auth-stage">
+      <div class="auth-showcase" aria-hidden="true">
+        <div class="showcase-card back-left">
+          <div class="showcase-meta">
+            <span>#toshkent</span>
+            <span>♥ 89</span>
+          </div>
+        </div>
+        <div class="showcase-card front">
+          <div class="showcase-sun"></div>
+          <div class="showcase-meta">
+            <span>@azizbek</span>
+            <span>♥ 124</span>
+          </div>
+        </div>
+        <div class="showcase-card back-right">
+          <div class="showcase-meta">
+            <span>#kecha</span>
+            <span>♥ 210</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-card">
+        <div class="auth-brand">
+          <span class="brand-logo">K</span>
           <h1>Kadiragram</h1>
-          <p>Email va telefon raqamingiz orqali Telegram OTP bilan kiring.</p>
+          <p>Email va telefon raqamingiz bilan kiring.</p>
         </div>
-      </div>
 
-      <form id="login-form" class="auth-form" novalidate>
-        <label class="field">
-          <span>Email manzilingiz</span>
-          <input
-            id="login-email-input"
-            type="email"
-            name="email"
-            placeholder="example@gmail.com"
-            autocomplete="email"
-            required
-          />
-        </label>
+        <form id="login-form" class="auth-form" novalidate>
+          <label class="field">
+            <span>Email manzilingiz</span>
+            <input
+              id="login-email-input"
+              type="email"
+              name="email"
+              placeholder="example@gmail.com"
+              autocomplete="email"
+              required
+            />
+          </label>
 
-        <label class="field">
-          <span>Telefon raqam</span>
-          <input
-            id="login-phone-input"
-            type="tel"
-            name="phone"
-            placeholder="+998 90 123 45 67"
-            autocomplete="tel"
-            required
-          />
-        </label>
+          <label class="field">
+            <span>Telefon raqam</span>
+            <input
+              id="login-phone-input"
+              type="tel"
+              name="phone"
+              placeholder="+998 90 123 45 67"
+              autocomplete="tel"
+              required
+            />
+          </label>
 
-        <div id="login-error" class="form-error hidden" role="alert"></div>
+          <div id="login-error" class="form-error hidden" role="alert"></div>
 
-        <button id="login-btn" type="submit" class="btn btn-primary">
-          OTP yuborish
-        </button>
-      </form>
-
-      <div id="telegram-link-box" class="telegram-link-box hidden">
-        <p id="telegram-link-text"></p>
-        <a
-          id="telegram-bot-link"
-          class="btn btn-secondary"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Telegram botda ulash
-        </a>
-      </div>
-
-      <form id="telegram-otp-form" class="auth-form hidden" novalidate>
-        <label class="field">
-          <span>Telegram OTP kod</span>
-          <input
-            id="login-otp-input"
-            type="text"
-            inputmode="numeric"
-            maxlength="6"
-            placeholder="123456"
-            autocomplete="one-time-code"
-            required
-          />
-        </label>
-
-        <div id="telegram-otp-error" class="form-error hidden" role="alert"></div>
-
-        <div class="auth-actions-row">
-          <button id="verify-otp-btn" type="submit" class="btn btn-primary">
-            Kodni tasdiqlash
+          <button id="login-btn" type="submit" class="btn btn-primary">
+            OTP yuborish
           </button>
-          <button id="resend-otp-btn" type="button" class="btn btn-secondary">
-            Qayta yuborish
-          </button>
+        </form>
+
+        <div id="telegram-link-box" class="telegram-link-box hidden">
+          <p id="telegram-link-text"></p>
+          <a
+            id="telegram-bot-link"
+            class="btn btn-secondary"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Telegram botda ulash
+          </a>
         </div>
-      </form>
+
+        <form id="telegram-otp-form" class="auth-form hidden" novalidate>
+          <label class="field">
+            <span>Telegram OTP kod</span>
+            <input
+              id="login-otp-input"
+              type="text"
+              inputmode="numeric"
+              maxlength="6"
+              placeholder="123456"
+              autocomplete="one-time-code"
+              required
+            />
+          </label>
+
+          <div id="telegram-otp-error" class="form-error hidden" role="alert"></div>
+
+          <div class="auth-actions-row">
+            <button id="verify-otp-btn" type="submit" class="btn btn-primary">
+              Kodni tasdiqlash
+            </button>
+            <button id="resend-otp-btn" type="button" class="btn btn-secondary">
+              Qayta yuborish
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   </section>
 
