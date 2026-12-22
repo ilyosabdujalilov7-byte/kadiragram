@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import io
 import json
 import os
+import random
 import re
 import sqlite3
 import uuid
@@ -13,6 +16,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
+
 from dotenv import load_dotenv
 from fastapi import (
     Depends,
@@ -21,7 +25,6 @@ from fastapi import (
     Form,
     HTTPException,
     Query,
-    Request as FastAPIRequest,
     UploadFile,
     WebSocket,
     WebSocketDisconnect,
@@ -31,18 +34,21 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
+from pydantic import BaseModel
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from .auth import (
-    create_token,
     create_media_token,
+    create_token,
     get_current_user,
     get_media_token_user_id,
     get_user_from_token_str,
+    hash_password,
     verify_password,
 )
 from .database import BASE_DIR, UPLOADS_DIR, get_db, init_db, utc_now_iso
+from .mailer import send_otp_email
 from .models import (
     AccountLinkRequest,
     CommentCreateRequest,
@@ -57,6 +63,18 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 MAX_IMAGE_BYTES = 12 * 1024 * 1024  # 12 MB
 MAX_VIDEO_BYTES = 45 * 1024 * 1024  # 45 MB
 ALLOWED_VIDEO_EXTS = {".mp4", ".webm", ".mov", ".m4v"}
+
+OTP_STORE: dict[str, dict[str, Any]] = {}
+OTP_TTL_SECONDS = 600  # 10 daqiqa
+
+
+class OtpVerifyRequest(BaseModel):
+    email: str
+    code: str
+
+
+def _hash_otp(code: str) -> str:
+    return hashlib.sha256(code.encode("utf-8")).hexdigest()
 
 
 class ConnectionManager:
@@ -388,11 +406,6 @@ def _remove_local_upload(url: str) -> None:
         pass
 
 
-# ---------------------------------------------------------------------------
-# WebSocket
-# ---------------------------------------------------------------------------
-
-
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket, token: Optional[str] = Query(default=None)):
     user = get_user_from_token_str(token)
@@ -403,7 +416,6 @@ async def websocket_endpoint(websocket: WebSocket, token: Optional[str] = Query(
     await ws_manager.connect(user_id, websocket)
     try:
         while True:
-            # Keep connection alive; ignore client pings or respond with pong
             data = await websocket.receive_text()
             if data == "ping":
                 await websocket.send_json({"type": "pong"})
@@ -411,11 +423,6 @@ async def websocket_endpoint(websocket: WebSocket, token: Optional[str] = Query(
         await ws_manager.disconnect(user_id, websocket)
     except Exception:
         await ws_manager.disconnect(user_id, websocket)
-
-
-# ---------------------------------------------------------------------------
-# Health & Auth
-# ---------------------------------------------------------------------------
 
 
 @app.get("/api/health")
@@ -442,6 +449,78 @@ def login(payload: LoginRequest):
     return {"token": token, "user": user}
 
 
+@app.post("/api/auth/login-otp")
+def login_or_register_and_send_otp(payload: LoginRequest):
+    raw_ident = payload.identifier.strip().lower()
+    if "@" not in raw_ident:
+        raise HTTPException(status_code=400, detail="Haqiqiy email manzil kiriting.")
+    if len(payload.password) < 4:
+        raise HTTPException(status_code=400, detail="Parol kamida 4 belgidan iborat bo'lsin.")
+
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM users WHERE email = ?", (raw_ident,)).fetchone()
+        if row:
+            if not verify_password(payload.password, row["password_hash"]):
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Email yoki parol noto'g'ri.",
+                )
+            user_id = row["id"]
+        else:
+            base_username = re.sub(r"[^a-z0-9_]", "", raw_ident.split("@", 1)[0]) or "user"
+            username = base_username[:20]
+            suffix = 1
+            while conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone():
+                username = f"{base_username[:16]}_{suffix}"
+                suffix += 1
+            cur = conn.execute(
+                """
+                INSERT INTO users (username, email, full_name, password_hash, bio, website, avatar_url, is_verified, created_at)
+                VALUES (?, ?, ?, ?, '', '', '/uploads/avatars/azizbek.jpg', 0, ?)
+                """,
+                (username, raw_ident, username, hash_password(payload.password), utc_now_iso()),
+            )
+            user_id = cur.lastrowid
+
+    code = f"{random.randint(0, 999999):06d}"
+    OTP_STORE[raw_ident] = {
+        "user_id": user_id,
+        "code_hash": _hash_otp(code),
+        "expires_at": datetime.now(timezone.utc) + timedelta(seconds=OTP_TTL_SECONDS),
+    }
+
+    mail_res = send_otp_email(raw_ident, code)
+    if not mail_res.get("sent_real_email"):
+        raise HTTPException(
+            status_code=502,
+            detail=f"Kod yuborib bo'lmadi: {mail_res.get('error') or 'SMTP xatosi'}",
+        )
+    return {"otp_sent": True, "email": raw_ident, "expires_in": OTP_TTL_SECONDS}
+
+
+@app.post("/api/auth/verify-otp")
+def verify_otp_and_login(payload: OtpVerifyRequest):
+    email = payload.email.strip().lower()
+    entry = OTP_STORE.get(email)
+    if not entry:
+        raise HTTPException(status_code=400, detail="Kod topilmadi. Qayta yuboring.")
+    if datetime.now(timezone.utc) > entry["expires_at"]:
+        OTP_STORE.pop(email, None)
+        raise HTTPException(status_code=400, detail="Kod muddati tugagan.")
+    if not hmac.compare_digest(_hash_otp(payload.code.strip()), entry["code_hash"]):
+        raise HTTPException(status_code=401, detail="Tasdiqlash kodi noto'g'ri.")
+
+    OTP_STORE.pop(email, None)
+    with get_db() as conn:
+        row = conn.execute("SELECT id, username FROM users WHERE id = ?", (entry["user_id"],)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        user = _serialize_user_stats(conn, row["id"], row["id"])
+
+    token = create_token(row["id"], row["username"])
+    return {"token": token, "user": user}
+
+
 @app.get("/api/auth/accounts")
 def list_linked_accounts(current_user: dict = Depends(get_current_user)):
     with get_db() as conn:
@@ -455,12 +534,7 @@ def list_linked_accounts(current_user: dict = Depends(get_current_user)):
             """,
             (current_user["id"],),
         ).fetchall()
-    return {
-        "accounts": [
-            {**dict(row), "is_verified": bool(row["is_verified"])}
-            for row in rows
-        ]
-    }
+    return {"accounts": [{**dict(row), "is_verified": bool(row["is_verified"])} for row in rows]}
 
 
 @app.post("/api/auth/accounts/link", status_code=status.HTTP_201_CREATED)
@@ -471,32 +545,20 @@ def link_account(payload: AccountLinkRequest, current_user: dict = Depends(get_c
             (payload.email,),
         ).fetchone()
         if not target or not verify_password(payload.password, target["password_hash"]):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Email yoki parol noto'g'ri.",
-            )
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Email yoki parol noto'g'ri.")
         if target["id"] == current_user["id"]:
             raise HTTPException(status_code=400, detail="Bu akkaunt hozirning o'zida ochiq.")
 
         linked_at = utc_now_iso()
         conn.execute(
-            """
-            INSERT OR IGNORE INTO user_account_links (owner_user_id, linked_user_id, linked_at)
-            VALUES (?, ?, ?)
-            """,
+            "INSERT OR IGNORE INTO user_account_links (owner_user_id, linked_user_id, linked_at) VALUES (?, ?, ?)",
             (current_user["id"], target["id"], linked_at),
         )
         conn.execute(
-            """
-            INSERT OR IGNORE INTO user_account_links (owner_user_id, linked_user_id, linked_at)
-            VALUES (?, ?, ?)
-            """,
+            "INSERT OR IGNORE INTO user_account_links (owner_user_id, linked_user_id, linked_at) VALUES (?, ?, ?)",
             (target["id"], current_user["id"], linked_at),
         )
-        account = {
-            key: target[key]
-            for key in ("id", "username", "email", "full_name", "avatar_url", "is_verified")
-        }
+        account = {k: target[k] for k in ("id", "username", "email", "full_name", "avatar_url", "is_verified")}
         account["is_verified"] = bool(account["is_verified"])
     return {"account": account}
 
@@ -549,11 +611,6 @@ def get_me(current_user: dict = Depends(get_current_user)):
     return {"user": user, "unread_notifications": unread, "online_user_ids": ws_manager.online_user_ids()}
 
 
-# ---------------------------------------------------------------------------
-# Users & Profiles
-# ---------------------------------------------------------------------------
-
-
 @app.get("/api/users/suggested")
 def suggested_users(limit: int = Query(default=6, ge=1, le=20), current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
@@ -563,25 +620,15 @@ def suggested_users(limit: int = Query(default=6, ge=1, le=20), current_user: di
             SELECT u.id
             FROM users u
             WHERE u.id != ?
-              AND NOT EXISTS (
-                  SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = u.id
-              )
-            ORDER BY u.is_verified DESC,
-                     (SELECT COUNT(*) FROM follows WHERE following_id = u.id) DESC,
-                     u.created_at DESC
+              AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = u.id)
+            ORDER BY u.is_verified DESC, (SELECT COUNT(*) FROM follows WHERE following_id = u.id) DESC, u.created_at DESC
             LIMIT ?
             """,
             (me, me, limit),
         ).fetchall()
-        # If the user already follows everyone, still show active profiles
         if not rows:
             rows = conn.execute(
-                """
-                SELECT u.id FROM users u
-                WHERE u.id != ?
-                ORDER BY (SELECT COUNT(*) FROM follows WHERE following_id = u.id) DESC
-                LIMIT ?
-                """,
+                "SELECT u.id FROM users u WHERE u.id != ? ORDER BY (SELECT COUNT(*) FROM follows WHERE following_id = u.id) DESC LIMIT ?",
                 (me, limit),
             ).fetchall()
         users = [_serialize_user_stats(conn, r["id"], me) for r in rows]
@@ -589,10 +636,7 @@ def suggested_users(limit: int = Query(default=6, ge=1, le=20), current_user: di
 
 
 @app.get("/api/search")
-def search(
-    q: str = Query(default="", max_length=100),
-    current_user: dict = Depends(get_current_user),
-):
+def search(q: str = Query(default="", max_length=100), current_user: dict = Depends(get_current_user)):
     term = q.strip()
     me = current_user["id"]
     if not term:
@@ -603,8 +647,7 @@ def search(
             """
             SELECT id FROM users
             WHERE username LIKE ? OR full_name LIKE ?
-            ORDER BY is_verified DESC,
-                     (SELECT COUNT(*) FROM follows WHERE following_id = users.id) DESC
+            ORDER BY is_verified DESC, (SELECT COUNT(*) FROM follows WHERE following_id = users.id) DESC
             LIMIT 12
             """,
             (like_term, like_term),
@@ -616,15 +659,8 @@ def search(
             SELECT p.id FROM posts p
             JOIN users u ON u.id = p.user_id
             WHERE (p.caption LIKE ? OR p.location LIKE ?)
-              AND (
-                  u.is_private = 0 OR p.user_id = ?
-                  OR EXISTS (
-                      SELECT 1 FROM follows f
-                      WHERE f.follower_id = ? AND f.following_id = p.user_id
-                  )
-              )
-            ORDER BY p.created_at DESC
-            LIMIT 24
+              AND (u.is_private = 0 OR p.user_id = ? OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = p.user_id))
+            ORDER BY p.created_at DESC LIMIT 24
             """,
             (like_term, like_term, me, me),
         ).fetchall()
@@ -635,33 +671,19 @@ def search(
             SELECT r.id FROM reels r
             JOIN users u ON u.id = r.user_id
             WHERE (r.caption LIKE ? OR r.audio_name LIKE ?)
-              AND (
-                  u.is_private = 0 OR r.user_id = ?
-                  OR EXISTS (
-                      SELECT 1 FROM follows f
-                      WHERE f.follower_id = ? AND f.following_id = r.user_id
-                  )
-              )
-            ORDER BY r.created_at DESC
-            LIMIT 18
+              AND (u.is_private = 0 OR r.user_id = ? OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = r.user_id))
+            ORDER BY r.created_at DESC LIMIT 18
             """,
             (like_term, like_term, me, me),
         ).fetchall()
         reels = [_fetch_reel_dict(conn, r["id"], me) for r in reel_rows]
 
-        # Extract matching hashtags
         tag_rows = conn.execute(
             """
             SELECT p.caption FROM posts p
             JOIN users u ON u.id = p.user_id
             WHERE p.caption LIKE '%#%'
-              AND (
-                  u.is_private = 0 OR p.user_id = ?
-                  OR EXISTS (
-                      SELECT 1 FROM follows f
-                      WHERE f.follower_id = ? AND f.following_id = p.user_id
-                  )
-              )
+              AND (u.is_private = 0 OR p.user_id = ? OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = p.user_id))
             ORDER BY p.created_at DESC LIMIT 100
             """,
             (me, me),
@@ -674,17 +696,9 @@ def search(
                     tag = word.strip("#.,!?;:()[]\"'").lower()
                     if tag and needle in tag:
                         tag_counts[tag] = tag_counts.get(tag, 0) + 1
-        hashtags = [
-            {"tag": tag, "count": cnt}
-            for tag, cnt in sorted(tag_counts.items(), key=lambda x: (-x[1], x[0]))[:8]
-        ]
+        hashtags = [{"tag": tag, "count": cnt} for tag, cnt in sorted(tag_counts.items(), key=lambda x: (-x[1], x[0]))[:8]]
 
-    return {
-        "users": [u for u in users if u],
-        "posts": [p for p in posts if p],
-        "reels": [r for r in reels if r],
-        "hashtags": hashtags,
-    }
+    return {"users": [u for u in users if u], "posts": [p for p in posts if p], "reels": [r for r in reels if r], "hashtags": hashtags}
 
 
 def _get_profile_by_username(username: str, me: int) -> dict[str, Any]:
@@ -698,27 +712,17 @@ def _get_profile_by_username(username: str, me: int) -> dict[str, Any]:
         can_view_content = _can_view_user_content(conn, uid, me)
         user["can_view_content"] = can_view_content
         if can_view_content:
-            post_rows = conn.execute(
-                "SELECT id FROM posts WHERE user_id = ? ORDER BY created_at DESC",
-                (uid,),
-            ).fetchall()
+            post_rows = conn.execute("SELECT id FROM posts WHERE user_id = ? ORDER BY created_at DESC", (uid,)).fetchall()
             posts = [_fetch_post_dict(conn, r["id"], me, preview_comments=0) for r in post_rows]
-            reel_rows = conn.execute(
-                "SELECT id FROM reels WHERE user_id = ? ORDER BY created_at DESC",
-                (uid,),
-            ).fetchall()
+            reel_rows = conn.execute("SELECT id FROM reels WHERE user_id = ? ORDER BY created_at DESC", (uid,)).fetchall()
             reels = [_fetch_reel_dict(conn, r["id"], me) for r in reel_rows]
         else:
-            posts = []
-            reels = []
+            posts, reels = [], []
     return {"user": user, "posts": [p for p in posts if p], "reels": [r for r in reels if r]}
 
 
 @app.get("/api/profiles")
-def get_profile_by_query(
-    username: str = Query(...),
-    current_user: dict = Depends(get_current_user),
-):
+def get_profile_by_query(username: str = Query(...), current_user: dict = Depends(get_current_user)):
     return _get_profile_by_username(username, current_user["id"])
 
 
@@ -734,10 +738,7 @@ def update_profile(payload: ProfileUpdateRequest, current_user: dict = Depends(g
         updates: list[str] = []
         values: list[Any] = []
         if payload.username is not None:
-            existing = conn.execute(
-                "SELECT 1 FROM users WHERE username = ? AND id != ?",
-                (payload.username, me),
-            ).fetchone()
+            existing = conn.execute("SELECT 1 FROM users WHERE username = ? AND id != ?", (payload.username, me)).fetchone()
             if existing:
                 raise HTTPException(status_code=409, detail="Bu nik boshqa foydalanuvchi tomonidan ishlatilmoqda.")
             updates.append("username = ?")
@@ -762,22 +763,16 @@ def update_profile(payload: ProfileUpdateRequest, current_user: dict = Depends(g
 
 
 @app.put("/api/users/me/privacy")
-def update_account_privacy(
-    is_private: bool = Query(...),
-    current_user: dict = Depends(get_current_user),
-):
+def update_account_privacy(is_private: bool = Query(...), current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
     with get_db() as conn:
         conn.execute("UPDATE users SET is_private = ? WHERE id = ?", (int(is_private), me))
         if not is_private:
-            requests = conn.execute(
-                "SELECT requester_id FROM follow_requests WHERE target_id = ?",
-                (me,),
-            ).fetchall()
-            for request in requests:
+            requests = conn.execute("SELECT requester_id FROM follow_requests WHERE target_id = ?", (me,)).fetchall()
+            for req in requests:
                 conn.execute(
                     "INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)",
-                    (request["requester_id"], me, utc_now_iso()),
+                    (req["requester_id"], me, utc_now_iso()),
                 )
             conn.execute("DELETE FROM follow_requests WHERE target_id = ?", (me,))
         user = _serialize_user_stats(conn, me, me)
@@ -795,1203 +790,6 @@ def upload_avatar(file: UploadFile = File(...), current_user: dict = Depends(get
     if old and old["avatar_url"]:
         _remove_local_upload(old["avatar_url"])
     return {"user": user, "avatar_url": new_url}
-
-
-async def _toggle_follow_for_username(username: str, me: int) -> dict[str, Any]:
-    clean = username.strip()
-    notif = None
-    with get_db() as conn:
-        target = conn.execute("SELECT id, username, is_private FROM users WHERE username = ?", (clean,)).fetchone()
-        if not target:
-            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
-        target_id = target["id"]
-        if target_id == me:
-            raise HTTPException(status_code=400, detail="O'zingizga obuna bo'la olmaysiz.")
-        exists = conn.execute(
-            "SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?",
-            (me, target_id),
-        ).fetchone()
-        pending = conn.execute(
-            "SELECT 1 FROM follow_requests WHERE requester_id = ? AND target_id = ?",
-            (me, target_id),
-        ).fetchone()
-        if exists:
-            conn.execute(
-                "DELETE FROM follows WHERE follower_id = ? AND following_id = ?",
-                (me, target_id),
-            )
-            is_following = False
-            request_pending = False
-        elif pending:
-            conn.execute(
-                "DELETE FROM follow_requests WHERE requester_id = ? AND target_id = ?",
-                (me, target_id),
-            )
-            is_following = False
-            request_pending = False
-        elif target["is_private"]:
-            conn.execute(
-                "INSERT INTO follow_requests (requester_id, target_id, created_at) VALUES (?, ?, ?)",
-                (me, target_id, utc_now_iso()),
-            )
-            is_following = False
-            request_pending = True
-            notif = _create_notification(
-                conn,
-                recipient_id=target_id,
-                actor_id=me,
-                notif_type="follow_request",
-                message="sizga obuna bo'lish uchun so'rov yubordi",
-            )
-        else:
-            conn.execute(
-                "INSERT INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)",
-                (me, target_id, utc_now_iso()),
-            )
-            is_following = True
-            request_pending = False
-            notif = _create_notification(
-                conn,
-                recipient_id=target_id,
-                actor_id=me,
-                notif_type="follow",
-                message="sizga obuna bo'ldi",
-            )
-        followers_count = conn.execute(
-            "SELECT COUNT(*) FROM follows WHERE following_id = ?",
-            (target_id,),
-        ).fetchone()[0]
-        following_count_me = conn.execute(
-            "SELECT COUNT(*) FROM follows WHERE follower_id = ?",
-            (me,),
-        ).fetchone()[0]
-
-    if notif:
-        await ws_manager.send_to_user(target_id, {"type": "notification", "notification": notif})
-
-    return {
-        "is_following": is_following,
-        "request_pending": request_pending,
-        "followers_count": followers_count,
-        "my_following_count": following_count_me,
-    }
-
-
-@app.post("/api/follows")
-async def toggle_follow_by_query(
-    username: str = Query(...),
-    current_user: dict = Depends(get_current_user),
-):
-    return await _toggle_follow_for_username(username, current_user["id"])
-
-
-@app.post("/api/users/{username}/follow")
-async def toggle_follow(username: str, current_user: dict = Depends(get_current_user)):
-    return await _toggle_follow_for_username(username, current_user["id"])
-
-
-@app.get("/api/follow-requests")
-def list_follow_requests(current_user: dict = Depends(get_current_user)):
-    with get_db() as conn:
-        rows = conn.execute(
-            """
-            SELECT fr.id, fr.created_at, u.id AS user_id, u.username, u.full_name,
-                   u.avatar_url, u.is_verified
-            FROM follow_requests fr
-            JOIN users u ON u.id = fr.requester_id
-            WHERE fr.target_id = ?
-            ORDER BY fr.created_at DESC
-            """,
-            (current_user["id"],),
-        ).fetchall()
-    return {
-        "requests": [
-            {**dict(row), "is_verified": bool(row["is_verified"])}
-            for row in rows
-        ]
-    }
-
-
-@app.post("/api/follow-requests/{request_id}/accept")
-async def accept_follow_request(request_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    notif = None
-    requester_id = None
-    with get_db() as conn:
-        request = conn.execute(
-            "SELECT requester_id FROM follow_requests WHERE id = ? AND target_id = ?",
-            (request_id, me),
-        ).fetchone()
-        if not request:
-            raise HTTPException(status_code=404, detail="Obuna so'rovi topilmadi.")
-        conn.execute(
-            "INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)",
-            (request["requester_id"], me, utc_now_iso()),
-        )
-        conn.execute("DELETE FROM follow_requests WHERE id = ?", (request_id,))
-        requester_id = request["requester_id"]
-        username = conn.execute(
-            "SELECT username FROM users WHERE id = ?",
-            (requester_id,),
-        ).fetchone()["username"]
-        notif = _create_notification(
-            conn,
-            recipient_id=requester_id,
-            actor_id=me,
-            notif_type="follow_accepted",
-            message="obuna so'rovingizni qabul qildi",
-        )
-    if notif and requester_id:
-        await ws_manager.send_to_user(requester_id, {"type": "notification", "notification": notif})
-    return {"accepted": True, "username": username}
-
-
-@app.delete("/api/follow-requests/{request_id}")
-def reject_follow_request(request_id: int, current_user: dict = Depends(get_current_user)):
-    with get_db() as conn:
-        result = conn.execute(
-            "DELETE FROM follow_requests WHERE id = ? AND target_id = ?",
-            (request_id, current_user["id"]),
-        )
-        if result.rowcount == 0:
-            raise HTTPException(status_code=404, detail="Obuna so'rovi topilmadi.")
-    return {"deleted": True}
-
-
-def _list_user_relationships(username: str, me: int, relationship: str) -> dict[str, Any]:
-    clean = username.strip()
-    with get_db() as conn:
-        target = conn.execute("SELECT id FROM users WHERE username = ?", (clean,)).fetchone()
-        if not target:
-            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
-        _require_user_content_access(conn, target["id"], me)
-        if relationship == "followers":
-            rows = conn.execute(
-                "SELECT follower_id AS id FROM follows WHERE following_id = ? ORDER BY created_at DESC",
-                (target["id"],),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT following_id AS id FROM follows WHERE follower_id = ? ORDER BY created_at DESC",
-                (target["id"],),
-            ).fetchall()
-        users = [_serialize_user_stats(conn, r["id"], me) for r in rows]
-    return {"users": [u for u in users if u]}
-
-
-@app.get("/api/followers")
-def list_followers_by_query(
-    username: str = Query(...),
-    current_user: dict = Depends(get_current_user),
-):
-    return _list_user_relationships(username, current_user["id"], "followers")
-
-
-@app.get("/api/following")
-def list_following_by_query(
-    username: str = Query(...),
-    current_user: dict = Depends(get_current_user),
-):
-    return _list_user_relationships(username, current_user["id"], "following")
-
-
-@app.get("/api/users/{username}/followers")
-def list_followers(username: str, current_user: dict = Depends(get_current_user)):
-    return _list_user_relationships(username, current_user["id"], "followers")
-
-
-@app.get("/api/users/{username}/following")
-def list_following(username: str, current_user: dict = Depends(get_current_user)):
-    return _list_user_relationships(username, current_user["id"], "following")
-
-
-# ---------------------------------------------------------------------------
-# Posts & Feed
-# ---------------------------------------------------------------------------
-
-
-@app.get("/api/posts/feed")
-def get_feed(
-    mode: str = Query(default="all", pattern="^(all|following)$"),
-    limit: int = Query(default=20, ge=1, le=60),
-    offset: int = Query(default=0, ge=0),
-    current_user: dict = Depends(get_current_user),
-):
-    me = current_user["id"]
-    with get_db() as conn:
-        if mode == "following":
-            rows = conn.execute(
-                """
-                SELECT p.id FROM posts p
-                WHERE p.user_id = ?
-                   OR EXISTS (
-                       SELECT 1 FROM follows f
-                       WHERE f.follower_id = ? AND f.following_id = p.user_id
-                   )
-                ORDER BY p.created_at DESC
-                LIMIT ? OFFSET ?
-                """,
-                (me, me, limit, offset),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                """
-                SELECT p.id FROM posts p
-                JOIN users u ON u.id = p.user_id
-                WHERE u.is_private = 0 OR p.user_id = ?
-                   OR EXISTS (
-                       SELECT 1 FROM follows f
-                       WHERE f.follower_id = ? AND f.following_id = p.user_id
-                   )
-                ORDER BY p.created_at DESC LIMIT ? OFFSET ?
-                """,
-                (me, me, limit, offset),
-            ).fetchall()
-        posts = [_fetch_post_dict(conn, r["id"], me, preview_comments=2) for r in rows]
-    return {"posts": [p for p in posts if p], "has_more": len(rows) == limit}
-
-
-@app.get("/api/posts/explore")
-def get_explore(
-    tag: str = Query(default="", max_length=60),
-    limit: int = Query(default=36, ge=1, le=90),
-    current_user: dict = Depends(get_current_user),
-):
-    me = current_user["id"]
-    clean_tag = tag.strip().lstrip("#").lower()
-    with get_db() as conn:
-        if clean_tag:
-            rows = conn.execute(
-                """
-                SELECT p.id FROM posts p
-                JOIN users u ON u.id = p.user_id
-                WHERE LOWER(p.caption) LIKE ?
-                  AND (
-                      u.is_private = 0 OR p.user_id = ?
-                      OR EXISTS (
-                          SELECT 1 FROM follows f
-                          WHERE f.follower_id = ? AND f.following_id = p.user_id
-                      )
-                  )
-                ORDER BY p.created_at DESC
-                LIMIT ?
-                """,
-                (f"%#{clean_tag}%", me, me, limit),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                """
-                SELECT p.id FROM posts p
-                JOIN users u ON u.id = p.user_id
-                WHERE u.is_private = 0 OR p.user_id = ?
-                   OR EXISTS (
-                       SELECT 1 FROM follows f
-                       WHERE f.follower_id = ? AND f.following_id = p.user_id
-                   )
-                ORDER BY (SELECT COUNT(*) FROM likes WHERE post_id = p.id) DESC, p.created_at DESC
-                LIMIT ?
-                """,
-                (me, me, limit),
-            ).fetchall()
-        posts = [_fetch_post_dict(conn, r["id"], me, preview_comments=0) for r in rows]
-
-        # Trending hashtags
-        cap_rows = conn.execute(
-            """
-            SELECT p.caption FROM posts p
-            JOIN users u ON u.id = p.user_id
-            WHERE p.caption LIKE '%#%'
-              AND (
-                  u.is_private = 0 OR p.user_id = ?
-                  OR EXISTS (
-                      SELECT 1 FROM follows f
-                      WHERE f.follower_id = ? AND f.following_id = p.user_id
-                  )
-              )
-            ORDER BY p.created_at DESC LIMIT 120
-            """,
-            (me, me),
-        ).fetchall()
-        tag_counts: dict[str, int] = {}
-        for r in cap_rows:
-            for word in (r["caption"] or "").split():
-                if word.startswith("#"):
-                    t = word.strip("#.,!?;:()[]\"'").lower()
-                    if t:
-                        tag_counts[t] = tag_counts.get(t, 0) + 1
-        trending = [
-            {"tag": k, "count": v}
-            for k, v in sorted(tag_counts.items(), key=lambda x: (-x[1], x[0]))[:10]
-        ]
-
-    return {"posts": [p for p in posts if p], "trending_tags": trending}
-
-
-@app.get("/api/posts/saved")
-def get_saved_posts(current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        rows = conn.execute(
-            """
-            SELECT b.post_id AS id FROM bookmarks b
-            JOIN posts p ON p.id = b.post_id
-            JOIN users u ON u.id = p.user_id
-            WHERE b.user_id = ?
-              AND (
-                  u.is_private = 0 OR p.user_id = ?
-                  OR EXISTS (
-                      SELECT 1 FROM follows f
-                      WHERE f.follower_id = ? AND f.following_id = p.user_id
-                  )
-              )
-            ORDER BY b.created_at DESC
-            """,
-            (me, me, me),
-        ).fetchall()
-        posts = [_fetch_post_dict(conn, r["id"], me, preview_comments=0) for r in rows]
-    return {"posts": [p for p in posts if p]}
-
-
-@app.post("/api/posts", status_code=status.HTTP_201_CREATED)
-async def create_post(
-    file: UploadFile = File(...),
-    caption: str = Form(default=""),
-    location: str = Form(default=""),
-    filter_name: str = Form(default="normal"),
-    current_user: dict = Depends(get_current_user),
-):
-    me = current_user["id"]
-    image_url, media_type = _save_uploaded_media(file, "posts", max_dim=1440)
-    clean_filter = normalize_filter(filter_name)
-    created_at = utc_now_iso()
-    with get_db() as conn:
-        cur = conn.execute(
-            """
-            INSERT INTO posts (user_id, image_url, caption, location, filter_name, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            (me, image_url, caption.strip()[:1200], location.strip()[:100], clean_filter, created_at),
-        )
-        post = _fetch_post_dict(conn, cur.lastrowid, me, preview_comments=0)
-
-    await ws_manager.broadcast(
-        {
-            "type": "post_created",
-            "post_id": post["id"],
-            "author_id": me,
-            "author_username": current_user["username"],
-        }
-    )
-    post["media_type"] = media_type
-    return {"post": post}
-
-
-@app.get("/api/posts/{post_id}")
-def get_post(post_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        post = _fetch_post_dict(conn, post_id, me, preview_comments=0)
-        if not post:
-            raise HTTPException(status_code=404, detail="Post topilmadi.")
-        _require_user_content_access(conn, post["user_id"], me)
-        comments = conn.execute(
-            """
-            SELECT c.id, c.post_id, c.user_id, c.body, c.created_at,
-                   u.username, u.full_name, u.avatar_url, u.is_verified
-            FROM comments c
-            JOIN users u ON u.id = c.user_id
-            WHERE c.post_id = ?
-            ORDER BY c.created_at ASC
-            """,
-            (post_id,),
-        ).fetchall()
-        post["comments"] = [{**dict(c), "is_verified": bool(c["is_verified"])} for c in comments]
-    return {"post": post}
-
-
-@app.delete("/api/posts/{post_id}")
-async def delete_post(post_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        row = conn.execute("SELECT id, user_id, image_url FROM posts WHERE id = ?", (post_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Post topilmadi.")
-        if row["user_id"] != me:
-            raise HTTPException(status_code=403, detail="Faqat o'zingizning postingizni o'chira olasiz.")
-        conn.execute("DELETE FROM posts WHERE id = ?", (post_id,))
-    _remove_local_upload(row["image_url"])
-    await ws_manager.broadcast({"type": "post_deleted", "post_id": post_id})
-    return {"deleted": True, "post_id": post_id}
-
-
-@app.post("/api/posts/{post_id}/like")
-async def toggle_like(post_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    notif = None
-    with get_db() as conn:
-        post = conn.execute("SELECT id, user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
-        if not post:
-            raise HTTPException(status_code=404, detail="Post topilmadi.")
-        _require_user_content_access(conn, post["user_id"], me)
-        exists = conn.execute(
-            "SELECT 1 FROM likes WHERE user_id = ? AND post_id = ?",
-            (me, post_id),
-        ).fetchone()
-        if exists:
-            conn.execute("DELETE FROM likes WHERE user_id = ? AND post_id = ?", (me, post_id))
-            is_liked = False
-        else:
-            conn.execute(
-                "INSERT INTO likes (user_id, post_id, created_at) VALUES (?, ?, ?)",
-                (me, post_id, utc_now_iso()),
-            )
-            is_liked = True
-            notif = _create_notification(
-                conn,
-                recipient_id=post["user_id"],
-                actor_id=me,
-                notif_type="like",
-                message="postingizga like bosdi",
-                post_id=post_id,
-            )
-        likes_count = conn.execute(
-            "SELECT COUNT(*) FROM likes WHERE post_id = ?",
-            (post_id,),
-        ).fetchone()[0]
-
-    await ws_manager.broadcast(
-        {
-            "type": "like_updated",
-            "post_id": post_id,
-            "likes_count": likes_count,
-            "actor_id": me,
-            "is_liked": is_liked,
-        }
-    )
-    if notif:
-        await ws_manager.send_to_user(post["user_id"], {"type": "notification", "notification": notif})
-    return {"post_id": post_id, "is_liked": is_liked, "likes_count": likes_count}
-
-
-@app.post("/api/posts/{post_id}/bookmark")
-def toggle_bookmark(post_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        post = conn.execute("SELECT id, user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
-        if not post:
-            raise HTTPException(status_code=404, detail="Post topilmadi.")
-        _require_user_content_access(conn, post["user_id"], me)
-        exists = conn.execute(
-            "SELECT 1 FROM bookmarks WHERE user_id = ? AND post_id = ?",
-            (me, post_id),
-        ).fetchone()
-        if exists:
-            conn.execute("DELETE FROM bookmarks WHERE user_id = ? AND post_id = ?", (me, post_id))
-            is_bookmarked = False
-        else:
-            conn.execute(
-                "INSERT INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)",
-                (me, post_id, utc_now_iso()),
-            )
-            is_bookmarked = True
-    return {"post_id": post_id, "is_bookmarked": is_bookmarked}
-
-
-@app.post("/api/posts/{post_id}/comments", status_code=status.HTTP_201_CREATED)
-async def add_comment(
-    post_id: int,
-    payload: CommentCreateRequest,
-    current_user: dict = Depends(get_current_user),
-):
-    me = current_user["id"]
-    notif = None
-    with get_db() as conn:
-        post = conn.execute("SELECT id, user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
-        if not post:
-            raise HTTPException(status_code=404, detail="Post topilmadi.")
-        _require_user_content_access(conn, post["user_id"], me)
-        cur = conn.execute(
-            "INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
-            (post_id, me, payload.body, utc_now_iso()),
-        )
-        row = conn.execute(
-            """
-            SELECT c.id, c.post_id, c.user_id, c.body, c.created_at,
-                   u.username, u.full_name, u.avatar_url, u.is_verified
-            FROM comments c
-            JOIN users u ON u.id = c.user_id
-            WHERE c.id = ?
-            """,
-            (cur.lastrowid,),
-        ).fetchone()
-        comment = {**dict(row), "is_verified": bool(row["is_verified"])}
-        comments_count = conn.execute(
-            "SELECT COUNT(*) FROM comments WHERE post_id = ?",
-            (post_id,),
-        ).fetchone()[0]
-        notif = _create_notification(
-            conn,
-            recipient_id=post["user_id"],
-            actor_id=me,
-            notif_type="comment",
-            message=f"izoh qoldirdi: \"{payload.body[:48]}\"",
-            post_id=post_id,
-        )
-
-    await ws_manager.broadcast(
-        {
-            "type": "comment_added",
-            "post_id": post_id,
-            "comment": comment,
-            "comments_count": comments_count,
-        }
-    )
-    if notif:
-        await ws_manager.send_to_user(post["user_id"], {"type": "notification", "notification": notif})
-    return {"comment": comment, "comments_count": comments_count}
-
-
-@app.delete("/api/comments/{comment_id}")
-async def delete_comment(comment_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        row = conn.execute(
-            """
-            SELECT c.id, c.post_id, c.user_id, p.user_id AS post_owner_id
-            FROM comments c
-            JOIN posts p ON p.id = c.post_id
-            WHERE c.id = ?
-            """,
-            (comment_id,),
-        ).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Izoh topilmadi.")
-        if row["user_id"] != me and row["post_owner_id"] != me:
-            raise HTTPException(status_code=403, detail="Bu izohni o'chirishga ruxsat yo'q.")
-        conn.execute("DELETE FROM comments WHERE id = ?", (comment_id,))
-        comments_count = conn.execute(
-            "SELECT COUNT(*) FROM comments WHERE post_id = ?",
-            (row["post_id"],),
-        ).fetchone()[0]
-
-    await ws_manager.broadcast(
-        {
-            "type": "comment_deleted",
-            "post_id": row["post_id"],
-            "comment_id": comment_id,
-            "comments_count": comments_count,
-        }
-    )
-    return {"deleted": True, "comment_id": comment_id, "comments_count": comments_count}
-
-
-# ---------------------------------------------------------------------------
-# Stories
-# ---------------------------------------------------------------------------
-
-
-@app.get("/api/stories")
-def get_stories(current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    now_iso = utc_now_iso()
-    with get_db() as conn:
-        rows = conn.execute(
-            """
-            SELECT s.id, s.user_id, s.image_url, s.caption, s.filter_name, s.created_at, s.expires_at,
-                   u.username, u.full_name, u.avatar_url, u.is_verified,
-                   (SELECT COUNT(*) FROM story_views
-                    WHERE story_id = s.id AND user_id != s.user_id) AS views_count,
-                   EXISTS(
-                       SELECT 1 FROM story_views
-                       WHERE story_id = s.id AND user_id = ?
-                   ) AS is_viewed
-            FROM stories s
-            JOIN users u ON u.id = s.user_id
-            WHERE s.expires_at > ?
-              AND (
-                  s.user_id = ?
-                  OR EXISTS (
-                      SELECT 1 FROM follows f
-                      WHERE f.follower_id = ? AND f.following_id = s.user_id
-                  )
-              )
-            ORDER BY s.created_at ASC
-            """,
-              (me, now_iso, me, me),
-        ).fetchall()
-
-    grouped: dict[int, dict[str, Any]] = {}
-    for r in rows:
-        uid = r["user_id"]
-        if uid not in grouped:
-            grouped[uid] = {
-                "user": {
-                    "id": uid,
-                    "username": r["username"],
-                    "full_name": r["full_name"],
-                    "avatar_url": r["avatar_url"],
-                    "is_verified": bool(r["is_verified"]),
-                    "is_online": uid in ws_manager.online_user_ids(),
-                },
-                "stories": [],
-                "has_unseen": False,
-            }
-        viewed = bool(r["is_viewed"])
-        grouped[uid]["stories"].append(
-            {
-                "id": r["id"],
-                "image_url": _media_url_for_viewer(r["image_url"], me),
-                "media_type": _media_type_from_path(r["image_url"]),
-                "caption": r["caption"],
-                "filter_name": r["filter_name"],
-                "created_at": r["created_at"],
-                "expires_at": r["expires_at"],
-                "views_count": r["views_count"],
-                "is_viewed": viewed,
-            }
-        )
-        if not viewed:
-            grouped[uid]["has_unseen"] = True
-
-    result = list(grouped.values())
-    # Put current user's stories first, then unseen, then seen
-    result.sort(key=lambda g: (0 if g["user"]["id"] == me else 1, 0 if g["has_unseen"] else 1))
-    return {"groups": result}
-
-
-@app.post("/api/stories", status_code=status.HTTP_201_CREATED)
-async def create_story(
-    file: UploadFile = File(...),
-    caption: str = Form(default=""),
-    filter_name: str = Form(default="normal"),
-    current_user: dict = Depends(get_current_user),
-):
-    me = current_user["id"]
-    image_url, media_type = _save_uploaded_media(file, "stories", max_dim=1280)
-    now = datetime.now(timezone.utc)
-    expires = now + timedelta(hours=24)
-    clean_filter = normalize_filter(filter_name)
-    with get_db() as conn:
-        cur = conn.execute(
-            """
-            INSERT INTO stories (user_id, image_url, caption, filter_name, created_at, expires_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            (me, image_url, caption.strip()[:220], clean_filter, now.isoformat(), expires.isoformat()),
-        )
-        story_id = cur.lastrowid
-
-    await ws_manager.broadcast(
-        {"type": "story_created", "story_id": story_id, "user_id": me}
-    )
-    return {
-        "story_id": story_id,
-        "image_url": _media_url_for_viewer(image_url, me),
-        "media_type": media_type,
-    }
-
-
-@app.post("/api/stories/{story_id}/view")
-def mark_story_viewed(story_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        story = conn.execute("SELECT user_id FROM stories WHERE id = ?", (story_id,)).fetchone()
-        if not story:
-            raise HTTPException(status_code=404, detail="Hikoya topilmadi.")
-        _require_user_content_access(conn, story["user_id"], me)
-        conn.execute(
-            "INSERT OR IGNORE INTO story_views (user_id, story_id, viewed_at) VALUES (?, ?, ?)",
-            (me, story_id, utc_now_iso()),
-        )
-        views = conn.execute(
-            "SELECT COUNT(*) FROM story_views WHERE story_id = ? AND user_id != ?",
-            (story_id, story["user_id"]),
-        ).fetchone()[0]
-    return {"story_id": story_id, "views_count": views}
-
-
-@app.get("/api/stories/{story_id}/viewers")
-def get_story_viewers(story_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        story = conn.execute("SELECT user_id FROM stories WHERE id = ?", (story_id,)).fetchone()
-        if not story:
-            raise HTTPException(status_code=404, detail="Hikoya topilmadi.")
-        if story["user_id"] != me:
-            raise HTTPException(status_code=403, detail="Faqat o'z hikoyangizni ko'rganlarni ko'ra olasiz.")
-        rows = conn.execute(
-            """
-            SELECT u.id, u.username, u.full_name, u.avatar_url, u.is_verified, sv.viewed_at
-            FROM story_views sv
-            JOIN users u ON u.id = sv.user_id
-            WHERE sv.story_id = ? AND sv.user_id != ?
-            ORDER BY sv.viewed_at DESC
-            """,
-            (story_id, story["user_id"]),
-        ).fetchall()
-    return {
-        "viewers": [
-            {
-                "id": row["id"],
-                "username": row["username"],
-                "full_name": row["full_name"],
-                "avatar_url": row["avatar_url"],
-                "is_verified": bool(row["is_verified"]),
-                "viewed_at": row["viewed_at"],
-            }
-            for row in rows
-        ]
-    }
-
-
-@app.delete("/api/stories/{story_id}")
-def delete_story(story_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        row = conn.execute("SELECT id, user_id, image_url FROM stories WHERE id = ?", (story_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Hikoya topilmadi.")
-        if row["user_id"] != me:
-            raise HTTPException(status_code=403, detail="Faqat o'zingizning hikoyangizni o'chira olasiz.")
-        conn.execute("DELETE FROM stories WHERE id = ?", (story_id,))
-    _remove_local_upload(row["image_url"])
-    return {"deleted": True, "story_id": story_id}
-
-
-# ---------------------------------------------------------------------------
-# Reels
-# ---------------------------------------------------------------------------
-
-
-@app.get("/api/reels")
-def list_reels(limit: int = Query(default=30, ge=1, le=60), current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        rows = conn.execute(
-            """
-            SELECT r.id FROM reels r
-            JOIN users u ON u.id = r.user_id
-            WHERE u.is_private = 0 OR r.user_id = ?
-               OR EXISTS (
-                   SELECT 1 FROM follows f
-                   WHERE f.follower_id = ? AND f.following_id = r.user_id
-               )
-            ORDER BY r.created_at DESC LIMIT ?
-            """,
-            (me, me, limit),
-        ).fetchall()
-        reels = [_fetch_reel_dict(conn, r["id"], me) for r in rows]
-    return {"reels": [r for r in reels if r]}
-
-
-@app.post("/api/reels", status_code=status.HTTP_201_CREATED)
-async def create_reel(
-    file: UploadFile = File(...),
-    caption: str = Form(default=""),
-    audio_name: str = Form(default=""),
-    media_scale: float = Form(default=1.0),
-    current_user: dict = Depends(get_current_user),
-):
-    if not 0.5 <= media_scale <= 2.0:
-        raise HTTPException(status_code=400, detail="Video o'lchami 50% dan 200% gacha bo'lishi kerak.")
-    me = current_user["id"]
-    content_type = (file.content_type or "").lower()
-    orig_ext = Path(file.filename or "").suffix.lower()
-
-    reels_dir = UPLOADS_DIR / "reels"
-    reels_dir.mkdir(parents=True, exist_ok=True)
-
-    if content_type.startswith("video/") or orig_ext in ALLOWED_VIDEO_EXTS:
-        raw = file.file.read()
-        if not raw:
-            raise HTTPException(status_code=400, detail="Video fayl bo'sh.")
-        if len(raw) > MAX_VIDEO_BYTES:
-            raise HTTPException(status_code=400, detail="Video hajmi 45 MB dan oshmasligi kerak.")
-        ext = orig_ext if orig_ext in ALLOWED_VIDEO_EXTS else ".mp4"
-        filename = f"{uuid.uuid4().hex}{ext}"
-        (reels_dir / filename).write_bytes(raw)
-        media_url = f"/uploads/reels/{filename}"
-        media_type = "video"
-    elif content_type.startswith("image/"):
-        media_url = _save_uploaded_image(file, "reels", max_dim=1280, square_crop=False)
-        media_type = "animated"
-    else:
-        raise HTTPException(
-            status_code=400,
-            detail="Reels uchun video (MP4, WebM, MOV) yoki rasm faylini tanlang.",
-        )
-
-    audio = audio_name.strip()[:80] or f"@{current_user['username']} · Original audio"
-    with get_db() as conn:
-        cur = conn.execute(
-            """
-            INSERT INTO reels (user_id, media_url, media_type, media_scale, caption, audio_name, views_count, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-            """,
-            (me, media_url, media_type, media_scale, caption.strip()[:1000], audio, utc_now_iso()),
-        )
-        reel = _fetch_reel_dict(conn, cur.lastrowid, me)
-
-    await ws_manager.broadcast(
-        {"type": "reel_created", "reel_id": reel["id"], "author_id": me, "author_username": current_user["username"]}
-    )
-    return {"reel": reel}
-
-
-@app.post("/api/reels/{reel_id}/view")
-def view_reel(reel_id: int, current_user: dict = Depends(get_current_user)):
-    with get_db() as conn:
-        reel = conn.execute("SELECT user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
-        if not reel:
-            raise HTTPException(status_code=404, detail="Reel topilmadi.")
-        _require_user_content_access(conn, reel["user_id"], current_user["id"])
-        conn.execute("UPDATE reels SET views_count = views_count + 1 WHERE id = ?", (reel_id,))
-        views = conn.execute("SELECT views_count FROM reels WHERE id = ?", (reel_id,)).fetchone()[0]
-    return {"reel_id": reel_id, "views_count": views}
-
-
-@app.post("/api/reels/{reel_id}/like")
-async def toggle_reel_like(reel_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    notif = None
-    with get_db() as conn:
-        reel = conn.execute("SELECT id, user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
-        if not reel:
-            raise HTTPException(status_code=404, detail="Reel topilmadi.")
-        _require_user_content_access(conn, reel["user_id"], me)
-        exists = conn.execute(
-            "SELECT 1 FROM reel_likes WHERE user_id = ? AND reel_id = ?",
-            (me, reel_id),
-        ).fetchone()
-        if exists:
-            conn.execute("DELETE FROM reel_likes WHERE user_id = ? AND reel_id = ?", (me, reel_id))
-            is_liked = False
-        else:
-            conn.execute(
-                "INSERT INTO reel_likes (user_id, reel_id, created_at) VALUES (?, ?, ?)",
-                (me, reel_id, utc_now_iso()),
-            )
-            is_liked = True
-            notif = _create_notification(
-                conn,
-                recipient_id=reel["user_id"],
-                actor_id=me,
-                notif_type="like",
-                message="reels videongizga like bosdi",
-            )
-        likes_count = conn.execute("SELECT COUNT(*) FROM reel_likes WHERE reel_id = ?", (reel_id,)).fetchone()[0]
-    await ws_manager.broadcast(
-        {"type": "reel_like_updated", "reel_id": reel_id, "likes_count": likes_count}
-    )
-    if notif:
-        await ws_manager.send_to_user(reel["user_id"], {"type": "notification", "notification": notif})
-    return {"reel_id": reel_id, "is_liked": is_liked, "likes_count": likes_count}
-
-
-@app.post("/api/reels/{reel_id}/bookmark")
-def toggle_reel_bookmark(reel_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        reel = conn.execute("SELECT id, user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
-        if not reel:
-            raise HTTPException(status_code=404, detail="Reel topilmadi.")
-        _require_user_content_access(conn, reel["user_id"], me)
-        exists = conn.execute(
-            "SELECT 1 FROM reel_bookmarks WHERE user_id = ? AND reel_id = ?",
-            (me, reel_id),
-        ).fetchone()
-        if exists:
-            conn.execute("DELETE FROM reel_bookmarks WHERE user_id = ? AND reel_id = ?", (me, reel_id))
-            is_bookmarked = False
-        else:
-            conn.execute(
-                "INSERT INTO reel_bookmarks (user_id, reel_id, created_at) VALUES (?, ?, ?)",
-                (me, reel_id, utc_now_iso()),
-            )
-            is_bookmarked = True
-    return {"reel_id": reel_id, "is_bookmarked": is_bookmarked}
-
-
-@app.get("/api/reels/{reel_id}/comments")
-def list_reel_comments(reel_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        reel = conn.execute("SELECT user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
-        if not reel:
-            raise HTTPException(status_code=404, detail="Reel topilmadi.")
-        _require_user_content_access(conn, reel["user_id"], me)
-        rows = conn.execute(
-            """
-            SELECT c.id, c.reel_id, c.user_id, c.body, c.created_at,
-                   u.username, u.full_name, u.avatar_url, u.is_verified
-            FROM reel_comments c
-            JOIN users u ON u.id = c.user_id
-            WHERE c.reel_id = ?
-            ORDER BY c.created_at ASC
-            """,
-            (reel_id,),
-        ).fetchall()
-    return {"comments": [{**dict(r), "is_verified": bool(r["is_verified"])} for r in rows]}
-
-
-@app.post("/api/reels/{reel_id}/comments", status_code=status.HTTP_201_CREATED)
-async def add_reel_comment(
-    reel_id: int,
-    payload: CommentCreateRequest,
-    current_user: dict = Depends(get_current_user),
-):
-    me = current_user["id"]
-    notif = None
-    with get_db() as conn:
-        reel = conn.execute("SELECT id, user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
-        if not reel:
-            raise HTTPException(status_code=404, detail="Reel topilmadi.")
-        _require_user_content_access(conn, reel["user_id"], me)
-        cur = conn.execute(
-            "INSERT INTO reel_comments (reel_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
-            (reel_id, me, payload.body, utc_now_iso()),
-        )
-        row = conn.execute(
-            """
-            SELECT c.id, c.reel_id, c.user_id, c.body, c.created_at,
-                   u.username, u.full_name, u.avatar_url, u.is_verified
-            FROM reel_comments c
-            JOIN users u ON u.id = c.user_id
-            WHERE c.id = ?
-            """,
-            (cur.lastrowid,),
-        ).fetchone()
-        comments_count = conn.execute("SELECT COUNT(*) FROM reel_comments WHERE reel_id = ?", (reel_id,)).fetchone()[0]
-        notif = _create_notification(
-            conn,
-            recipient_id=reel["user_id"],
-            actor_id=me,
-            notif_type="comment",
-            message=f"reels videongizga izoh qoldirdi: \"{payload.body[:48]}\"",
-        )
-    comment = {**dict(row), "is_verified": bool(row["is_verified"])}
-    if notif:
-        await ws_manager.send_to_user(reel["user_id"], {"type": "notification", "notification": notif})
-    return {"comment": comment, "comments_count": comments_count}
-
-
-@app.delete("/api/reels/{reel_id}")
-def delete_reel(reel_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        row = conn.execute("SELECT id, user_id, media_url FROM reels WHERE id = ?", (reel_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Reel topilmadi.")
-        if row["user_id"] != me:
-            raise HTTPException(status_code=403, detail="Faqat o'zingizning reel'ingizni o'chira olasiz.")
-        conn.execute("DELETE FROM reels WHERE id = ?", (reel_id,))
-    _remove_local_upload(row["media_url"])
-    return {"deleted": True, "reel_id": reel_id}
-
-
-# ---------------------------------------------------------------------------
-# Direct messages
-# ---------------------------------------------------------------------------
-
-
-@app.get("/api/messages")
-def list_message_conversations(current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        rows = conn.execute(
-            """
-            WITH conversations AS (
-                SELECT
-                    CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END AS other_user_id,
-                    MAX(id) AS last_message_id
-                FROM direct_messages
-                WHERE sender_id = ? OR recipient_id = ?
-                GROUP BY other_user_id
-            )
-            SELECT
-                u.id, u.username, u.full_name, u.avatar_url, u.is_verified,
-                lm.body AS last_message, lm.created_at AS last_message_at,
-                (SELECT COUNT(*) FROM direct_messages unread
-                 WHERE unread.sender_id = u.id AND unread.recipient_id = ? AND unread.is_read = 0) AS unread_count
-            FROM conversations c
-            JOIN direct_messages lm ON lm.id = c.last_message_id
-            JOIN users u ON u.id = c.other_user_id
-            ORDER BY lm.id DESC
-            """,
-            (me, me, me, me),
-        ).fetchall()
-    return {
-        "conversations": [
-            {
-                "user": {
-                    "id": row["id"],
-                    "username": row["username"],
-                    "full_name": row["full_name"],
-                    "avatar_url": row["avatar_url"],
-                    "is_verified": bool(row["is_verified"]),
-                    "is_online": row["id"] in ws_manager.online_user_ids(),
-                },
-                "last_message": row["last_message"],
-                "last_message_at": row["last_message_at"],
-                "unread_count": row["unread_count"],
-            }
-            for row in rows
-        ]
-    }
-
-
-@app.get("/api/messages/people")
-def search_message_people(
-    q: str = Query(default="", max_length=100),
-    current_user: dict = Depends(get_current_user),
-):
-    term = q.strip().lstrip("@")
-    if not term:
-        return {"users": []}
-    me = current_user["id"]
-    like_term = f"%{term}%"
-    with get_db() as conn:
-        rows = conn.execute(
-            """
-            SELECT id FROM users
-            WHERE id != ? AND (username LIKE ? OR full_name LIKE ?)
-            ORDER BY is_verified DESC,
-                     (SELECT COUNT(*) FROM follows WHERE following_id = users.id) DESC,
-                     username COLLATE NOCASE
-            LIMIT 15
-            """,
-            (me, like_term, like_term),
-        ).fetchall()
-        users = [_serialize_user_stats(conn, row["id"], me) for row in rows]
-    return {"users": [user for user in users if user]}
-
-
-@app.get("/api/messages/{other_user_id}")
-def get_direct_messages(other_user_id: int, current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    if other_user_id == me:
-        raise HTTPException(status_code=400, detail="O'zingizga xabar yubora olmaysiz.")
-    with get_db() as conn:
-        user_row = conn.execute(
-            "SELECT id, username, full_name, avatar_url, is_verified FROM users WHERE id = ?",
-            (other_user_id,),
-        ).fetchone()
-        if not user_row:
-            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
-        conn.execute(
-            "UPDATE direct_messages SET is_read = 1 WHERE sender_id = ? AND recipient_id = ? AND is_read = 0",
-            (other_user_id, me),
-        )
-        rows = conn.execute(
-            """
-            SELECT d.id, d.sender_id, d.recipient_id, d.body, d.created_at, d.is_read,
-                   u.username AS sender_username, u.full_name AS sender_full_name,
-                   u.avatar_url AS sender_avatar_url
-            FROM direct_messages d
-            JOIN users u ON u.id = d.sender_id
-            WHERE (d.sender_id = ? AND d.recipient_id = ?)
-               OR (d.sender_id = ? AND d.recipient_id = ?)
-            ORDER BY d.id DESC
-            LIMIT 100
-            """,
-            (me, other_user_id, other_user_id, me),
-        ).fetchall()
-    return {
-        "user": {
-            "id": user_row["id"],
-            "username": user_row["username"],
-            "full_name": user_row["full_name"],
-            "avatar_url": user_row["avatar_url"],
-            "is_verified": bool(user_row["is_verified"]),
-            "is_online": user_row["id"] in ws_manager.online_user_ids(),
-        },
-        "messages": [dict(row) for row in reversed(rows)],
-    }
-
-
-@app.post("/api/messages/{other_user_id}", status_code=status.HTTP_201_CREATED)
-async def send_direct_message(
-    other_user_id: int,
-    payload: DirectMessageCreateRequest,
-    current_user: dict = Depends(get_current_user),
-):
-    me = current_user["id"]
-    if other_user_id == me:
-        raise HTTPException(status_code=400, detail="O'zingizga xabar yubora olmaysiz.")
-    now = utc_now_iso()
-    with get_db() as conn:
-        recipient = conn.execute(
-            "SELECT id FROM users WHERE id = ?",
-            (other_user_id,),
-        ).fetchone()
-        if not recipient:
-            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
-        cur = conn.execute(
-            """
-            INSERT INTO direct_messages (sender_id, recipient_id, body, created_at)
-            VALUES (?, ?, ?, ?)
-            """,
-            (me, other_user_id, payload.body, now),
-        )
-        row = conn.execute(
-            """
-            SELECT d.id, d.sender_id, d.recipient_id, d.body, d.created_at, d.is_read,
-                   u.username AS sender_username, u.full_name AS sender_full_name,
-                   u.avatar_url AS sender_avatar_url
-            FROM direct_messages d
-            JOIN users u ON u.id = d.sender_id
-            WHERE d.id = ?
-            """,
-            (cur.lastrowid,),
-        ).fetchone()
-        message = dict(row)
-    await ws_manager.send_to_user(other_user_id, {"type": "direct_message", "message": message})
-    return {"message": message}
-
-
-# ---------------------------------------------------------------------------
-# Notifications
-# ---------------------------------------------------------------------------
-
-
-@app.get("/api/notifications")
-def get_notifications(current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        rows = conn.execute(
-            """
-            SELECT n.id, n.recipient_id, n.actor_id, n.type, n.post_id, n.message, n.is_read, n.created_at,
-                   u.username AS actor_username, u.full_name AS actor_full_name,
-                   u.avatar_url AS actor_avatar_url, u.is_verified AS actor_is_verified,
-                   p.image_url AS post_image_url
-            FROM notifications n
-            JOIN users u ON u.id = n.actor_id
-            LEFT JOIN posts p ON p.id = n.post_id
-            WHERE n.recipient_id = ?
-            ORDER BY n.created_at DESC
-            LIMIT 40
-            """,
-            (me,),
-        ).fetchall()
-        unread = conn.execute(
-            "SELECT COUNT(*) FROM notifications WHERE recipient_id = ? AND is_read = 0",
-            (me,),
-        ).fetchone()[0]
-    items = []
-    for row in rows:
-        item = {**dict(row), "is_read": bool(row["is_read"]), "actor_is_verified": bool(row["actor_is_verified"])}
-        if item["post_image_url"]:
-            item["post_image_url"] = _media_url_for_viewer(item["post_image_url"], me)
-        items.append(item)
-    return {"notifications": items, "unread_count": unread}
-
-
-@app.post("/api/notifications/read-all")
-def mark_notifications_read(current_user: dict = Depends(get_current_user)):
-    me = current_user["id"]
-    with get_db() as conn:
-        conn.execute("UPDATE notifications SET is_read = 1 WHERE recipient_id = ? AND is_read = 0", (me,))
-    return {"unread_count": 0}
 
 
 @app.get("/uploads/{file_path:path}")
@@ -2025,10 +823,6 @@ def serve_upload(file_path: str, media_token: Optional[str] = Query(default=None
                 _require_user_content_access(conn, owner_id, viewer_id)
     return FileResponse(str(full_path))
 
-
-# ---------------------------------------------------------------------------
-# Static files & SPA fallback
-# ---------------------------------------------------------------------------
 
 app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 
