@@ -320,11 +320,10 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
     $("#telegram-otp-form")?.classList.remove("hidden");
   }
 
-  async function requestTelegramOtp(email, phone, password = "") {
+  async function requestTelegramOtp(email, phone) {
     const normalizedEmail = String(email || "").trim().toLowerCase();
     const normalizedPhone = normalizePhone(phone);
     const payload = { email: normalizedEmail, phone: normalizedPhone };
-    if (password) payload.password = password;
 
     const data = await api("/api/auth/telegram/request-otp", {
       method: "POST",
@@ -567,7 +566,6 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
     if (!silent) showToast("Tizimdan chiqdingiz.", "logout");
   }
 
-  // WebSocket Real-Time
   function connectWs() {
     disconnectWs();
     if (!state.token) return;
@@ -762,7 +760,6 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
     });
   }
 
-  // Navigation
   function updateBottomNavIndicator() {
     const nav = $(".bottom-nav");
     const activeItem = nav?.querySelector(".bottom-nav-item.active");
@@ -816,7 +813,6 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  // Home Feed
   async function loadHome() {
     $("#new-posts-banner").classList.add("hidden");
     renderFeedSkeleton();
@@ -2378,7 +2374,7 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
       const phone = ($("#login-phone-input")?.value || "").trim();
       if (!email || !phone) {
         if (errBox) {
-          errBox.textContent = "Email, telefon raqam va parolni kiriting.";
+          errBox.textContent = "Email va telefon raqamni kiriting.";
           errBox.classList.remove("hidden");
         }
         return;
@@ -2388,7 +2384,7 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
         btn.textContent = "Yuborilmoqda...";
       }
       try {
-        await requestTelegramOtp(email, phone, password);
+        await requestTelegramOtp(email, phone);
       } catch (err) {
         if (errBox) {
           errBox.textContent = err.message;
@@ -2441,7 +2437,6 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
       errBox?.classList.add("hidden");
       const email = ($("#login-email-input")?.value || state.authEmail || "").trim().toLowerCase();
       const phone = ($("#login-phone-input")?.value || state.authPhone || "").trim();
-      const password = $("#login-password-input")?.value || "";
       if (!email || !phone) {
         if (errBox) {
           errBox.textContent = "Email va telefon raqamni kiriting.";
@@ -2451,7 +2446,7 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
       }
       if (btn) btn.disabled = true;
       try {
-        await requestTelegramOtp(email, phone, password);
+        await requestTelegramOtp(email, phone);
       } catch (err) {
         if (errBox) {
           errBox.textContent = err.message;
@@ -3175,7 +3170,7 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
       }
     });
   });
-  // Password visibility toggle (ko'zcha tugmasi)
+
   const EYE_OPEN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
   const EYE_CLOSED_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m1 1 22 22"/></svg>`;
 
