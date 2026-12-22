@@ -406,6 +406,20 @@ def _remove_local_upload(url: str) -> None:
         pass
 
 
+def _ensure_messages_table(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sender_id INTEGER NOT NULL,
+            recipient_id INTEGER NOT NULL,
+            body TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket, token: Optional[str] = Query(default=None)):
     user = get_user_from_token_str(token)
@@ -652,6 +666,64 @@ def get_me(current_user: dict = Depends(get_current_user)):
             (current_user["id"],),
         ).fetchone()[0]
     return {"user": user, "unread_notifications": unread, "online_user_ids": ws_manager.online_user_ids()}
+
+
+@app.get("/api/messages/{other_user_id}")
+def get_messages(other_user_id: int, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    with get_db() as conn:
+        _ensure_messages_table(conn)
+        rows = conn.execute(
+            """
+            SELECT id, sender_id, recipient_id, body, created_at
+            FROM messages
+            WHERE (sender_id = ? AND recipient_id = ?)
+               OR (sender_id = ? AND recipient_id = ?)
+            ORDER BY id ASC
+            """,
+            (me, other_user_id, other_user_id, me),
+        ).fetchall()
+    return {"messages": [dict(r) for r in rows]}
+
+
+@app.post("/api/messages/{other_user_id}", status_code=status.HTTP_201_CREATED)
+async def send_message(
+    other_user_id: int,
+    payload: DirectMessageCreateRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    me = current_user["id"]
+    raw_body = getattr(payload, "body", None)
+    if raw_body is None:
+        raw_body = getattr(payload, "text", "")
+    body = (raw_body or "").strip()
+    if not body:
+        raise HTTPException(status_code=400, detail="Xabar bo'sh bo'lmasligi kerak.")
+
+    with get_db() as conn:
+        _ensure_messages_table(conn)
+        target = conn.execute("SELECT id FROM users WHERE id = ?", (other_user_id,)).fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        created_at = utc_now_iso()
+        cur = conn.execute(
+            """
+            INSERT INTO messages (sender_id, recipient_id, body, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (me, other_user_id, body, created_at),
+        )
+        msg_id = cur.lastrowid
+
+    msg_data = {
+        "id": msg_id,
+        "sender_id": me,
+        "recipient_id": other_user_id,
+        "body": body,
+        "created_at": created_at,
+    }
+    await ws_manager.send_to_user(other_user_id, {"type": "dm_message", "message": msg_data})
+    return {"message": msg_data}
 
 
 @app.get("/api/users/suggested")

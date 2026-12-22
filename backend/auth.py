@@ -22,7 +22,7 @@ from .database import get_db
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 SECRET_FILE = DATA_DIR / ".secret_key"
-TOKEN_TTL_SECONDS = 60 * 60 * 24 * 14  # 14 days
+TOKEN_TTL_SECONDS = 60 * 60 * 24 * 365  # 365 days (1 year)
 PBKDF2_ITERATIONS = 120_000
 
 USER_COLUMNS = (
