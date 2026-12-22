@@ -1429,30 +1429,36 @@
     }
   }
 
-  function renderChatConversations() {
-    const list = $("#chat-conversations-list");
-    const conversations = state.chatConversations;
-    if (!conversations.length) {
-      list.innerHTML = `<div class="chat-empty-list">Hozircha suhbat yo'q. Qidiruv orqali foydalanuvchini toping.</div>`;
-      return;
-    }
-    list.innerHTML = conversations.map((conversation) => {
+ function renderChatConversations() {
+  const list = $("#chat-conversations-list");
+  if (!list) return;
+
+  const conversations = (state.chatConversations || []).filter((c) => c && c.user && c.user.id != null);
+  if (!conversations.length) {
+    list.innerHTML = `<div class="chat-empty-list">Hozircha suhbat yo'q. Qidiruv orqali foydalanuvchini toping.</div>`;
+    return;
+  }
+
+  list.innerHTML = conversations
+    .map((conversation) => {
       const user = conversation.user;
+      const isActive = Number(state.activeChatUserId) === Number(user.id);
       return `
-        <button type="button" class="chat-conversation-item ${Number(state.activeChatUserId) === Number(user.id) ? "active" : ""}" data-action="open-chat-user" data-user-id="${user.id}">
+        <button type="button" class="chat-conversation-item ${isActive ? "active" : ""}" data-action="open-chat-user" data-user-id="${user.id}">
           <img class="avatar md" src="${esc(avatarUrl(user))}" alt="" />
           <span class="chat-conversation-info">
             <span class="chat-conversation-heading">
-              <strong>${esc(user.username)}${verifiedHtml(user.is_verified)}</strong>
+              <strong>${esc(user.username || "user")}${verifiedHtml(user.is_verified)}</strong>
               <time>${timeAgo(conversation.last_message_at)}</time>
             </span>
-            <span class="chat-conversation-preview">${esc(conversation.last_message)}</span>
+            <span class="chat-conversation-preview">${esc(conversation.last_message || "")}</span>
           </span>
           ${conversation.unread_count ? `<span class="chat-unread-pill">${conversation.unread_count}</span>` : ""}
         </button>
       `;
-    }).join("");
-  }
+    })
+    .join("");
+}
 
   async function searchChatPeople(query) {
     const term = query.trim();
