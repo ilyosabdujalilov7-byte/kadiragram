@@ -1,4 +1,4 @@
-"""Seed script generating demo users, gorgeous Pillow artwork, posts, stories, and social interactions."""
+"""Seed script generating demo users, Pillow artwork, posts, stories, reels, and interactions."""
 
 from __future__ import annotations
 
@@ -142,7 +142,6 @@ def _save_scene(path: Path, size: tuple[int, int], scene: str, seed: int) -> Non
         d = ImageDraw.Draw(img)
         mr = int(w * 0.055)
         d.ellipse((w * 0.78 - mr, h * 0.2 - mr, w * 0.78 + mr, h * 0.2 + mr), fill=(240, 245, 255))
-        # Distant skyline
         horizon = int(h * 0.74)
         x = 0
         while x < w:
@@ -156,7 +155,6 @@ def _save_scene(path: Path, size: tuple[int, int], scene: str, seed: int) -> Non
                         wc = rng.choice([(255, 214, 122), (116, 216, 255), (255, 134, 194)])
                         d.rectangle((wx, wy, wx + 8, wy + 12), fill=wc)
             x += bw
-        # Reflective water
         water = _multi_gradient(
             w,
             h - horizon,
@@ -189,7 +187,6 @@ def _save_scene(path: Path, size: tuple[int, int], scene: str, seed: int) -> Non
             r = rng.choice([1, 1, 1, 2, 3])
             c = rng.choice([(255, 255, 255), (210, 232, 255), (255, 238, 200)])
             d.ellipse((sx - r, sy - r, sx + r, sy + r), fill=c)
-        # Crescent moon with transparent cutout so sky gradient blends cleanly
         mx, my, mr = int(w * 0.24), int(h * 0.22), int(w * 0.065)
         img = _add_glow(img, mx, my, mr * 2, (255, 232, 185), 140)
         moon_layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
@@ -219,15 +216,11 @@ def _save_scene(path: Path, size: tuple[int, int], scene: str, seed: int) -> Non
                 (1.0, (214, 152, 128)),
             ],
         )
-        d = ImageDraw.Draw(img)
-        # Sun orb
         img = _add_glow(img, int(w * 0.74), int(h * 0.26), int(w * 0.18), (255, 238, 222), 160)
         d = ImageDraw.Draw(img)
         d.ellipse((w * 0.64, h * 0.16, w * 0.84, h * 0.36), fill=(255, 247, 238))
-        # Outer terracotta arch
         d.rounded_rectangle((w * 0.16, h * 0.26, w * 0.84, h * 1.05), radius=int(w * 0.34), fill=(208, 118, 92))
         d.rounded_rectangle((w * 0.26, h * 0.36, w * 0.74, h * 1.05), radius=int(w * 0.24), fill=(244, 220, 204))
-        # Inner sage block + steps
         d.rounded_rectangle((w * 0.36, h * 0.48, w * 0.64, h * 1.05), radius=int(w * 0.14), fill=(98, 134, 124))
         d.rectangle((0, int(h * 0.84), w, h), fill=(176, 94, 72))
         d.rectangle((w * 0.24, int(h * 0.78), w * 0.76, int(h * 0.84)), fill=(228, 174, 146))
@@ -250,13 +243,11 @@ def _save_scene(path: Path, size: tuple[int, int], scene: str, seed: int) -> Non
         d = ImageDraw.Draw(img)
         sr = int(w * 0.12)
         d.pieslice((w // 2 - sr, h * 0.50 - sr, w // 2 + sr, h * 0.50 + sr), 180, 360, fill=(255, 248, 218))
-        # Sun shimmer on ocean
         for y in range(int(h * 0.52), h, 10):
             prog = (y - h * 0.52) / max(h * 0.48, 1)
             spread = int(w * (0.08 + prog * 0.26))
             col = _lerp_color((255, 238, 170), (255, 148, 112), prog)
             d.line([(w // 2 - spread, y), (w // 2 + spread, y)], fill=col, width=4)
-        # Soft waves
         for i, col in enumerate([(34, 78, 134), (24, 54, 104), (16, 36, 76)]):
             _draw_mountains(img, rng, h * (0.70 + i * 0.11), h * 0.025, col, seed_offset=i * 2.5)
 
@@ -272,7 +263,6 @@ def _save_scene(path: Path, size: tuple[int, int], scene: str, seed: int) -> Non
         )
         img = _add_glow(img, int(w * 0.25), int(h * 0.22), int(w * 0.34), (186, 232, 162), 110)
         overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        d = ImageDraw.Draw(overlay)
         leaves = [
             (w * 0.22, h * 0.62, w * 0.28, -32, (46, 118, 86, 225)),
             (w * 0.78, h * 0.56, w * 0.30, 38, (64, 142, 102, 215)),
@@ -318,7 +308,6 @@ def _save_scene(path: Path, size: tuple[int, int], scene: str, seed: int) -> Non
             col = _lerp_color((255, 244, 130), (255, 42, 126), t)
             sd.line([(cx - half_w, y), (cx + half_w, y)], fill=(*col, 255))
         img = Image.alpha_composite(img.convert("RGBA"), sun_layer).convert("RGB")
-        # Perspective grid
         d = ImageDraw.Draw(img)
         horizon = int(h * 0.62)
         d.line([(0, horizon), (w, horizon)], fill=(255, 122, 220), width=4)
@@ -339,8 +328,6 @@ def _save_scene(path: Path, size: tuple[int, int], scene: str, seed: int) -> Non
                 (1.0, (198, 172, 144)),
             ],
         )
-        d = ImageDraw.Draw(img)
-        # Soft tabletop shadow
         overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
         od = ImageDraw.Draw(overlay)
         cx, cy = int(w * 0.50), int(h * 0.50)
@@ -348,18 +335,14 @@ def _save_scene(path: Path, size: tuple[int, int], scene: str, seed: int) -> Non
         overlay = overlay.filter(ImageFilter.GaussianBlur(radius=30))
         img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
         d = ImageDraw.Draw(img)
-        # Saucer
         r_saucer = int(w * 0.30)
         d.ellipse((cx - r_saucer, cy - r_saucer, cx + r_saucer, cy + r_saucer), fill=(250, 246, 240))
         d.ellipse((cx - r_saucer + 18, cy - r_saucer + 18, cx + r_saucer - 18, cy + r_saucer - 18), outline=(222, 210, 196), width=5)
-        # Cup handle
         d.rounded_rectangle((cx + int(w * 0.16), cy - int(w * 0.04), cx + int(w * 0.27), cy + int(w * 0.04)), radius=20, fill=(246, 242, 234))
-        # Cup rim & espresso
         r_cup = int(w * 0.20)
         d.ellipse((cx - r_cup, cy - r_cup, cx + r_cup, cy + r_cup), fill=(255, 252, 248))
         r_coffee = int(w * 0.175)
         d.ellipse((cx - r_coffee, cy - r_coffee, cx + r_coffee, cy + r_coffee), fill=(116, 72, 46))
-        # Latte art heart (solid fill)
         r_latte = int(w * 0.085)
         d.ellipse((cx - r_latte, cy - r_latte - 12, cx + 6, cy + 16), fill=(244, 230, 210))
         d.ellipse((cx - 6, cy - r_latte - 12, cx + r_latte, cy + 16), fill=(244, 230, 210))
@@ -371,7 +354,6 @@ def _save_scene(path: Path, size: tuple[int, int], scene: str, seed: int) -> Non
             ],
             fill=(244, 230, 210),
         )
-        # Minimal book corner
         d.rectangle((0, int(h * 0.80), int(w * 0.42), h), fill=(122, 86, 62))
         d.line([(0, int(h * 0.83)), (int(w * 0.40), int(h * 0.83))], fill=(238, 224, 206), width=4)
 
@@ -394,7 +376,7 @@ def _save_scene(path: Path, size: tuple[int, int], scene: str, seed: int) -> Non
         _draw_mountains(img, rng, h * 0.68, h * 0.08, (10, 22, 34), seed_offset=2.7)
         _draw_mountains(img, rng, h * 0.78, h * 0.04, (6, 16, 26), seed_offset=0.4)
 
-    else:  # abstract_waves
+    else:
         img = _multi_gradient(
             w,
             h,
@@ -501,9 +483,9 @@ def seed_if_empty() -> None:
             avatar_path = avatars_dir / u["avatar_file"]
             _save_avatar(avatar_path, u["initials"], u["colors"][0], u["colors"][1])
             created = (now - timedelta(days=30 - i * 4)).isoformat()
-            cur = conn.execute(
+            conn.execute(
                 """
-                INSERT INTO users (username, email, full_name, password_hash, bio, website, avatar_url, is_verified, created_at)
+                INSERT OR IGNORE INTO users (username, email, full_name, password_hash, bio, website, avatar_url, is_verified, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
@@ -518,9 +500,13 @@ def seed_if_empty() -> None:
                     created,
                 ),
             )
-            user_ids[u["username"]] = cur.lastrowid
+            row = conn.execute("SELECT id FROM users WHERE username = ?", (u["username"],)).fetchone()
+            if row:
+                user_ids[u["username"]] = row["id"]
 
-        # Posts
+        if len(user_ids) < len(demo_users):
+            return
+
         demo_posts = [
             (
                 "azizbek",
@@ -623,7 +609,6 @@ def seed_if_empty() -> None:
             )
             post_ids.append((cur.lastrowid, username))
 
-        # Likes & bookmarks
         likes_map = {
             0: ["malika", "jasur", "madina"],
             1: ["azizbek", "jasur", "madina"],
@@ -638,7 +623,7 @@ def seed_if_empty() -> None:
             pid, owner = post_ids[idx]
             for j, liker in enumerate(likers):
                 conn.execute(
-                    "INSERT INTO likes (user_id, post_id, created_at) VALUES (?, ?, ?)",
+                    "INSERT OR IGNORE INTO likes (user_id, post_id, created_at) VALUES (?, ?, ?)",
                     (user_ids[liker], pid, (now - timedelta(minutes=25 + j * 10)).isoformat()),
                 )
                 if liker != owner and j == 0:
@@ -651,11 +636,10 @@ def seed_if_empty() -> None:
                     )
 
         conn.execute(
-            "INSERT INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)",
+            "INSERT OR IGNORE INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)",
             (user_ids["azizbek"], post_ids[1][0], now.isoformat()),
         )
 
-        # Comments
         sample_comments = [
             (0, "malika", "Juda chiroyli kadr chiqibdi! Ranglar ajoyib 😍"),
             (0, "jasur", "Qaysi soatda suratga olgansiz? Zo'r!"),
@@ -681,12 +665,11 @@ def seed_if_empty() -> None:
                         user_ids[owner],
                         user_ids[commenter],
                         pid,
-                        f"izoh qoldirdi: \"{body[:48]}\"",
+                        f'izoh qoldirdi: "{body[:48]}"',
                         (now - timedelta(minutes=20)).isoformat(),
                     ),
                 )
 
-        # Active Stories (24h expiry)
         demo_stories = [
             ("azizbek", "story_aurora.jpg", "aurora_lake", 201, "Yangi sayohatga tayyorgarlik ✨"),
             ("malika", "story_pastel.jpg", "pastel_arches", 202, "Bugungi dizayn palitrasi 🎨"),
@@ -738,7 +721,6 @@ def _save_animated_reel(path: Path, theme: str, seed: int = 1) -> None:
             d = ImageDraw.Draw(frame)
             sr = int(w * 0.145)
             d.ellipse((w // 2 - sr, sy - sr, w // 2 + sr, sy + sr), fill=(255, 244, 206))
-            # Moving bokeh orbs
             ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
             od = ImageDraw.Draw(ov)
             for bx, by, br, spd in orbs:
@@ -747,7 +729,6 @@ def _save_animated_reel(path: Path, theme: str, seed: int = 1) -> None:
                 od.ellipse((px - br, py - br, px + br, py + br), fill=(255, 232, 185, 58))
             ov = ov.filter(ImageFilter.GaussianBlur(radius=8))
             frame = Image.alpha_composite(frame.convert("RGBA"), ov).convert("RGB")
-            # Mountains
             _draw_mountains(frame, random.Random(10), h * 0.68, h * 0.075, (92, 34, 72), seed_offset=0.5)
             _draw_mountains(frame, random.Random(20), h * 0.78, h * 0.065, (42, 16, 42), seed_offset=2.2)
             frames.append(frame)
@@ -812,7 +793,7 @@ def _save_animated_reel(path: Path, theme: str, seed: int = 1) -> None:
                 d.polygon(pts, fill=col)
             frames.append(frame)
 
-    else:  # starry_night
+    else:
         base = _multi_gradient(
             w,
             h,
@@ -832,8 +813,7 @@ def _save_animated_reel(path: Path, theme: str, seed: int = 1) -> None:
                 b = int(165 + 90 * math.sin(t + ph))
                 r = 2 if b > 235 else 1
                 d.ellipse((sx - r, sy - r, sx + r, sy + r), fill=(b, b, 255))
-            # Shooting star sweep
-            prog = (i / n_frames)
+            prog = i / n_frames
             if prog < 0.55:
                 p = prog / 0.55
                 x1 = int(w * (0.1 + 0.72 * p))
@@ -925,7 +905,6 @@ def seed_reels_if_empty() -> None:
                 (uid, f"/uploads/reels/{filename}", caption, audio_name, views, (now - age).isoformat()),
             )
             rid = cur.lastrowid
-            # Add sample likes & a comment
             for other_name, other_id in user_map.items():
                 if other_id != uid:
                     conn.execute(
