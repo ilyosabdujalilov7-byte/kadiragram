@@ -1,81 +1,737 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="uz" data-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-    <link rel="stylesheet" href="./main.css">
-    <link rel="stylesheet" href=" https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kadiragram</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    :root {
+      --bg-app: #07080c;
+      --bg-card: #0b0e14;
+      --bg-elevated: #11151d;
+      --bg-input: #05070a;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --border-input: rgba(255, 255, 255, 0.10);
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+    }
+
+    * { box-sizing: border-box; }
+    .hidden { display: none !important; }
+
+    .auth-shell {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 24px;
+      background: var(--bg-app);
+      color: var(--text-main);
+    }
+
+    .auth-stage {
+      width: 100%;
+      max-width: 1060px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 44px;
+      align-items: center;
+    }
+
+    /* Uchburchak (piramida) rasm bloki: 2 ta orqada, 3-chisi oldinda */
+    .auth-showcase {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      height: 430px;
+      margin: 0 auto;
+    }
+
+    .auth-photo-card {
+      position: absolute;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: var(--bg-card);
+      box-shadow: none;
+      will-change: transform;
+    }
+
+    .auth-photo-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .auth-photo-card:nth-child(1) {
+      width: 210px;
+      height: 210px;
+      left: 16px;
+      bottom: 18px;
+      z-index: 1;
+      animation: triBackLeft 7s ease-in-out infinite;
+    }
+
+    .auth-photo-card:nth-child(2) {
+      width: 210px;
+      height: 210px;
+      right: 16px;
+      bottom: 18px;
+      z-index: 1;
+      animation: triBackRight 7s ease-in-out infinite;
+    }
+
+    .auth-photo-card--tall,
+    .auth-photo-card:nth-child(3) {
+      width: 245px;
+      height: 265px;
+      left: 50%;
+      top: 12px;
+      z-index: 3;
+      border-color: rgba(255, 255, 255, 0.16);
+      animation: triFrontTop 7s ease-in-out infinite;
+    }
+
+    @keyframes triFrontTop {
+      0%, 100% { transform: translate(-50%, 0px) scale(1); }
+      50%      { transform: translate(-50%, -10px) scale(1.02); }
+    }
+
+    @keyframes triBackLeft {
+      0%, 100% { transform: translate(0px, 0px) rotate(-3deg); }
+      50%      { transform: translate(-6px, 7px) rotate(-5deg); }
+    }
+
+    @keyframes triBackRight {
+      0%, 100% { transform: translate(0px, 0px) rotate(3deg); }
+      50%      { transform: translate(6px, 7px) rotate(5deg); }
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      justify-self: end;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 28px 26px;
+      box-shadow: none;
+    }
+
+    .auth-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .auth-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo,
+    .auth-logo-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 1.05rem;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .auth-brand h1 { margin: 0; font-size: 1.35rem; font-weight: 600; }
+    .auth-brand p { margin: 0; font-size: 0.88rem; color: var(--text-muted); }
+
+    .auth-form { display: flex; flex-direction: column; gap: 13px; }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.86rem;
+      color: #cbd5e1;
+    }
+
+    .field input,
+    .field textarea {
+      width: 100%;
+      height: 44px;
+      padding: 0 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border-input);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 0.93rem;
+      outline: none;
+      box-shadow: none;
+    }
+
+    .field textarea { height: auto; padding: 11px 13px; }
+    .field input:focus,
+    .field textarea:focus {
+      border-color: rgba(59, 130, 246, 0.65);
+      background: #070a0f;
+    }
+
+    .field input:-webkit-autofill,
+    .field input:-webkit-autofill:hover,
+    .field input:-webkit-autofill:focus {
+      -webkit-text-fill-color: var(--text-main);
+      -webkit-box-shadow: 0 0 0 1000px var(--bg-input) inset;
+      transition: background-color 5000s ease-in-out 0s;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      font-weight: 600;
+      font-size: 0.92rem;
+      text-decoration: none;
+      cursor: pointer;
+      box-shadow: none;
+    }
+
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: #e5e7eb;
+      border-color: var(--border-input);
+    }
+    .btn-secondary:hover { background: #171c26; }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .btn-sm { min-height: 36px; padding: 8px 12px; font-size: 0.85rem; }
+
+    .form-error {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      font-size: 0.85rem;
+    }
+
+    .telegram-link-box {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.86rem;
+    }
+
+    #telegram-otp-form {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .auth-actions-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+    }
+
+    .toast-container {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+    }
+
+    @media (max-width: 900px) {
+      .auth-stage { grid-template-columns: 1fr; gap: 24px; }
+      .auth-card { justify-self: center; max-width: 420px; }
+      .auth-showcase { max-width: 360px; height: 310px; }
+      .auth-photo-card:nth-child(1),
+      .auth-photo-card:nth-child(2) {
+        width: 145px;
+        height: 145px;
+        bottom: 10px;
+      }
+      .auth-photo-card:nth-child(1) { left: 10px; }
+      .auth-photo-card:nth-child(2) { right: 10px; }
+      .auth-photo-card--tall,
+      .auth-photo-card:nth-child(3) {
+        width: 175px;
+        height: 185px;
+        top: 8px;
+      }
+    }
+  </style>
+<style>
+#auth-view {
+      --black: #000000;
+      --surface: #000000;
+      --card: #000000;
+      --input: #000000;
+      --line: #111827;
+      --text: #f3f6fa;
+      --muted: #8b9bb0;
+      --blue: #2563eb;
+      --blue-hover: #1d4ed8;
+      --err: #f87171;
+      --ok: #38bdf8;
+    }
+#auth-view * { box-sizing: border-box; margin: 0; padding: 0; }
+#auth-view {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      background: var(--black);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+#auth-view .left {
+      background: var(--black);
+      border-right: 1px solid var(--line);
+      padding: 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+#auth-view .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 20px;
+    }
+#auth-view .logo-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--blue);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      box-shadow: 0 0 24px rgba(37, 99, 235, 0.45);
+    }
+#auth-view .hero {
+      max-width: 500px;
+      margin: auto 0;
+    }
+#auth-view .hero h1 {
+      font-size: clamp(28px, 3.5vw, 42px);
+      line-height: 1.16;
+      margin-bottom: 16px;
+    }
+#auth-view .hero h1 span { color: var(--blue); }
+#auth-view .hero p {
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+#auth-view .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+#auth-view .card {
+      position: relative;
+      aspect-ratio: 4 / 5;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--black);
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+    }
+#auth-view .card img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+#auth-view .card span {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      padding: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0));
+    }
+#auth-view .foot-note { color: var(--muted); font-size: 13px; }
+#auth-view .right {
+      background: var(--black);
+      display: grid;
+      place-items: center;
+      padding: 28px 20px;
+    }
+#auth-view .box {
+      width: 100%;
+      max-width: 380px;
+      background: var(--black);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 28px 24px;
+    }
+#auth-view h2 { font-size: 21px; margin-bottom: 6px; }
+#auth-view .sub { color: var(--muted); font-size: 13.5px; margin-bottom: 18px; }
+#auth-view .inp {
+      width: 100%;
+      padding: 12px 14px;
+      margin-bottom: 11px;
+      border-radius: 11px;
+      border: 1.5px solid var(--blue);
+      background: var(--black);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+#auth-view .inp:hover, #auth-view .inp:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+    }
+#auth-view .btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14.5px;
+      cursor: pointer;
+      border: 0;
+    }
+#auth-view .btn-main {
+      background: var(--blue);
+      color: #ffffff;
+      margin-top: 4px;
+    }
+#auth-view .btn-main:hover { background: var(--blue-hover); }
+#auth-view .or {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+#auth-view .or::before, #auth-view .or::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+#auth-view .btn-sec {
+      background: var(--black);
+      color: #ffffff;
+      border: 1px solid var(--blue);
+    }
+#auth-view .btn-sec:hover { background: var(--blue); }
+#auth-view .msg {
+      margin-top: 12px;
+      font-size: 13px;
+      min-height: 18px;
+      color: var(--muted);
+      word-break: break-word;
+    }
+#auth-view .msg.err { color: var(--err); }
+#auth-view .msg.ok { color: var(--ok); }
+#auth-view .brand-bottom {
+      margin-top: 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+    }
+#auth-view .hidden { display: none; }
+@media (max-width: 900px) {#auth-view { grid-template-columns: 1fr; }
+#auth-view .left { display: none; }
+}
+#auth-view.hidden, #auth-view .hidden { display: none !important; }
+#auth-view .logo { width: auto; height: auto; }
+</style>
+<style>
+  /* Ilova ichidagi inputlar: styles.css dagi .field textarea uslubi bilan bir xil */
+  :is(#app-view, .modal-backdrop, .drawer-search-box) :is(input:not([type="file"]):not([type="range"]):not([type="checkbox"]), textarea, select) {
+    width: 100%; min-width: 0; padding: 10px 12px;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font: inherit; font-size: 0.92rem; outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  :is(#app-view, .modal-backdrop, .drawer-search-box) :is(input:not([type="file"]):not([type="range"]):not([type="checkbox"]), textarea, select):focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  :is(#app-view, .modal-backdrop, .drawer-search-box) :is(input:not([type="file"]):not([type="range"]):not([type="checkbox"]), textarea, select)::placeholder { color: var(--text-muted); }
+  :is(.chat-form, .reel-comment-form) input[type="text"] { flex: 1; border-radius: 18px; }
+  input[type="range"] { accent-color: var(--primary); }
+</style>
 </head>
-<body style="background-color: #212529;">
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-
-<nav class="navbar navbar-expand-lg bg-body-tertiary">
-  <div class="container">
-    <a class="navbar-brand nav-link" href="./index.html">
-        <img class="nav-img" src="./images/ilyos logo.jpg" alt="">
-    </a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="navbarSupportedContent">
-      <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
-        <li class="nav-item">
-          <a class="nav-link bg-secondary text-bg-white"  href="#">Men haqimda</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" href="#">Loyihalarim</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link " aria-disabled="true">Guruhdoshlarim</a>
-        </li>
-      </ul>
-      
+  <section id="auth-view" class="hidden">
+<section class="left">
+    <div class="logo"><span class="logo-box">K</span><span>Kadiragram</span></div>
+    <div class="hero">
+      <h1>Do‘stlaringizning eng yaxshi <span>lahzalarini</span> bir joyda ko‘ring.</h1>
+      <p>Akkountingiz bo‘lsa kiring, bo‘lmasa darhol yangi akkaunt yarating.</p>
+      <div class="cards">
+        <div class="card">
+          <img
+            alt="Lenta"
+            src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 500'%3E%3Crect width='400' height='500' fill='%23000000'/%3E%3Crect x='36' y='44' width='328' height='210' rx='24' fill='%230c1936' stroke='%232563eb' stroke-width='3'/%3E%3Ccircle cx='120' cy='149' r='44' fill='%232563eb'/%3E%3Crect x='184' y='118' width='135' height='18' rx='9' fill='%231e3a8a'/%3E%3Crect x='184' y='152' width='98' height='14' rx='7' fill='%23172554'/%3E%3Crect x='36' y='282' width='328' height='110' rx='20' fill='%23070d1a' stroke='%231d4ed8' stroke-width='2'/%3E%3C/svg%3E"
+          />
+          <span>Lenta</span>
+        </div>
+        <div class="card">
+          <img
+            alt="Reels"
+            src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 500'%3E%3Crect width='400' height='500' fill='%23000000'/%3E%3Crect x='54' y='40' width='292' height='360' rx='28' fill='%23070f24' stroke='%232563eb' stroke-width='3'/%3E%3Cpolygon points='172,172 172,268 254,220' fill='%233b82f6'/%3E%3Crect x='96' y='318' width='208' height='14' rx='7' fill='%231e40af'/%3E%3C/svg%3E"
+          />
+          <span>Reels</span>
+        </div>
+        <div class="card">
+          <img
+            alt="Xabarlar"
+            src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 500'%3E%3Crect width='400' height='500' fill='%23000000'/%3E%3Crect x='42' y='64' width='230' height='92' rx='24' fill='%231d4ed8'/%3E%3Crect x='128' y='184' width='230' height='92' rx='24' fill='%230b152b' stroke='%232563eb' stroke-width='3'/%3E%3Crect x='42' y='304' width='190' height='76' rx='22' fill='%23172554'/%3E%3C/svg%3E"
+          />
+          <span>Xabarlar</span>
+        </div>
+      </div>
     </div>
+    <div class="foot-note">Kadiragram</div>
+  </section>
+
+  <main class="right">
+    <div class="box">
+      <form id="loginForm">
+        <h2>Войти в Kadiragram</h2>
+        <p class="sub">Akkountingiz bo‘lsa, kirish ma’lumotlarini yozing.</p>
+        <input class="inp" id="loginUser" type="text" placeholder="Имя пользователя, телефон или email" required />
+        <input class="inp" id="loginPass" type="password" placeholder="Пароль" required />
+        <button class="btn btn-main" type="submit">Войти</button>
+        <div class="or">YOKI</div>
+        <button class="btn btn-sec" id="toReg" type="button">Создать новый аккаунт</button>
+        <div class="msg" id="loginMsg"></div>
+      </form>
+
+      <form id="regForm" class="hidden">
+        <h2>Создать новый аккаунт</h2>
+        <p class="sub">Yangi akkaunt ochib, darhol tizimga kiring.</p>
+        <input class="inp" id="regName" type="text" placeholder="Имя и фамилия" required />
+        <input class="inp" id="regUser" type="text" placeholder="Имя пользователя" required />
+        <input class="inp" id="regEmail" type="email" placeholder="Электронная почта" required />
+        <input class="inp" id="regPass" type="password" placeholder="Пароль (kamida 6 belgi)" minlength="6" required />
+        <button class="btn btn-main" type="submit">Создать аккаунт</button>
+        <div class="or">AKKAUNT BORMI?</div>
+        <button class="btn btn-sec" id="toLogin" type="button">Войти</button>
+        <div class="msg" id="regMsg"></div>
+      </form>
+
+      <div class="brand-bottom">KADIRAGRAM</div>
+    </div>
+  </main>
+  </section>
+
+  <!-- APP VIEW -->
+  <div id="app-view" class="app-shell hidden">
+    <header id="mobile-header-default" class="mobile-header">
+      <div class="auth-brand-row">
+        <div class="auth-logo-mark">K</div>
+        <h1>Kadiragram</h1>
+      </div>
+      <div class="mobile-header-actions">
+        <button id="mobile-theme-btn" type="button" class="icon-btn" aria-label="Rejimni almashtirish"></button>
+        <button type="button" class="icon-btn" data-action="toggle-notifications" aria-label="Bildirishnomalar">
+          <span class="nav-svg" data-icon="bell"></span>
+          <span id="mobile-notif-badge" class="mobile-dot hidden"></span>
+        </button>
+      </div>
+    </header>
+    <header id="mobile-profile-header" class="mobile-header hidden">
+      <button type="button" class="icon-btn" data-nav="home" aria-label="Orqaga"><span class="nav-svg" data-icon="arrowLeft"></span></button>
+      <strong id="mobile-profile-username"></strong>
+      <button type="button" class="icon-btn" data-action="open-settings" aria-label="Sozlamalar"><span class="nav-svg" data-icon="menu"></span></button>
+    </header>
+    <aside class="sidebar">
+      <div class="sidebar-brand"><span class="brand-logo" aria-hidden="true">K</span><span class="sidebar-brand-text">Kadiragram</span></div>
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-nav="home"><span class="nav-svg" data-icon="home"></span><span class="nav-label">Asosiy</span></button>
+        <button type="button" class="nav-item" data-nav="search"><span class="nav-svg" data-icon="search"></span><span class="nav-label">Qidiruv</span></button>
+        <button type="button" class="nav-item" data-nav="explore"><span class="nav-svg" data-icon="compass"></span><span class="nav-label">Tavsiyalar</span></button>
+        <button type="button" class="nav-item" data-nav="reels"><span class="nav-svg" data-icon="reels"></span><span class="nav-label">Reels</span></button>
+        <button type="button" class="nav-item" data-nav="chat"><span class="nav-svg" data-icon="messages"></span><span class="nav-label">Xabarlar</span><span id="sidebar-message-badge" class="nav-badge hidden"></span></button>
+        <button type="button" class="nav-item" data-action="toggle-notifications"><span class="nav-svg" data-icon="bell"></span><span class="nav-label">Bildirishnomalar</span><span id="sidebar-notif-badge" class="nav-badge hidden"></span></button>
+        <button type="button" class="nav-item" data-action="open-create"><span class="nav-svg" data-icon="plus-square"></span><span class="nav-label">Yaratish</span></button>
+        <button type="button" class="nav-item" data-nav="profile"><img id="sidebar-avatar" class="avatar xs" src="" alt="Profil" /><span class="nav-label">Profil</span></button>
+      </nav>
+      <div class="sidebar-footer">
+        <button id="desktop-theme-btn" type="button" class="nav-item"></button>
+        <button type="button" class="nav-item" data-action="open-settings"><span class="nav-svg" data-icon="menu"></span><span class="nav-label">Sozlamalar</span></button>
+      </div>
+    </aside>
+    <main class="main-content">
+      <section id="view-home" class="page-view">
+        <div class="home-layout">
+          <div class="home-column">
+            <div class="feed-toolbar">
+              <div id="live-status-pill" class="live-pill">Jonli</div>
+              <div class="feed-mode-switch">
+                <button type="button" class="feed-mode-btn active" data-feed-mode="all">Tavsiyalar</button>
+                <button type="button" class="feed-mode-btn" data-feed-mode="following">Obunalar</button>
+              </div>
+            </div>
+            <button id="new-posts-banner" type="button" class="new-posts-banner hidden">Yangi postlar bor — yangilash</button>
+            <div id="stories-bar" class="stories-bar"></div>
+            <div id="feed-list" class="feed-list"></div>
+          </div>
+          <aside class="home-rail">
+            <div id="rail-me" class="rail-me"></div>
+            <div class="rail-card"><div class="rail-heading">Tavsiya etilganlar</div><div id="suggested-users-list" class="rail-list"></div></div>
+          </aside>
+        </div>
+      </section>
+      <section id="view-search" class="page-view hidden"><div class="page-container"><div class="search-header"><input id="page-search-input" type="search" placeholder="Foydalanuvchi, #hashtag yoki post qidiring..." /><div class="search-tabs"><button type="button" class="tag-chip active" data-search-tab="all">Barchasi</button><button type="button" class="tag-chip" data-search-tab="users">Akkauntlar</button><button type="button" class="tag-chip" data-search-tab="posts">Postlar</button><button type="button" class="tag-chip" data-search-tab="reels">Reels</button></div></div><div id="page-search-results"></div></div></section>
+      <section id="view-explore" class="page-view hidden"><div class="page-container"><div class="explore-header"><input id="explore-search-input" type="search" placeholder="Tavsiyalardan qidirish..." /><div id="trending-tags" class="tags-row"></div><div id="explore-active-filter" class="explore-filter hidden"></div></div><div id="explore-grid" class="media-grid"></div></div></section>
+      <section id="view-reels" class="page-view hidden"><div class="reels-topbar"><strong>Reels</strong><button id="add-reel-btn" type="button" class="btn btn-primary btn-sm">Reel qo'shish</button></div><div id="reels-feed" class="reels-feed"></div></section>
+      <section id="view-chat" class="page-view hidden"><div id="chat-shell" class="chat-shell"><aside class="chat-sidebar"><div class="chat-sidebar-header"><h2>Xabarlar</h2><input id="chat-people-search" type="search" placeholder="Odam qidirish..." /></div><div id="chat-people-results" class="chat-people-results hidden"></div><div id="chat-conversations-list" class="chat-conversations-list"></div></aside><div class="chat-main"><div id="chat-empty-state" class="chat-empty-state"><span class="empty-icon" data-icon="messages"></span><h3>Xabarlaringiz</h3><p>Suhbatni boshlash uchun chap tomondan foydalanuvchi tanlang.</p></div><div id="chat-thread" class="chat-thread hidden"><header class="chat-thread-header"><button id="chat-back-btn" type="button" class="icon-btn chat-back-btn" aria-label="Orqaga"><span class="nav-svg" data-icon="arrowLeft"></span></button><img id="chat-user-avatar" class="avatar sm" src="" alt="" /><div><div id="chat-user-name" class="chat-user-name"></div><div id="chat-user-status" class="chat-user-status"></div></div></header><div id="chat-messages" class="chat-messages"></div><form id="chat-form" class="chat-form"><input id="chat-message-input" type="text" placeholder="Xabar yozing..." maxlength="2000" /><button id="chat-send-btn" type="submit" class="btn btn-primary btn-sm">Yuborish</button></form></div></div></div></section>
+      <section id="view-profile" class="page-view hidden"><div class="page-container"><div id="profile-header" class="profile-header"></div><div id="profile-completion" class="profile-completion hidden"></div><div id="profile-tabs" class="profile-tabs"><button type="button" class="profile-tab active" data-profile-tab="posts">Postlar</button><button type="button" class="profile-tab" data-profile-tab="reels">Reels</button><button id="profile-saved-tab" type="button" class="profile-tab" data-profile-tab="saved">Saqlangan</button></div><div id="profile-grid" class="media-grid"></div></div></section>
+      <section id="view-settings" class="page-view hidden"><div class="page-container settings-container"><div class="settings-header"><button type="button" class="icon-btn" data-action="settings-back" aria-label="Orqaga"><span class="nav-svg" data-icon="arrowLeft"></span></button><h2>Sozlamalar</h2></div><div class="settings-card"><div class="settings-account-meta"><strong id="settings-username"></strong><span id="settings-email"></span></div><div class="settings-row"><div><strong>Yopiq akkaunt</strong><p id="privacy-toggle-status" class="settings-muted">Ochiq</p></div><button id="privacy-toggle" type="button" class="btn btn-secondary btn-sm" data-action="toggle-private" aria-pressed="false">Almashtirish</button></div><div id="follow-requests-section" class="hidden"><h3>Obuna so'rovlari</h3><div id="follow-requests-list"></div></div><div class="settings-actions"><button type="button" class="btn btn-secondary" data-action="settings-edit-profile">Profilni tahrirlash</button><button id="settings-theme-btn" type="button" class="btn btn-secondary" data-action="toggle-theme"></button><button type="button" class="btn btn-secondary" data-action="settings-notifications">Bildirishnomalar <span id="settings-notif-count" class="nav-badge hidden"></span></button><button type="button" class="btn btn-danger" data-action="logout">Chiqish</button></div></div><div class="settings-card"><h3>Bog'langan akkauntlar</h3><div id="linked-accounts-list"></div><form id="link-account-form" class="auth-form" style="margin-top:12px;"><input id="link-account-email" type="email" placeholder="Boshqa akkaunt emaili" required /><input id="link-account-password" type="password" placeholder="Boshqa akkaunt paroli" required /><div id="link-account-error" class="form-error hidden"></div><button id="link-account-submit" type="submit" class="btn btn-secondary btn-sm">Akkauntni ulash</button></form></div></div></section>
+    </main>
+    <nav class="bottom-nav" aria-label="Asosiy menyu">
+      <button type="button" class="bottom-nav-item active" data-nav="home" aria-label="Asosiy"><span class="nav-svg" data-icon="home"></span></button>
+      <button type="button" class="bottom-nav-item" data-nav="search" aria-label="Qidiruv"><span class="nav-svg" data-icon="search"></span></button>
+      <button type="button" class="bottom-nav-item" data-action="open-create" aria-label="Yaratish"><span class="nav-svg" data-icon="plus-square"></span></button>
+      <button type="button" class="bottom-nav-item" data-nav="reels" aria-label="Reels"><span class="nav-svg" data-icon="reels"></span></button>
+      <button type="button" class="bottom-nav-item" data-nav="chat" aria-label="Xabarlar"><span class="nav-svg" data-icon="messages"></span><span id="mobile-message-badge" class="mobile-dot hidden"></span></button>
+      <button type="button" class="bottom-nav-item" data-nav="profile" aria-label="Profil"><img id="bottom-avatar" class="avatar xs" src="" alt="Profil" /></button>
+    </nav>
   </div>
-</nav>
 
-    
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js
-"></script>
+  <!-- Drawers & Modals -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden" data-action="close-drawers"></div>
+  <aside id="search-drawer" class="side-drawer hidden"><div class="drawer-header"><strong>Qidiruv</strong><button type="button" class="icon-btn" data-action="close-drawers" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div><div class="drawer-search-box"><input id="drawer-search-input" type="search" placeholder="Qidirish..." /></div><div id="drawer-search-results" class="drawer-body"></div></aside>
+  <aside id="notifications-drawer" class="side-drawer hidden"><div class="drawer-header"><strong>Bildirishnomalar</strong><button id="mark-all-read-btn" type="button" class="link-btn">Barchasini o'qilgan qilish</button></div><div id="notifications-list" class="drawer-body"></div></aside>
+  <div id="create-modal" class="modal-backdrop hidden"><div class="modal-card create-modal-card"><div class="modal-header"><h3 id="create-modal-title">Yangi post yaratish</h3><button type="button" class="icon-btn" data-close-modal="create-modal" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div><div class="create-mode-tabs"><button type="button" class="create-mode-tab active" data-create-mode="post">Post</button><button type="button" class="create-mode-tab" data-create-mode="reel">Reel</button><button type="button" class="create-mode-tab" data-create-mode="story">Hikoya</button></div><form id="create-form" class="create-form"><div class="create-author-bar"><img id="create-author-avatar" class="avatar sm" src="" alt="" /><span id="create-author-name"></span></div><div id="dropzone" class="dropzone"><div id="dropzone-placeholder" class="dropzone-placeholder"><span id="dropzone-icon" class="dropzone-icon"></span><strong id="dropzone-title">Rasm yoki video tanlang</strong><span id="dropzone-hint"></span><button id="pick-file-btn" type="button" class="btn btn-secondary btn-sm">Fayl tanlash</button></div><img id="create-preview-img" class="create-preview-img hidden" alt="Preview" /><video id="create-preview-video" class="create-preview-video hidden" controls muted playsinline></video><button id="clear-preview-btn" type="button" class="clear-preview-btn hidden" aria-label="Faylni o'chirish"><span class="nav-svg" data-icon="close"></span></button><input id="create-file-input" type="file" accept="video/*,image/*" class="hidden" /></div><div id="filter-strip" class="filter-strip hidden"></div><div id="reel-scale-field" class="field hidden"><label for="reel-scale-input">Masshtab: <strong id="reel-scale-value">100%</strong></label><input id="reel-scale-input" type="range" min="0.6" max="1.6" step="0.05" value="1" /></div><label class="field"><span id="caption-label">Izoh</span><textarea id="create-caption" rows="3" maxlength="2000" placeholder="Nimadir yozing..."></textarea></label><label id="location-field" class="field"><span>Joylashuv</span><input id="create-location" type="text" placeholder="Toshkent, O'zbekiston" /></label><label id="audio-field" class="field hidden"><span>Audio nomi</span><input id="create-audio" type="text" placeholder="Original audio" /></label><div id="create-error" class="form-error hidden"></div><button id="create-submit-btn" type="submit" class="btn btn-primary">Ulashish</button></form></div></div>
+  <div id="post-modal" class="modal-backdrop hidden"><div class="modal-card post-modal-card"><button type="button" class="modal-close-floating" data-close-modal="post-modal" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button><div id="post-modal-content" class="post-modal-content"></div></div></div>
+  <div id="reel-comments-modal" class="modal-backdrop hidden"><div class="modal-card comments-modal-card"><div class="modal-header"><h3>Izohlar</h3><button type="button" class="icon-btn" data-close-modal="reel-comments-modal" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div><div id="reel-comments-list" class="comments-modal-list"></div><form id="reel-comment-form" class="reel-comment-form"><img id="reel-comment-avatar" class="avatar xs" src="" alt="" /><input id="reel-comment-input" type="text" placeholder="Izoh yozing..." maxlength="600" /><button id="reel-comment-submit" type="submit" class="link-btn hidden">Yuborish</button></form></div></div>
+  <div id="edit-profile-modal" class="modal-backdrop hidden"><div class="modal-card"><div class="modal-header"><h3>Profilni tahrirlash</h3><button type="button" class="icon-btn" data-close-modal="edit-profile-modal" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div><form id="edit-profile-form" class="auth-form"><div class="edit-avatar-row"><img id="edit-avatar-preview" class="avatar lg" src="" alt="" /><div><div id="edit-username-label"></div><button id="change-avatar-btn" type="button" class="btn btn-secondary btn-sm">Rasmni o'zgartirish</button><input id="edit-avatar-input" type="file" accept="image/*" class="hidden" /></div></div><label class="field"><span>Username</span><input id="edit-username" type="text" required /></label><label class="field"><span>To'liq ism</span><input id="edit-full-name" type="text" required /></label><label class="field"><span>Bio</span><textarea id="edit-bio" rows="3" maxlength="300"></textarea></label><label class="field"><span>Veb-sayt</span><input id="edit-website" type="url" placeholder="https://example.com" /></label><div id="edit-profile-error" class="form-error hidden"></div><button type="submit" class="btn btn-primary">Saqlash</button></form></div></div>
+  <div id="users-modal" class="modal-backdrop hidden"><div class="modal-card"><div class="modal-header"><h3 id="users-modal-title">Foydalanuvchilar</h3><button type="button" class="icon-btn" data-close-modal="users-modal" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div><div id="users-modal-list" class="users-modal-list"></div></div></div>
+  <div id="story-modal" class="story-modal hidden"><div id="story-frame" class="story-frame"><div id="story-progress" class="story-progress"></div><header class="story-header"><div id="story-author-info" class="story-author-info"></div><div class="story-controls"><button id="story-pause-btn" type="button" class="story-icon-btn" aria-label="Pauza"></button><button id="story-mute-btn" type="button" class="story-icon-btn hidden" aria-label="Ovoz"></button><button id="story-delete-btn" type="button" class="story-icon-btn hidden" aria-label="O'chirish"><span class="nav-svg" data-icon="trash"></span></button><button id="story-close-btn" type="button" class="story-icon-btn" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div></header><button id="story-prev" type="button" class="story-nav-zone prev" aria-label="Oldingi hikoya"></button><button id="story-next" type="button" class="story-nav-zone next" aria-label="Keyingi hikoya"></button><img id="story-img" class="story-img hidden" alt="Hikoya" /><video id="story-video" class="story-video hidden" playsinline></video><div id="story-caption" class="story-caption hidden"></div><footer class="story-footer"><button id="story-views" type="button" class="story-views-btn"></button></footer><div id="story-viewers-panel" class="story-viewers-panel hidden"><div class="story-viewers-header"><strong>Ko'rganlar</strong><button id="story-viewers-close" type="button" class="icon-btn" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div><div id="story-viewers-list" class="story-viewers-list"></div></div></div></div>
 
-<!-- Code injected by live-server -->
-<script>
-	// <![CDATA[  <-- For SVG support
-	if ('WebSocket' in window) {
-		(function () {
-			function refreshCSS() {
-				var sheets = [].slice.call(document.getElementsByTagName("link"));
-				var head = document.getElementsByTagName("head")[0];
-				for (var i = 0; i < sheets.length; ++i) {
-					var elem = sheets[i];
-					var parent = elem.parentElement || head;
-					parent.removeChild(elem);
-					var rel = elem.rel;
-					if (elem.href && typeof rel != "string" || rel.length == 0 || rel.toLowerCase() == "stylesheet") {
-						var url = elem.href.replace(/(&|\?)_cacheOverride=\d+/, '');
-						elem.href = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_cacheOverride=' + (new Date().valueOf());
-					}
-					parent.appendChild(elem);
-				}
-			}
-			var protocol = window.location.protocol === 'http:' ? 'ws://' : 'wss://';
-			var address = protocol + window.location.host + window.location.pathname + '/ws';
-			var socket = new WebSocket(address);
-			socket.onmessage = function (msg) {
-				if (msg.data == 'reload') window.location.reload();
-				else if (msg.data == 'refreshcss') refreshCSS();
-			};
-			if (sessionStorage && !sessionStorage.getItem('IsThisFirstTime_Log_From_LiveServer')) {
-				console.log('Live reload enabled.');
-				sessionStorage.setItem('IsThisFirstTime_Log_From_LiveServer', true);
-			}
-		})();
-	}
-	else {
-		console.error('Upgrade your browser. This Browser is NOT supported WebSocket for Live-Reloading.');
-	}
-	// ]]>
-</script>
+  <script src="app.js"></script>
+  <script>
+  (() => {
+    const API = /^55\d\d$/.test(location.port) ? "https://kadiragram.onrender.com" : location.origin;
+    const loginForm = document.getElementById("loginForm");
+    const regForm = document.getElementById("regForm");
+    const loginMsg = document.getElementById("loginMsg");
+    const regMsg = document.getElementById("regMsg");
+
+    document.getElementById("toReg").onclick = () => {
+      loginForm.classList.add("hidden");
+      regForm.classList.remove("hidden");
+      loginMsg.textContent = "";
+    };
+    document.getElementById("toLogin").onclick = () => {
+      regForm.classList.add("hidden");
+      loginForm.classList.remove("hidden");
+      regMsg.textContent = "";
+    };
+
+    async function sendWithFallback(paths, payload) {
+      let lastErr = null;
+      for (const path of paths) {
+        const r = await fetch(API + path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) return d;
+        lastErr = new Error(d.detail || d.message || `${r.status} ${r.statusText} (${path})`);
+        if (r.status !== 404 && r.status !== 405) throw lastErr;
+      }
+      throw lastErr || new Error("Endpoint topilmadi");
+    }
+
+    loginForm.onsubmit = async (e) => {
+      e.preventDefault();
+      loginMsg.className = "msg";
+      loginMsg.textContent = "Kirilmoqda...";
+      try {
+        const identifier = document.getElementById("loginUser").value.trim();
+        const password = document.getElementById("loginPass").value;
+        const d = await sendWithFallback(
+          ["/api/auth/login", "/api/auth/login/", "/auth/login", "/api/login"],
+          { identifier, username: identifier, email: identifier, password }
+        );
+        if (d.access_token || d.token) localStorage.setItem("pixgram_token", d.access_token || d.token);
+        loginMsg.className = "msg ok";
+        loginMsg.textContent = "Muvaffaqiyatli kirdingiz.";
+        window.location.reload();
+      } catch (err) {
+        loginMsg.className = "msg err";
+        loginMsg.textContent = err.message;
+      }
+    };
+
+    regForm.onsubmit = async (e) => {
+      e.preventDefault();
+      regMsg.className = "msg";
+      regMsg.textContent = "Yaratilmoqda...";
+      try {
+        const d = await sendWithFallback(
+          ["/api/auth/register", "/api/auth/register/", "/auth/register", "/api/register"],
+          {
+            full_name: document.getElementById("regName").value.trim(),
+            username: document.getElementById("regUser").value.trim(),
+            email: document.getElementById("regEmail").value.trim(),
+            password: document.getElementById("regPass").value
+          }
+        );
+        if (d.access_token || d.token) localStorage.setItem("pixgram_token", d.access_token || d.token);
+        regMsg.className = "msg ok";
+        regMsg.textContent = "Akkount yaratildi.";
+        window.location.reload();
+      } catch (err) {
+        regMsg.className = "msg err";
+        regMsg.textContent = err.message;
+      }
+    };
+  })();
+  </script>
 </body>
 </html>
