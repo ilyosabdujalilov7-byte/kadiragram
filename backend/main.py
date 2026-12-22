@@ -676,6 +676,7 @@ def list_conversations(current_user: dict = Depends(get_current_user)):
         rows = conn.execute(
             """
             SELECT
+                u.id AS id,
                 u.id AS user_id,
                 u.username,
                 u.full_name,
@@ -701,7 +702,7 @@ def list_conversations(current_user: dict = Depends(get_current_user)):
         {**dict(r), "is_verified": bool(r["is_verified"])}
         for r in rows
     ]
-    return {"conversations": conversations, "threads": conversations}
+    return {"conversations": conversations, "threads": conversations, "messages": conversations}
 
 
 @app.get("/api/messages/{other_user_id}")
@@ -760,6 +761,97 @@ async def send_message(
     }
     await ws_manager.send_to_user(other_user_id, {"type": "dm_message", "message": msg_data})
     return {"message": msg_data}
+
+
+@app.get("/api/stories")
+def list_stories(current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    with get_db() as conn:
+        try:
+            rows = conn.execute(
+                """
+                SELECT s.id, s.user_id, s.image_url, s.created_at,
+                       u.username, u.full_name, u.avatar_url, u.is_verified
+                FROM stories s
+                JOIN users u ON u.id = s.user_id
+                WHERE s.user_id = ?
+                   OR u.is_private = 0
+                   OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = s.user_id)
+                ORDER BY s.created_at DESC
+                LIMIT 50
+                """,
+                (me, me),
+            ).fetchall()
+            stories = [
+                {
+                    **dict(r),
+                    "image_url": _media_url_for_viewer(r["image_url"], me),
+                    "is_verified": bool(r["is_verified"]),
+                }
+                for r in rows
+            ]
+        except sqlite3.OperationalError:
+            stories = []
+    return {"stories": stories}
+
+
+@app.get("/api/feed")
+def get_feed(
+    mode: str = Query(default="all"),
+    limit: int = Query(default=30, ge=1, le=100),
+    current_user: dict = Depends(get_current_user),
+):
+    me = current_user["id"]
+    with get_db() as conn:
+        if mode == "following":
+            rows = conn.execute(
+                """
+                SELECT p.id FROM posts p
+                WHERE p.user_id = ?
+                   OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = p.user_id)
+                ORDER BY p.created_at DESC
+                LIMIT ?
+                """,
+                (me, me, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT p.id FROM posts p
+                JOIN users u ON u.id = p.user_id
+                WHERE p.user_id = ?
+                   OR u.is_private = 0
+                   OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = p.user_id)
+                ORDER BY p.created_at DESC
+                LIMIT ?
+                """,
+                (me, me, limit),
+            ).fetchall()
+        posts = [_fetch_post_dict(conn, r["id"], me, preview_comments=2) for r in rows]
+    return {"posts": [p for p in posts if p]}
+
+
+@app.get("/api/reels")
+def list_reels(
+    limit: int = Query(default=20, ge=1, le=100),
+    current_user: dict = Depends(get_current_user),
+):
+    me = current_user["id"]
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT r.id FROM reels r
+            JOIN users u ON u.id = r.user_id
+            WHERE r.user_id = ?
+               OR u.is_private = 0
+               OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = r.user_id)
+            ORDER BY r.created_at DESC
+            LIMIT ?
+            """,
+            (me, me, limit),
+        ).fetchall()
+        reels = [_fetch_reel_dict(conn, r["id"], me) for r in rows]
+    return {"reels": [r for r in reels if r]}
 
 
 @app.get("/api/users/suggested")
