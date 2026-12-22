@@ -483,6 +483,20 @@
 #auth-view.hidden, #auth-view .hidden { display: none !important; }
 #auth-view .logo { width: auto; height: auto; }
 </style>
+<style>
+  /* Ilova ichidagi inputlar: styles.css dagi .field textarea uslubi bilan bir xil */
+  :is(#app-view, .modal-backdrop, .drawer-search-box) :is(input:not([type="file"]):not([type="range"]):not([type="checkbox"]), textarea, select) {
+    width: 100%; min-width: 0; padding: 10px 12px;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font: inherit; font-size: 0.92rem; outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  :is(#app-view, .modal-backdrop, .drawer-search-box) :is(input:not([type="file"]):not([type="range"]):not([type="checkbox"]), textarea, select):focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  :is(#app-view, .modal-backdrop, .drawer-search-box) :is(input:not([type="file"]):not([type="range"]):not([type="checkbox"]), textarea, select)::placeholder { color: var(--text-muted); }
+  :is(.chat-form, .reel-comment-form) input[type="text"] { flex: 1; border-radius: 18px; }
+  input[type="range"] { accent-color: var(--primary); }
+</style>
 </head>
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
