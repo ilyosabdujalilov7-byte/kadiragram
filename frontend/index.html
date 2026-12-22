@@ -8,14 +8,14 @@
   <link rel="stylesheet" href="styles.css" />
   <style>
     :root {
-      --bg-app: #090d14;
-      --bg-card: #0e1420;
-      --bg-elevated: #141c2b;
-      --bg-input: #090d14;
+      --bg-app: #07080c;
+      --bg-card: #0b0e14;
+      --bg-elevated: #11151d;
+      --bg-input: #05070a;
       --text-main: #f3f4f6;
       --text-muted: #9ca3af;
-      --border-subtle: #1f2937;
-      --border-input: #273244;
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --border-input: rgba(255, 255, 255, 0.10);
       --accent: #2563eb;
       --accent-hover: #1d4ed8;
     }
@@ -42,31 +42,74 @@
       align-items: center;
     }
 
+    /* Uchburchak (piramida) rasm bloki: 2 ta orqada, 3-chisi oldinda */
     .auth-showcase {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-      align-content: center;
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      height: 430px;
+      margin: 0 auto;
     }
 
     .auth-photo-card {
-      border-radius: 12px;
+      position: absolute;
+      border-radius: 16px;
       overflow: hidden;
-      border: 1px solid var(--border-subtle);
+      border: 1px solid rgba(255, 255, 255, 0.10);
       background: var(--bg-card);
-    }
-
-    .auth-photo-card--tall {
-      grid-row: span 2;
+      box-shadow: none;
+      will-change: transform;
     }
 
     .auth-photo-card img {
       width: 100%;
       height: 100%;
-      min-height: 190px;
-      max-height: 430px;
       object-fit: cover;
       display: block;
+    }
+
+    .auth-photo-card:nth-child(1) {
+      width: 210px;
+      height: 210px;
+      left: 16px;
+      bottom: 18px;
+      z-index: 1;
+      animation: triBackLeft 7s ease-in-out infinite;
+    }
+
+    .auth-photo-card:nth-child(2) {
+      width: 210px;
+      height: 210px;
+      right: 16px;
+      bottom: 18px;
+      z-index: 1;
+      animation: triBackRight 7s ease-in-out infinite;
+    }
+
+    .auth-photo-card--tall,
+    .auth-photo-card:nth-child(3) {
+      width: 245px;
+      height: 265px;
+      left: 50%;
+      top: 12px;
+      z-index: 3;
+      border-color: rgba(255, 255, 255, 0.16);
+      animation: triFrontTop 7s ease-in-out infinite;
+    }
+
+    @keyframes triFrontTop {
+      0%, 100% { transform: translate(-50%, 0px) scale(1); }
+      50%      { transform: translate(-50%, -10px) scale(1.02); }
+    }
+
+    @keyframes triBackLeft {
+      0%, 100% { transform: translate(0px, 0px) rotate(-3deg); }
+      50%      { transform: translate(-6px, 7px) rotate(-5deg); }
+    }
+
+    @keyframes triBackRight {
+      0%, 100% { transform: translate(0px, 0px) rotate(3deg); }
+      50%      { transform: translate(6px, 7px) rotate(5deg); }
     }
 
     .auth-card {
@@ -75,8 +118,9 @@
       justify-self: end;
       background: var(--bg-card);
       border: 1px solid var(--border-subtle);
-      border-radius: 12px;
+      border-radius: 16px;
       padding: 28px 26px;
+      box-shadow: none;
     }
 
     .auth-brand {
@@ -97,7 +141,7 @@
     .auth-logo-mark {
       width: 36px;
       height: 36px;
-      border-radius: 8px;
+      border-radius: 10px;
       background: var(--accent);
       color: #fff;
       font-weight: 700;
@@ -123,19 +167,23 @@
     .field input,
     .field textarea {
       width: 100%;
-      height: 42px;
+      height: 44px;
       padding: 0 13px;
-      border-radius: 8px;
+      border-radius: 12px;
       border: 1px solid var(--border-input);
       background: var(--bg-input);
       color: var(--text-main);
       font-size: 0.93rem;
       outline: none;
+      box-shadow: none;
     }
 
     .field textarea { height: auto; padding: 11px 13px; }
     .field input:focus,
-    .field textarea:focus { border-color: var(--accent); }
+    .field textarea:focus {
+      border-color: rgba(59, 130, 246, 0.65);
+      background: #070a0f;
+    }
 
     .field input:-webkit-autofill,
     .field input:-webkit-autofill:hover,
@@ -150,25 +198,35 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      min-height: 42px;
+      min-height: 44px;
       padding: 10px 16px;
-      border-radius: 8px;
+      border-radius: 12px;
       border: 1px solid transparent;
       font-weight: 600;
       font-size: 0.92rem;
       text-decoration: none;
       cursor: pointer;
+      box-shadow: none;
     }
 
     .btn-primary { background: var(--accent); color: #fff; }
     .btn-primary:hover { background: var(--accent-hover); }
-    .btn-secondary { background: var(--bg-elevated); color: var(--text-main); border-color: var(--border-input); }
-    .btn-danger { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: #e5e7eb;
+      border-color: var(--border-input);
+    }
+    .btn-secondary:hover { background: #171c26; }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
     .btn-sm { min-height: 36px; padding: 8px 12px; font-size: 0.85rem; }
 
     .form-error {
       padding: 10px 12px;
-      border-radius: 8px;
+      border-radius: 12px;
       background: rgba(239, 68, 68, 0.12);
       border: 1px solid rgba(239, 68, 68, 0.35);
       color: #fca5a5;
@@ -178,7 +236,7 @@
     .telegram-link-box {
       margin-top: 14px;
       padding: 12px;
-      border-radius: 8px;
+      border-radius: 12px;
       background: var(--bg-input);
       border: 1px solid var(--border-subtle);
       display: flex;
@@ -213,7 +271,7 @@
       background: var(--bg-elevated);
       color: var(--text-main);
       border: 1px solid var(--border-subtle);
-      border-radius: 8px;
+      border-radius: 12px;
       padding: 10px 14px;
       font-size: 0.88rem;
     }
@@ -221,9 +279,21 @@
     @media (max-width: 900px) {
       .auth-stage { grid-template-columns: 1fr; gap: 24px; }
       .auth-card { justify-self: center; max-width: 420px; }
-      .auth-showcase { grid-template-columns: repeat(3, 1fr); }
-      .auth-photo-card--tall { grid-row: auto; }
-      .auth-photo-card img { min-height: 120px; max-height: 160px; }
+      .auth-showcase { max-width: 360px; height: 310px; }
+      .auth-photo-card:nth-child(1),
+      .auth-photo-card:nth-child(2) {
+        width: 145px;
+        height: 145px;
+        bottom: 10px;
+      }
+      .auth-photo-card:nth-child(1) { left: 10px; }
+      .auth-photo-card:nth-child(2) { right: 10px; }
+      .auth-photo-card--tall,
+      .auth-photo-card:nth-child(3) {
+        width: 175px;
+        height: 185px;
+        top: 8px;
+      }
     }
   </style>
 </head>
@@ -233,14 +303,14 @@
   <section id="auth-view" class="auth-shell">
     <div class="auth-stage">
       <div class="auth-showcase" aria-hidden="true">
-        <div class="auth-photo-card auth-photo-card--tall">
-          <img src="https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80" alt="" />
-        </div>
         <div class="auth-photo-card">
           <img src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=800&q=80" alt="" />
         </div>
         <div class="auth-photo-card">
           <img src="https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=800&q=80" alt="" />
+        </div>
+        <div class="auth-photo-card auth-photo-card--tall">
+          <img src="https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80" alt="" />
         </div>
       </div>
 
