@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -12,6 +14,91 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 UPLOADS_DIR = BASE_DIR / "uploads"
 DB_PATH = DATA_DIR / "pixgram.db"
+
+# DATABASE_URL berilsa Postgres (Supabase) ishlatiladi, bo'lmasa lokal SQLite.
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+_pool = None
+
+
+class _Row(dict):
+    """sqlite3.Row kabi: row["ustun"] ham, row[0] ham ishlaydi."""
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return list(self.values())[key]
+        return super().__getitem__(key)
+
+
+def _row_factory(cursor):
+    names = [column.name for column in cursor.description or []]
+    return lambda values: _Row(zip(names, values))
+
+
+def _to_postgres(sql: str) -> str:
+    """Koddagi SQLite so'rovini Postgres yozuviga o'giradi."""
+    ignore = "INSERT OR IGNORE" in sql
+    sql = sql.replace("INSERT OR IGNORE", "INSERT")
+    sql = sql.replace("COLLATE NOCASE", "")
+    sql = re.sub(r"\bLIKE\b", "ILIKE", sql)
+    sql = sql.replace("%", "%%").replace("?", "%s")
+    if ignore:
+        sql += " ON CONFLICT DO NOTHING"
+    if re.match(r"\s*INSERT INTO (users|posts|comments|follow_requests|stories|notifications|reels|reel_comments|direct_messages)\b", sql):
+        sql += " RETURNING id"
+    return sql
+
+
+class _Result:
+    def __init__(self, cursor, lastrowid=None):
+        self._cursor = cursor
+        self.lastrowid = lastrowid
+        self.rowcount = cursor.rowcount
+
+    def fetchone(self):
+        return self._cursor.fetchone()
+
+    def fetchall(self):
+        return self._cursor.fetchall()
+
+    def __iter__(self):
+        return iter(self._cursor)
+
+
+class _PostgresConnection:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql, params=()):
+        import psycopg
+
+        query = _to_postgres(sql)
+        values = tuple(int(v) if isinstance(v, bool) else v for v in params)
+        try:
+            cursor = self._conn.execute(query, values)
+        except psycopg.IntegrityError as error:
+            # main.py sqlite3.IntegrityError ni kutadi
+            raise sqlite3.IntegrityError(str(error)) from error
+        lastrowid = None
+        if query.endswith(" RETURNING id"):
+            row = cursor.fetchone()
+            lastrowid = row["id"] if row else None
+        return _Result(cursor, lastrowid)
+
+
+def _get_pool():
+    global _pool
+    if _pool is None:
+        from psycopg_pool import ConnectionPool
+
+        _pool = ConnectionPool(
+            DATABASE_URL,
+            min_size=1,
+            max_size=8,
+            open=True,
+            check=ConnectionPool.check_connection,
+            kwargs={"row_factory": _row_factory, "prepare_threshold": None},
+        )
+    return _pool
 
 
 def utc_now_iso() -> str:
@@ -29,6 +116,11 @@ def _connect() -> sqlite3.Connection:
 
 @contextmanager
 def get_db() -> Iterator[sqlite3.Connection]:
+    if DATABASE_URL:
+        # pool.connection() o'zi commit / rollback qiladi
+        with _get_pool().connection() as pg:
+            yield _PostgresConnection(pg)
+        return
     conn = _connect()
     try:
         yield conn
@@ -40,16 +132,7 @@ def get_db() -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
-def init_db() -> None:
-    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-    (UPLOADS_DIR / "posts").mkdir(parents=True, exist_ok=True)
-    (UPLOADS_DIR / "avatars").mkdir(parents=True, exist_ok=True)
-    (UPLOADS_DIR / "stories").mkdir(parents=True, exist_ok=True)
-    (UPLOADS_DIR / "reels").mkdir(parents=True, exist_ok=True)
-
-    with get_db() as conn:
-        conn.executescript(
-            """
+SCHEMA = """
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT UNIQUE NOT NULL COLLATE NOCASE,
@@ -234,13 +317,44 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_direct_messages_sender ON direct_messages(sender_id, recipient_id, id DESC);
             CREATE INDEX IF NOT EXISTS idx_direct_messages_recipient ON direct_messages(recipient_id, sender_id, id DESC);
             """
-        )
+
+
+def _init_postgres() -> None:
+    script = (
+        SCHEMA.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+        .replace("TEXT UNIQUE NOT NULL COLLATE NOCASE", "CITEXT UNIQUE NOT NULL")
+        .replace(" REAL ", " DOUBLE PRECISION ")
+    )
+    with _get_pool().connection() as pg:
+        pg.execute("CREATE EXTENSION IF NOT EXISTS citext")
+        for statement in script.split(";"):
+            if statement.strip():
+                pg.execute(statement)
+
+
+def _init_sqlite() -> None:
+    with get_db() as conn:
+        conn.executescript(SCHEMA)
         user_columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
         if "is_private" not in user_columns:
             conn.execute("ALTER TABLE users ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0")
         reel_columns = {row["name"] for row in conn.execute("PRAGMA table_info(reels)")}
         if "media_scale" not in reel_columns:
             conn.execute("ALTER TABLE reels ADD COLUMN media_scale REAL NOT NULL DEFAULT 1.0")
+
+
+def init_db() -> None:
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    (UPLOADS_DIR / "posts").mkdir(parents=True, exist_ok=True)
+    (UPLOADS_DIR / "avatars").mkdir(parents=True, exist_ok=True)
+    (UPLOADS_DIR / "stories").mkdir(parents=True, exist_ok=True)
+    (UPLOADS_DIR / "reels").mkdir(parents=True, exist_ok=True)
+
+    if DATABASE_URL:
+        _init_postgres()
+    else:
+        _init_sqlite()
+    with get_db() as conn:
         migration_version = "clear_existing_follow_graph_v1"
         if not conn.execute(
             "SELECT 1 FROM app_migrations WHERE version = ?",

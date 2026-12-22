@@ -4,3 +4,4 @@ python-multipart>=0.0.12
 pillow>=10.0.0
 python-dotenv>=1.0.0
 pydantic[email]
+psycopg[binary,pool]>=3.2
