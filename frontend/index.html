@@ -640,7 +640,7 @@
   <script src="app.js"></script>
   <script>
   (() => {
-    const API = API_BASE_URL;
+    const API = /^55\d\d$/.test(location.port) ? "https://kadiragram.onrender.com" : location.origin;
     const loginForm = document.getElementById("loginForm");
     const regForm = document.getElementById("regForm");
     const loginMsg = document.getElementById("loginMsg");
