@@ -6,8 +6,6 @@ import asyncio
 import hashlib
 import hmac
 import io
-import json
-import os
 import random
 import re
 import sqlite3
@@ -22,7 +20,6 @@ from fastapi import (
     Depends,
     FastAPI,
     File,
-    Form,
     HTTPException,
     Query,
     UploadFile,
@@ -51,11 +48,9 @@ from .database import BASE_DIR, UPLOADS_DIR, get_db, init_db, utc_now_iso
 from .mailer import send_otp_email
 from .models import (
     AccountLinkRequest,
-    CommentCreateRequest,
     DirectMessageCreateRequest,
     LoginRequest,
     ProfileUpdateRequest,
-    normalize_filter,
 )
 from .seed import seed_if_empty, seed_reels_if_empty
 
@@ -214,14 +209,6 @@ def _save_uploaded_video(file: UploadFile, subdir: str) -> str:
     return f"/uploads/{subdir}/{filename}"
 
 
-def _save_uploaded_media(file: UploadFile, subdir: str, max_dim: int) -> tuple[str, str]:
-    content_type = (file.content_type or "").lower()
-    extension = Path(file.filename or "").suffix.lower()
-    if content_type.startswith("video/") or extension in ALLOWED_VIDEO_EXTS:
-        return _save_uploaded_video(file, subdir), "video"
-    return _save_uploaded_image(file, subdir, max_dim=max_dim), "image"
-
-
 def _media_type_from_path(path: str) -> str:
     return "video" if Path(path.split("?", 1)[0]).suffix.lower() in ALLOWED_VIDEO_EXTS else "image"
 
@@ -353,45 +340,6 @@ def _fetch_reel_dict(conn: sqlite3.Connection, reel_id: int, viewer_id: int) -> 
     item["is_following_author"] = bool(item["is_following_author"])
     item["is_verified"] = bool(item["is_verified"])
     return item
-
-
-def _create_notification(
-    conn: sqlite3.Connection,
-    recipient_id: int,
-    actor_id: int,
-    notif_type: str,
-    message: str,
-    post_id: Optional[int] = None,
-) -> Optional[dict[str, Any]]:
-    if recipient_id == actor_id:
-        return None
-    created_at = utc_now_iso()
-    cur = conn.execute(
-        """
-        INSERT INTO notifications (recipient_id, actor_id, type, post_id, message, is_read, created_at)
-        VALUES (?, ?, ?, ?, ?, 0, ?)
-        """,
-        (recipient_id, actor_id, notif_type, post_id, message, created_at),
-    )
-    row = conn.execute(
-        """
-        SELECT n.id, n.recipient_id, n.actor_id, n.type, n.post_id, n.message, n.is_read, n.created_at,
-               u.username AS actor_username, u.full_name AS actor_full_name,
-               u.avatar_url AS actor_avatar_url, u.is_verified AS actor_is_verified,
-               p.image_url AS post_image_url
-        FROM notifications n
-        JOIN users u ON u.id = n.actor_id
-        LEFT JOIN posts p ON p.id = n.post_id
-        WHERE n.id = ?
-        """,
-        (cur.lastrowid,),
-    ).fetchone()
-    if not row:
-        return None
-    data = dict(row)
-    data["is_read"] = bool(data["is_read"])
-    data["actor_is_verified"] = bool(data["actor_is_verified"])
-    return data
 
 
 def _remove_local_upload(url: str) -> None:
@@ -698,10 +646,18 @@ def list_conversations(current_user: dict = Depends(get_current_user)):
             """,
             (me, me, me, me),
         ).fetchall()
-    conversations = [
-        {**dict(r), "is_verified": bool(r["is_verified"])}
-        for r in rows
-    ]
+    conversations = []
+    for r in rows:
+        item = dict(r)
+        item["is_verified"] = bool(item["is_verified"])
+        item["user"] = {
+            "id": item["user_id"],
+            "username": item["username"],
+            "full_name": item["full_name"],
+            "avatar_url": item["avatar_url"],
+            "is_verified": item["is_verified"],
+        }
+        conversations.append(item)
     return {"conversations": conversations, "threads": conversations, "messages": conversations}
 
 
@@ -796,6 +752,7 @@ def list_stories(current_user: dict = Depends(get_current_user)):
 
 
 @app.get("/api/feed")
+@app.get("/api/posts/feed")
 def get_feed(
     mode: str = Query(default="all"),
     limit: int = Query(default=30, ge=1, le=100),
