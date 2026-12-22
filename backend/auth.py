@@ -1,4 +1,4 @@
-"""Authentication helpers using Python stdlib (PBKDF2-SHA256 + HMAC tokens)."""
+"""Authentication helpers using Python stdlib (PBKDF2-SHA256 + HMAC tokens) + Telegram OTP router."""
 
 from __future__ import annotations
 
@@ -9,10 +9,14 @@ import json
 import os
 import secrets
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from pydantic import BaseModel, EmailStr
 
 from .database import get_db
 
@@ -182,3 +186,99 @@ def get_current_user(authorization: Optional[str] = Header(default=None)) -> dic
             detail="Sessiya muddati tugagan yoki token noto'g'ri.",
         )
     return user
+
+
+# --- Telegram OTP Router ---
+
+router = APIRouter(prefix="/api/auth/telegram", tags=["telegram-otp"])
+
+BOT_TOKEN = os.environ.get(
+    "TELEGRAM_BOT_TOKEN",
+    "9263467536:AAEoCfXl4RC8b1bgWy_aSUC8E7empUUiZ8I",
+).strip()
+BOT_USERNAME = os.environ.get("TELEGRAM_BOT_USERNAME", "kadiragram_uz_bot").strip()
+
+OTP_TTL_SECONDS = 300
+_OTP_STORE: dict[str, dict[str, Any]] = {}
+
+
+class RequestOtpPayload(BaseModel):
+    email: EmailStr
+    phone: str
+
+
+class VerifyOtpPayload(BaseModel):
+    email: EmailStr
+    phone: str
+    code: str
+
+
+def _normalize_phone(phone: str) -> str:
+    digits = "".join(ch for ch in (phone or "") if ch.isdigit())
+    return f"+{digits}" if digits else ""
+
+
+def _key(email: str, phone: str) -> str:
+    return f"{email.strip().lower()}|{_normalize_phone(phone)}"
+
+
+def _send_telegram_message(chat_id: str | int, text: str) -> bool:
+    if not BOT_TOKEN:
+        return False
+    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+    data = urllib.parse.urlencode({"chat_id": str(chat_id), "text": text}).encode("utf-8")
+    req = urllib.request.Request(url, data=data, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status == 200
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return False
+
+
+@router.post("/request-otp")
+def request_otp(payload: RequestOtpPayload) -> dict[str, Any]:
+    phone = _normalize_phone(payload.phone)
+    if len(phone) < 8:
+        raise HTTPException(status_code=400, detail="Telefon raqam noto'g'ri.")
+
+    code = f"{secrets.randbelow(900000) + 100000}"
+    key = _key(payload.email, phone)
+    existing = _OTP_STORE.get(key) or {}
+    chat_id = existing.get("chat_id")
+
+    _OTP_STORE[key] = {
+        "code": code,
+        "expires_at": time.time() + OTP_TTL_SECONDS,
+        "chat_id": chat_id,
+    }
+
+    if chat_id:
+        sent = _send_telegram_message(
+            chat_id,
+            f"Kadiragram kirish kodi: {code} (5 daqiqa amal qiladi).",
+        )
+        if sent:
+            return {"status": "otp_sent", "message": "Kod Telegram botga yuborildi."}
+
+    start_param = urllib.parse.quote(phone.lstrip("+"))
+    return {
+        "status": "link_telegram",
+        "message": f"@{BOT_USERNAME} botiga kirib, raqamingizni tasdiqlang.",
+        "start_link": f"https://t.me/{BOT_USERNAME}?start={start_param}",
+    }
+
+
+@router.post("/verify-otp")
+def verify_otp(payload: VerifyOtpPayload) -> dict[str, Any]:
+    key = _key(payload.email, payload.phone)
+    entry = _OTP_STORE.get(key)
+    if not entry:
+        raise HTTPException(status_code=400, detail="OTP topilmadi, qayta yuboring.")
+    if time.time() > float(entry["expires_at"]):
+        _OTP_STORE.pop(key, None)
+        raise HTTPException(status_code=400, detail="OTP muddati tugagan.")
+    if payload.code.strip() != str(entry["code"]):
+        raise HTTPException(status_code=400, detail="Kod noto'g'ri.")
+
+    _OTP_STORE.pop(key, None)
+    return {"status": "verified", "message": "Tasdiqlandi."}
