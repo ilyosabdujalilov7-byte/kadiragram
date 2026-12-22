@@ -3,14 +3,14 @@
 (() => {
   "use strict";
 
-const LIVE_SERVER_PORTS = new Set(["5500", "5501", "5502", "5503", "5504", "5505", "5506", "5507", "5508", "5509"]);
-const RENDER_API_URL = "https://kadiragram.onrender.com";
-const LOCAL_API_URL = "http://127.0.0.1:8000";
+  const LIVE_SERVER_PORTS = new Set(["5500", "5501", "5502", "5503", "5504", "5505", "5506", "5507", "5508", "5509"]);
+  const RENDER_API_URL = "https://kadiragram.onrender.com";
+  const LOCAL_API_URL = "http://127.0.0.1:8000";
 
-const isLocalHost = ["127.0.0.1", "localhost"].includes(location.hostname);
-const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
-  ? RENDER_API_URL
-  : location.origin;
+  const isLocalHost = ["127.0.0.1", "localhost"].includes(location.hostname);
+  const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
+    ? RENDER_API_URL
+    : location.origin;
 
   function backendUrl(path) {
     return `${API_BASE_URL}${path}`;
@@ -147,6 +147,25 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function safeUrl(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    const trimmed = raw.trim();
+    try {
+      const parsed = new URL(trimmed, window.location.origin);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.href;
+      }
+    } catch (_) {}
+    return "";
+  }
+
+  function renderWebsiteLink(website) {
+    const cleanWebsite = safeUrl(website);
+    if (!cleanWebsite) return "";
+    const label = cleanWebsite.replace(/^https?:\/\//, "");
+    return `<div style="margin-top:4px;font-size:0.88rem;"><a href="${esc(cleanWebsite)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></div>`;
   }
 
   function normalizePhone(raw) {
@@ -315,7 +334,7 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
         message || "OTP kod olish uchun Telegram botda Start bosing, keyin 6 xonali kodni kiriting.";
     }
     if (anchor && startLink) {
-      anchor.href = startLink;
+      anchor.href = safeUrl(startLink) || "#";
     }
     $("#telegram-otp-form")?.classList.remove("hidden");
   }
@@ -551,12 +570,24 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
   }
 
   function logout(silent = false) {
+    stopReelPlayback();
     state.token = "";
     state.user = null;
     state.posts = [];
+    state.reels = [];
+    state.viewedReelIds.clear();
     state.storyGroups = [];
+    state.suggested = [];
+    state.onlineIds.clear();
+    state.followRequests = [];
+    state.chatConversations = [];
+    state.activeChatUserId = null;
+    state.activeChatUser = null;
+    state.activeReelCommentId = null;
+    state.activePostId = null;
     state.unreadNotifs = 0;
     state.unreadMessageSenders = 0;
+    updateNotifBadge();
     updateMessagesBadge();
     localStorage.removeItem("pixgram_token");
     closeAllDrawers();
@@ -583,7 +614,7 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
 
     ws.onmessage = (event) => {
       try {
-        const msg = JSON.parse(event.data);
+        const msg = resolveBackendMedia(JSON.parse(event.data));
         handleWsEvent(msg);
       } catch (_) {}
     };
@@ -1567,7 +1598,7 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
             <div class="profile-handle">@${esc(u.username)}</div>
             <div class="profile-bio-name">${esc(u.full_name)}</div>
             ${u.bio ? `<div class="profile-bio-text">${esc(u.bio)}</div>` : ""}
-            ${u.website ? `<div style="margin-top:4px;font-size:0.88rem;"><a href="${esc(u.website)}" target="_blank" rel="noopener noreferrer">${esc(u.website.replace(/^https?:\/\//, ""))}</a></div>` : ""}
+            ${renderWebsiteLink(u.website)}
           </div>
         </div>
       `;
@@ -2621,10 +2652,14 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
     });
 
     $("#mark-all-read-btn")?.addEventListener("click", async () => {
-      await api("/api/notifications/read-all", { method: "POST" });
-      state.unreadNotifs = 0;
-      updateNotifBadge();
-      $$(".notif-item.unread").forEach((el) => el.classList.remove("unread"));
+      try {
+        await api("/api/notifications/read-all", { method: "POST" });
+        state.unreadNotifs = 0;
+        updateNotifBadge();
+        $$(".notif-item.unread").forEach((el) => el.classList.remove("unread"));
+      } catch (err) {
+        showToast(err.message, "alert");
+      }
     });
 
     $$(".create-mode-tab").forEach((btn) => {
