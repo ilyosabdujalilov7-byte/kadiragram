@@ -9,7 +9,7 @@ const LOCAL_API_URL = "http://127.0.0.1:8000";
 
 const isLocalHost = ["127.0.0.1", "localhost"].includes(location.hostname);
 const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
-  ? (isLocalHost ? LOCAL_API_URL : RENDER_API_URL)
+  ? RENDER_API_URL
   : location.origin;
 
   function backendUrl(path) {

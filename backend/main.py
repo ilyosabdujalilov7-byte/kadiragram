@@ -430,6 +430,49 @@ def health_check():
     return {"status": "ok", "service": "kadr", "time": utc_now_iso()}
 
 
+class RegisterRequest(BaseModel):
+    full_name: str
+    username: str
+    email: str
+    password: str
+
+
+@app.post("/api/auth/register", status_code=status.HTTP_201_CREATED)
+def register(payload: RegisterRequest):
+    full_name = payload.full_name.strip()
+    username = payload.username.strip().lower().lstrip("@")
+    email = payload.email.strip().lower()
+
+    if not full_name or len(full_name) > 60:
+        raise HTTPException(status_code=400, detail="Ism 1-60 belgi bo'lishi kerak.")
+    if not re.fullmatch(r"[a-z0-9_.]{3,30}", username):
+        raise HTTPException(status_code=400, detail="Nik 3-30 belgi: lotin harflari, raqam, _ yoki nuqta.")
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(status_code=400, detail="Email noto'g'ri kiritilgan.")
+    if len(payload.password) < 6:
+        raise HTTPException(status_code=400, detail="Parol kamida 6 belgi bo'lsin.")
+
+    with get_db() as conn:
+        if conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
+            raise HTTPException(status_code=409, detail="Bu email bilan akkaunt allaqachon bor.")
+        if conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone():
+            raise HTTPException(status_code=409, detail="Bu nik band, boshqasini tanlang.")
+        try:
+            cur = conn.execute(
+                """
+                INSERT INTO users (username, email, full_name, password_hash, bio, website, avatar_url, is_verified, created_at)
+                VALUES (?, ?, ?, ?, '', '', '/uploads/avatars/azizbek.jpg', 0, ?)
+                """,
+                (username, email, full_name, hash_password(payload.password), utc_now_iso()),
+            )
+        except sqlite3.IntegrityError:
+            raise HTTPException(status_code=409, detail="Bu email yoki nik band.")
+        user_id = cur.lastrowid
+        user = _serialize_user_stats(conn, user_id, user_id)
+
+    return {"token": create_token(user_id, username), "user": user}
+
+
 @app.post("/api/auth/login")
 def login(payload: LoginRequest):
     ident = payload.identifier.strip().lower().lstrip("@")
