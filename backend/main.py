@@ -668,6 +668,42 @@ def get_me(current_user: dict = Depends(get_current_user)):
     return {"user": user, "unread_notifications": unread, "online_user_ids": ws_manager.online_user_ids()}
 
 
+@app.get("/api/messages")
+def list_conversations(current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    with get_db() as conn:
+        _ensure_messages_table(conn)
+        rows = conn.execute(
+            """
+            SELECT
+                u.id AS user_id,
+                u.username,
+                u.full_name,
+                u.avatar_url,
+                u.is_verified,
+                m.body AS last_message,
+                m.created_at AS last_message_at,
+                m.sender_id AS last_sender_id
+            FROM messages m
+            JOIN users u
+              ON u.id = CASE WHEN m.sender_id = ? THEN m.recipient_id ELSE m.sender_id END
+            WHERE m.id IN (
+                SELECT MAX(id)
+                FROM messages
+                WHERE sender_id = ? OR recipient_id = ?
+                GROUP BY CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END
+            )
+            ORDER BY m.id DESC
+            """,
+            (me, me, me, me),
+        ).fetchall()
+    conversations = [
+        {**dict(r), "is_verified": bool(r["is_verified"])}
+        for r in rows
+    ]
+    return {"conversations": conversations, "threads": conversations}
+
+
 @app.get("/api/messages/{other_user_id}")
 def get_messages(other_user_id: int, current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
