@@ -174,6 +174,7 @@
       font-size: 13px;
       min-height: 18px;
       color: var(--muted);
+      word-break: break-word;
     }
     .msg.err { color: var(--err); }
     .msg.ok { color: var(--ok); }
@@ -272,15 +273,20 @@
       regMsg.textContent = "";
     };
 
-    async function send(path, payload) {
-      const r = await fetch(API + path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.detail || d.message || "Xato: " + r.status);
-      return d;
+    async function sendWithFallback(paths, payload) {
+      let lastErr = null;
+      for (const path of paths) {
+        const r = await fetch(API + path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) return d;
+        lastErr = new Error(d.detail || d.message || `${r.status} ${r.statusText} (${path})`);
+        if (r.status !== 404 && r.status !== 405) throw lastErr;
+      }
+      throw lastErr || new Error("Endpoint topilmadi");
     }
 
     loginForm.onsubmit = async (e) => {
@@ -288,10 +294,12 @@
       loginMsg.className = "msg";
       loginMsg.textContent = "Kirilmoqda...";
       try {
-        const d = await send("/api/auth/login", {
-          identifier: document.getElementById("loginUser").value.trim(),
-          password: document.getElementById("loginPass").value
-        });
+        const identifier = document.getElementById("loginUser").value.trim();
+        const password = document.getElementById("loginPass").value;
+        const d = await sendWithFallback(
+          ["/api/auth/login", "/api/auth/login/", "/auth/login", "/api/login"],
+          { identifier, username: identifier, email: identifier, password }
+        );
         if (d.access_token || d.token) localStorage.setItem("token", d.access_token || d.token);
         loginMsg.className = "msg ok";
         loginMsg.textContent = "Muvaffaqiyatli kirdingiz.";
@@ -307,12 +315,15 @@
       regMsg.className = "msg";
       regMsg.textContent = "Yaratilmoqda...";
       try {
-        const d = await send("/api/auth/register", {
-          full_name: document.getElementById("regName").value.trim(),
-          username: document.getElementById("regUser").value.trim(),
-          email: document.getElementById("regEmail").value.trim(),
-          password: document.getElementById("regPass").value
-        });
+        const d = await sendWithFallback(
+          ["/api/auth/register", "/api/auth/register/", "/auth/register", "/api/register"],
+          {
+            full_name: document.getElementById("regName").value.trim(),
+            username: document.getElementById("regUser").value.trim(),
+            email: document.getElementById("regEmail").value.trim(),
+            password: document.getElementById("regPass").value
+          }
+        );
         if (d.access_token || d.token) localStorage.setItem("token", d.access_token || d.token);
         regMsg.className = "msg ok";
         regMsg.textContent = "Akkount yaratildi.";
