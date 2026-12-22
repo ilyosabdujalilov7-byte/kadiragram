@@ -10,7 +10,9 @@ import json
 import os
 import random
 import re
+import secrets
 import sqlite3
+import urllib.request
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -65,7 +67,11 @@ MAX_VIDEO_BYTES = 45 * 1024 * 1024  # 45 MB
 ALLOWED_VIDEO_EXTS = {".mp4", ".webm", ".mov", ".m4v"}
 
 OTP_STORE: dict[str, dict[str, Any]] = {}
-OTP_TTL_SECONDS = 600  # 10 daqiqa
+OTP_TTL_SECONDS = 300  # 5 daqiqa
+MAX_OTP_ATTEMPTS = 5
+
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
 
 
 class OtpVerifyRequest(BaseModel):
@@ -73,8 +79,86 @@ class OtpVerifyRequest(BaseModel):
     code: str
 
 
+class TelegramRequestOtpIn(BaseModel):
+    email: str
+    phone: str
+
+
+class TelegramVerifyOtpIn(BaseModel):
+    phone: str
+    code: str
+
+
 def _hash_otp(code: str) -> str:
     return hashlib.sha256(code.encode("utf-8")).hexdigest()
+
+
+def _normalize_phone(phone: str) -> str:
+    digits = re.sub(r"\D", "", phone or "")
+    if len(digits) == 9:
+        digits = "998" + digits
+    return f"+{digits}" if len(digits) >= 10 else ""
+
+
+def _build_telegram_start_link(link_token: str) -> str:
+    if not TELEGRAM_BOT_USERNAME or not link_token:
+        return ""
+    return f"https://t.me/{TELEGRAM_BOT_USERNAME}?start=auth_{link_token}"
+
+
+def _send_telegram_message(chat_id: int, text: str) -> bool:
+    if not TELEGRAM_BOT_TOKEN or not chat_id:
+        return False
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    payload = {"chat_id": chat_id, "text": text}
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def _ensure_telegram_columns() -> None:
+    """Safely adds Telegram/phone OTP columns to SQLite users table if missing."""
+    columns = {
+        "phone": "TEXT",
+        "telegram_chat_id": "INTEGER",
+        "telegram_link_token": "TEXT",
+        "otp_code_hash": "TEXT",
+        "otp_expires_at": "TEXT",
+        "otp_attempts": "INTEGER DEFAULT 0",
+    }
+    with get_db() as conn:
+        existing = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+        for col, col_type in columns.items():
+            if col not in existing:
+                conn.execute(f"ALTER TABLE users ADD COLUMN {col} {col_type}")
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_unique ON users(phone) WHERE phone IS NOT NULL AND phone != ''"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_users_tg_token ON users(telegram_link_token)"
+        )
+
+
+def _issue_telegram_otp(conn: sqlite3.Connection, user_id: int) -> str:
+    code = f"{random.randint(0, 999999):06d}"
+    expires_at = (datetime.now(timezone.utc) + timedelta(seconds=OTP_TTL_SECONDS)).isoformat()
+    conn.execute(
+        """
+        UPDATE users
+        SET otp_code_hash = ?, otp_expires_at = ?, otp_attempts = 0
+        WHERE id = ?
+        """,
+        (_hash_otp(code), expires_at, user_id),
+    )
+    return code
 
 
 class ConnectionManager:
@@ -145,6 +229,7 @@ ws_manager = ConnectionManager()
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    _ensure_telegram_columns()
     seed_if_empty()
     seed_reels_if_empty()
     yield
@@ -231,7 +316,7 @@ def _serialize_user_stats(conn: sqlite3.Connection, user_id: int, viewer_id: int
         """
         SELECT
             u.id, u.username, u.full_name, u.bio, u.website, u.avatar_url, u.is_verified, u.created_at,
-            u.is_private,
+            u.is_private, u.phone,
             (SELECT COUNT(*) FROM posts WHERE user_id = u.id) AS posts_count,
             (SELECT COUNT(*) FROM reels WHERE user_id = u.id) AS reels_count,
             (SELECT COUNT(*) FROM follows WHERE following_id = u.id) AS followers_count,
@@ -355,45 +440,6 @@ def _fetch_reel_dict(conn: sqlite3.Connection, reel_id: int, viewer_id: int) -> 
     return item
 
 
-def _create_notification(
-    conn: sqlite3.Connection,
-    recipient_id: int,
-    actor_id: int,
-    notif_type: str,
-    message: str,
-    post_id: Optional[int] = None,
-) -> Optional[dict[str, Any]]:
-    if recipient_id == actor_id:
-        return None
-    created_at = utc_now_iso()
-    cur = conn.execute(
-        """
-        INSERT INTO notifications (recipient_id, actor_id, type, post_id, message, is_read, created_at)
-        VALUES (?, ?, ?, ?, ?, 0, ?)
-        """,
-        (recipient_id, actor_id, notif_type, post_id, message, created_at),
-    )
-    row = conn.execute(
-        """
-        SELECT n.id, n.recipient_id, n.actor_id, n.type, n.post_id, n.message, n.is_read, n.created_at,
-               u.username AS actor_username, u.full_name AS actor_full_name,
-               u.avatar_url AS actor_avatar_url, u.is_verified AS actor_is_verified,
-               p.image_url AS post_image_url
-        FROM notifications n
-        JOIN users u ON u.id = n.actor_id
-        LEFT JOIN posts p ON p.id = n.post_id
-        WHERE n.id = ?
-        """,
-        (cur.lastrowid,),
-    ).fetchone()
-    if not row:
-        return None
-    data = dict(row)
-    data["is_read"] = bool(data["is_read"])
-    data["actor_is_verified"] = bool(data["actor_is_verified"])
-    return data
-
-
 def _remove_local_upload(url: str) -> None:
     if not url or not url.startswith("/uploads/"):
         return
@@ -435,18 +481,219 @@ def login(payload: LoginRequest):
     ident = payload.identifier.strip().lower().lstrip("@")
     with get_db() as conn:
         row = conn.execute(
-            "SELECT * FROM users WHERE username = ? OR email = ?",
-            (ident, ident),
+            "SELECT * FROM users WHERE username = ? OR email = ? OR phone = ?",
+            (ident, ident, _normalize_phone(ident) or ident),
         ).fetchone()
         if not row or not verify_password(payload.password, row["password_hash"]):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Email yoki parol noto'g'ri.",
+                detail="Xato: login yoki parol noto'g'ri.",
             )
         user = _serialize_user_stats(conn, row["id"], row["id"])
 
     token = create_token(row["id"], row["username"])
     return {"token": token, "user": user}
+
+
+@app.post("/api/auth/telegram/request-otp")
+def telegram_request_otp(payload: TelegramRequestOtpIn):
+    email = payload.email.strip().lower()
+    phone = _normalize_phone(payload.phone)
+    if "@" not in email or "." not in email.split("@", 1)[-1]:
+        raise HTTPException(status_code=400, detail="Xato: email manzil noto'g'ri.")
+    if not phone:
+        raise HTTPException(status_code=400, detail="Xato: telefon raqam noto'g'ri.")
+
+    with get_db() as conn:
+        user_by_phone = conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone()
+        user_by_email = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+
+        if user_by_phone and user_by_email and user_by_phone["id"] != user_by_email["id"]:
+            raise HTTPException(
+                status_code=409,
+                detail="Xato: bu email va telefon raqam boshqa akkauntlarga tegishli.",
+            )
+
+        if user_by_phone:
+            user = user_by_phone
+            if user["email"] and user["email"].lower() != email:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Xato: bu telefon raqam boshqa emailga biriktirilgan.",
+                )
+            user_id = user["id"]
+            link_token = user["telegram_link_token"] or secrets.token_urlsafe(12)
+            conn.execute(
+                "UPDATE users SET email = COALESCE(NULLIF(email, ''), ?), telegram_link_token = ? WHERE id = ?",
+                (email, link_token, user_id),
+            )
+            chat_id = user["telegram_chat_id"]
+        elif user_by_email:
+            user = user_by_email
+            if user["phone"] and user["phone"] != phone:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Xato: bu email boshqa telefon raqamga biriktirilgan.",
+                )
+            user_id = user["id"]
+            link_token = user["telegram_link_token"] or secrets.token_urlsafe(12)
+            conn.execute(
+                "UPDATE users SET phone = ?, telegram_link_token = ? WHERE id = ?",
+                (phone, link_token, user_id),
+            )
+            chat_id = user["telegram_chat_id"]
+        else:
+            base_username = re.sub(r"[^a-z0-9_]", "", email.split("@", 1)[0]) or "user"
+            username = base_username[:20]
+            suffix = 1
+            while conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone():
+                username = f"{base_username[:16]}_{suffix}"
+                suffix += 1
+            link_token = secrets.token_urlsafe(12)
+            cur = conn.execute(
+                """
+                INSERT INTO users (
+                    username, email, phone, full_name, password_hash, bio, website,
+                    avatar_url, is_verified, telegram_link_token, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, '', '', '/uploads/avatars/azizbek.jpg', 0, ?, ?)
+                """,
+                (
+                    username,
+                    email,
+                    phone,
+                    username,
+                    hash_password(secrets.token_urlsafe(16)),
+                    link_token,
+                    utc_now_iso(),
+                ),
+            )
+            user_id = cur.lastrowid
+            chat_id = None
+
+        code = _issue_telegram_otp(conn, user_id)
+
+    if chat_id:
+        sent = _send_telegram_message(
+            int(chat_id),
+            f"Kadiragram kirish kodi: {code}\nKod 5 daqiqa amal qiladi.",
+        )
+        if sent:
+            return {
+                "status": "sent",
+                "phone": phone,
+                "email": email,
+                "expires_in": OTP_TTL_SECONDS,
+            }
+
+    start_link = _build_telegram_start_link(link_token)
+    if not start_link:
+        raise HTTPException(
+            status_code=503,
+            detail="Xato: TELEGRAM_BOT_USERNAME yoki TELEGRAM_BOT_TOKEN sozlanmagan.",
+        )
+    return {
+        "status": "link_telegram",
+        "phone": phone,
+        "email": email,
+        "start_link": start_link,
+        "expires_in": OTP_TTL_SECONDS,
+    }
+
+
+@app.post("/api/telegram/webhook")
+def telegram_webhook(update: dict[str, Any]):
+    message = update.get("message") or update.get("edited_message") or {}
+    chat = message.get("chat") or {}
+    chat_id = chat.get("id")
+    text = (message.get("text") or "").strip()
+
+    if not chat_id or not text:
+        return {"ok": True}
+
+    if text.startswith("/start auth_"):
+        token = text.removeprefix("/start auth_").strip()
+        with get_db() as conn:
+            user = conn.execute(
+                "SELECT id, phone FROM users WHERE telegram_link_token = ?",
+                (token,),
+            ).fetchone()
+            if not user:
+                _send_telegram_message(
+                    int(chat_id),
+                    "Xato: havola eskirgan yoki noto'g'ri. Kadiragram saytidan qayta kod so'rang.",
+                )
+                return {"ok": True}
+
+            conn.execute(
+                "UPDATE users SET telegram_chat_id = ? WHERE id = ?",
+                (int(chat_id), user["id"]),
+            )
+            code = _issue_telegram_otp(conn, user["id"])
+
+        _send_telegram_message(
+            int(chat_id),
+            f"Kadiragram akkaunti ulandi!\nKirish kodi: {code}\nKod 5 daqiqa amal qiladi.",
+        )
+    elif text == "/start":
+        _send_telegram_message(
+            int(chat_id),
+            "Kadiragram OTP botiga xush kelibsiz. Saytda email va telefon raqamni kiriting.",
+        )
+    return {"ok": True}
+
+
+@app.post("/api/auth/telegram/verify-otp")
+def telegram_verify_otp(payload: TelegramVerifyOtpIn):
+    phone = _normalize_phone(payload.phone)
+    code = (payload.code or "").strip()
+    if not phone or not code:
+        raise HTTPException(status_code=400, detail="Xato: telefon raqam yoki kod kiritilmadi.")
+
+    with get_db() as conn:
+        user = conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone()
+        if not user or not user["otp_code_hash"]:
+            raise HTTPException(status_code=400, detail="Xato: faol kod topilmadi. Qayta yuboring.")
+
+        attempts = int(user["otp_attempts"] or 0)
+        if attempts >= MAX_OTP_ATTEMPTS:
+            conn.execute(
+                "UPDATE users SET otp_code_hash = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE id = ?",
+                (user["id"],),
+            )
+            raise HTTPException(
+                status_code=429,
+                detail="Xato: juda ko'p noto'g'ri urinish. Yangi kod oling.",
+            )
+
+        expires_raw = user["otp_expires_at"]
+        try:
+            expires_at = datetime.fromisoformat(expires_raw) if expires_raw else None
+        except ValueError:
+            expires_at = None
+
+        if not expires_at or datetime.now(timezone.utc) > expires_at:
+            conn.execute(
+                "UPDATE users SET otp_code_hash = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE id = ?",
+                (user["id"],),
+            )
+            raise HTTPException(status_code=400, detail="Xato: kod muddati tugagan.")
+
+        if not hmac.compare_digest(_hash_otp(code), user["otp_code_hash"]):
+            conn.execute(
+                "UPDATE users SET otp_attempts = ? WHERE id = ?",
+                (attempts + 1, user["id"]),
+            )
+            raise HTTPException(status_code=401, detail="Xato: tasdiqlash kodi noto'g'ri.")
+
+        conn.execute(
+            "UPDATE users SET otp_code_hash = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE id = ?",
+            (user["id"],),
+        )
+        user_data = _serialize_user_stats(conn, user["id"], user["id"])
+
+    token = create_token(user["id"], user["username"])
+    return {"token": token, "user": user_data}
 
 
 @app.post("/api/auth/login-otp")
@@ -486,7 +733,7 @@ def login_or_register_and_send_otp(payload: LoginRequest):
     OTP_STORE[raw_ident] = {
         "user_id": user_id,
         "code_hash": _hash_otp(code),
-        "expires_at": datetime.now(timezone.utc) + timedelta(seconds=OTP_TTL_SECONDS),
+        "expires_at": datetime.now(timezone.utc) + timedelta(seconds=600),
     }
 
     mail_res = send_otp_email(raw_ident, code)
@@ -495,7 +742,7 @@ def login_or_register_and_send_otp(payload: LoginRequest):
             status_code=502,
             detail=f"Kod yuborib bo'lmadi: {mail_res.get('error') or 'SMTP xatosi'}",
         )
-    return {"otp_sent": True, "email": raw_ident, "expires_in": OTP_TTL_SECONDS}
+    return {"otp_sent": True, "email": raw_ident, "expires_in": 600}
 
 
 @app.post("/api/auth/verify-otp")
@@ -851,4 +1098,4 @@ def serve_index():
 def spa_fallback(full_path: str):
     if full_path.startswith(("api/", "uploads/", "static/", "ws")):
         raise HTTPException(status_code=404, detail="Topilmadi.")
-    return FileResponse(str(FRONTEND_DIR / "index.html"))
+    return FileResponse(str(FRONTEND_DIR / "index.html"))   
