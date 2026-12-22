@@ -497,6 +497,77 @@
   :is(.chat-form, .reel-comment-form) input[type="text"] { flex: 1; border-radius: 18px; }
   input[type="range"] { accent-color: var(--primary); }
 </style>
+<style>
+  /* Joylashuv va oraliqlar */
+  .sidebar-brand { display:flex; align-items:center; gap:12px; padding:6px 12px 24px; font-weight:700; font-size:1.15rem; }
+  .brand-logo { width:36px; height:36px; flex:none; display:grid; place-items:center; border-radius:10px; background:#2563eb; color:#fff; }
+  .nav-badge { min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:var(--danger); color:#fff; font-size:.7rem; display:inline-grid; place-items:center; }
+  .mobile-dot { width:8px; height:8px; border-radius:50%; background:var(--danger); }
+  .page-container { max-width:935px; margin:0 auto; padding:24px 16px; display:flex; flex-direction:column; gap:16px; }
+  .home-column { min-width:0; display:flex; flex-direction:column; gap:16px; padding-top:24px; }
+  .home-rail { display:flex; flex-direction:column; gap:20px; padding-top:28px; }
+  .rail-card { display:flex; flex-direction:column; gap:14px; }
+  .rail-heading { color:var(--text-muted); font-size:.85rem; font-weight:600; }
+  .rail-list { display:flex; flex-direction:column; gap:14px; }
+  .feed-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+  .feed-mode-switch, .search-tabs { display:flex; flex-wrap:wrap; gap:8px; }
+  .feed-mode-btn, .explore-filter { border:1px solid var(--border); background:transparent; color:var(--text-muted); border-radius:999px; padding:7px 14px; font-weight:600; font-size:.85rem; }
+  .feed-mode-btn.active, .explore-filter.active { background:var(--surface-soft); color:var(--text); }
+  .search-header, .explore-header { display:flex; flex-direction:column; gap:12px; }
+
+  .chat-sidebar { display:flex; flex-direction:column; min-height:0; overflow-y:auto; border-right:1px solid var(--border); }
+  .chat-sidebar-header { display:flex; flex-direction:column; gap:12px; padding:16px; }
+  .chat-main { display:flex; flex-direction:column; min-width:0; min-height:0; }
+  .chat-main > div:not(.hidden) { flex:1; min-height:0; }
+  .chat-user-name { font-weight:600; }
+  .chat-user-status { color:var(--text-muted); font-size:.78rem; }
+
+  .settings-container { max-width:600px; }
+  .settings-header, .settings-account-meta { display:flex; gap:12px; align-items:center; }
+  .settings-account-meta { flex-direction:column; align-items:flex-start; gap:4px; }
+  .settings-card { display:flex; flex-direction:column; gap:16px; padding:20px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); }
+  .settings-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .settings-actions { display:flex; flex-direction:column; gap:8px; }
+
+  .create-modal-card { max-width:520px; }
+  .create-form { display:flex; flex-direction:column; gap:14px; padding:16px 20px 20px; overflow-y:auto; min-height:0; }
+  .create-form > * { flex-shrink:0; }
+  .create-author-bar, .edit-avatar-row { display:flex; align-items:center; gap:12px; }
+  #edit-profile-form { padding:4px 20px 20px; overflow-y:auto; }
+  .create-preview-video { width:100%; max-height:360px; }
+  .clear-preview-btn { position:absolute; top:10px; right:10px; z-index:2; width:32px; height:32px; border:0; border-radius:50%; background:rgba(0,0,0,.65); color:#fff; display:grid; place-items:center; }
+  .clear-preview-btn svg { width:16px; height:16px; }
+  .comments-modal-card { max-width:500px; height:min(70vh,640px); }
+  .comments-modal-list { flex:1; overflow-y:auto; padding:16px 20px; display:flex; flex-direction:column; gap:14px; }
+  #reel-comment-form { padding:12px 16px; border-top:1px solid var(--border); }
+  .post-modal-card { max-width:935px; }
+  .post-modal-content { overflow-y:auto; min-height:0; }
+  .modal-close-floating { position:absolute; top:10px; right:10px; z-index:3; width:34px; height:34px; border:0; border-radius:50%; background:rgba(0,0,0,.6); color:#fff; display:grid; place-items:center; }
+  .modal-close-floating svg { width:18px; height:18px; }
+
+  .side-drawer { position:fixed; top:0; bottom:0; left:var(--sidebar-w); width:370px; max-width:92vw; z-index:45; display:flex; flex-direction:column; padding:20px 16px; background:var(--surface); border-right:1px solid var(--border); box-shadow:var(--shadow-lg); }
+  .drawer-search-box { padding-bottom:8px; }
+
+  .story-modal { position:fixed; inset:0; z-index:120; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(8,8,12,.96); }
+  .story-progress { position:absolute; top:10px; left:12px; right:12px; z-index:4; display:flex; gap:4px; }
+  .story-progress > * { flex:1; }
+  .story-header { position:absolute; top:22px; left:12px; right:12px; z-index:4; display:flex; align-items:center; justify-content:space-between; color:#fff; }
+  .story-author-info, .story-controls { display:flex; align-items:center; gap:10px; }
+  .story-video { width:100%; height:100%; object-fit:contain; }
+  .story-footer { position:absolute; left:12px; right:12px; bottom:14px; z-index:4; color:#fff; }
+  .story-nav-zone { position:absolute; top:70px; bottom:70px; width:35%; z-index:3; border:0; background:transparent; }
+  .story-nav-zone.prev { left:0; }
+  .story-nav-zone.next { right:0; }
+
+  @media (max-width:1100px) { .home-rail { display:none; } }
+  @media (max-width:860px) {
+    .side-drawer { left:0; }
+    .home-layout { grid-template-columns:minmax(0,560px); }
+    .chat-shell { grid-template-columns:1fr; }
+    .chat-shell .chat-main, .chat-shell.has-active-chat .chat-sidebar { display:none; }
+    .chat-shell.has-active-chat .chat-main { display:flex; }
+  }
+</style>
 </head>
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
