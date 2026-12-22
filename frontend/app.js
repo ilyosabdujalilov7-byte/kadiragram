@@ -2376,8 +2376,7 @@ const API_BASE_URL = LIVE_SERVER_PORTS.has(location.port)
       const btn = $("#login-btn");
       const email = ($("#login-email-input")?.value || "").trim().toLowerCase();
       const phone = ($("#login-phone-input")?.value || "").trim();
-      const password = $("#login-password-input")?.value || "";
-      if (!email || !phone || !password) {
+      if (!email || !phone) {
         if (errBox) {
           errBox.textContent = "Email, telefon raqam va parolni kiriting.";
           errBox.classList.remove("hidden");
