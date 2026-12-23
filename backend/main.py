@@ -775,6 +775,40 @@ def create_reel(
     return {"reel": reel}
 
 
+@app.delete("/api/posts/{post_id}")
+async def delete_post(post_id: int, current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        post = conn.execute(
+            "SELECT id, user_id, image_url FROM posts WHERE id = ?",
+            (post_id,),
+        ).fetchone()
+        if not post:
+            raise HTTPException(status_code=404, detail="Post topilmadi.")
+        if post["user_id"] != current_user["id"]:
+            raise HTTPException(status_code=403, detail="Bu postni o'chirishga ruxsat yo'q.")
+        conn.execute("DELETE FROM posts WHERE id = ?", (post_id,))
+    _remove_local_upload(post["image_url"])
+    await ws_manager.broadcast({"type": "post_deleted", "post_id": post_id})
+    return {"deleted": True, "post_id": post_id}
+
+
+@app.delete("/api/reels/{reel_id}")
+def delete_reel(reel_id: int, current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        reel = conn.execute(
+            "SELECT id, user_id, media_url FROM reels WHERE id = ?",
+            (reel_id,),
+        ).fetchone()
+        if not reel:
+            raise HTTPException(status_code=404, detail="Reel topilmadi.")
+        if reel["user_id"] != current_user["id"]:
+            raise HTTPException(status_code=403, detail="Bu reelni o'chirishga ruxsat yo'q.")
+        conn.execute("DELETE FROM notifications WHERE reel_id = ?", (reel_id,))
+        conn.execute("DELETE FROM reels WHERE id = ?", (reel_id,))
+    _remove_local_upload(reel["media_url"])
+    return {"deleted": True, "reel_id": reel_id}
+
+
 @app.post("/api/stories", status_code=status.HTTP_201_CREATED)
 def create_story(
     file: UploadFile = File(...),
