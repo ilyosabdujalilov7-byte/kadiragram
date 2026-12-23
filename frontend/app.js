@@ -3428,7 +3428,7 @@
         try {
           const result = await api(`/api/comments/${commentId}/replies`, { method: "POST", body: { body } });
           const reply = result.reply;
-          const row = replyForm.closest(".comment-row");
+          const row = replyForm.closest(".comment-row, .mini-comment");
           const replies = row?.querySelector(".comment-replies");
           replies?.insertAdjacentHTML("beforeend", `<div class="comment-reply"><strong data-open-profile="${esc(reply.username)}">${esc(reply.username)}</strong> ${esc(reply.body)}</div>`);
           input.value = "";
