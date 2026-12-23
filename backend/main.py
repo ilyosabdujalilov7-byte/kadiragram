@@ -1732,6 +1732,7 @@ def serve_stylesheet():
 async def toggle_follow(username: str = Query(...), current_user: dict = Depends(get_current_user)):
     me = int(current_user["id"])
     clean = username.strip().lstrip("@")
+    notification_payload = None
     with get_db() as conn:
         target = conn.execute("SELECT id, username, is_private FROM users WHERE username = ?", (clean,)).fetchone()
         if not target or int(target["id"]) == me or _is_blocked(conn, me, int(target["id"])):
@@ -1748,14 +1749,22 @@ async def toggle_follow(username: str = Query(...), current_user: dict = Depends
             is_following = False
             request_pending = False
         elif target["is_private"]:
-            conn.execute("INSERT OR IGNORE INTO follow_requests (requester_id, target_id, created_at) VALUES (?, ?, ?)", (me, target_id, utc_now_iso()))
+            created_at = utc_now_iso()
+            conn.execute("INSERT OR IGNORE INTO follow_requests (requester_id, target_id, created_at) VALUES (?, ?, ?)", (me, target_id, created_at))
             is_following = False
             request_pending = True
+            notification_payload = {"actor_id": me, "actor_username": current_user["username"], "type": "follow_request", "message": "sizga obuna bo'lishni so'radi", "created_at": created_at}
+            conn.execute("INSERT INTO notifications (recipient_id, actor_id, type, post_id, reel_id, message, is_read, created_at) VALUES (?, ?, 'follow_request', NULL, NULL, ?, 0, ?)", (target_id, me, "sizga obuna bo'lishni so'radi", created_at))
         else:
-            conn.execute("INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)", (me, target_id, utc_now_iso()))
+            created_at = utc_now_iso()
+            conn.execute("INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)", (me, target_id, created_at))
             is_following = True
             request_pending = False
+            notification_payload = {"actor_id": me, "actor_username": current_user["username"], "type": "follow", "message": "sizga obuna bo'ldi", "created_at": created_at}
+            conn.execute("INSERT INTO notifications (recipient_id, actor_id, type, post_id, reel_id, message, is_read, created_at) VALUES (?, ?, 'follow', NULL, NULL, ?, 0, ?)", (target_id, me, "sizga obuna bo'ldi", created_at))
         followers_count = conn.execute("SELECT COUNT(*) FROM follows WHERE following_id = ?", (target_id,)).fetchone()[0]
+    if notification_payload:
+        await ws_manager.send_to_user(target_id, {"type": "notification", "notification": notification_payload})
     return {"is_following": is_following, "request_pending": request_pending, "followers_count": followers_count}
 
 
@@ -1814,13 +1823,18 @@ def list_follow_requests(current_user: dict = Depends(get_current_user)):
 
 
 @app.post("/api/follow-requests/{request_id}/accept")
-def accept_follow_request(request_id: int, current_user: dict = Depends(get_current_user)):
+async def accept_follow_request(request_id: int, current_user: dict = Depends(get_current_user)):
     with get_db() as conn:
         request = conn.execute("SELECT requester_id FROM follow_requests WHERE id = ? AND target_id = ?", (request_id, current_user["id"])).fetchone()
         if not request:
             raise HTTPException(status_code=404, detail="Obuna so'rovi topilmadi.")
-        conn.execute("INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)", (request["requester_id"], current_user["id"], utc_now_iso()))
+        requester_id = int(request["requester_id"])
+        created_at = utc_now_iso()
+        conn.execute("INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)", (requester_id, current_user["id"], created_at))
         conn.execute("DELETE FROM follow_requests WHERE id = ?", (request_id,))
+        payload = {"actor_id": int(current_user["id"]), "actor_username": current_user["username"], "type": "follow_accepted", "message": "obuna so'rovingizni qabul qildi", "created_at": created_at}
+        conn.execute("INSERT INTO notifications (recipient_id, actor_id, type, post_id, reel_id, message, is_read, created_at) VALUES (?, ?, 'follow_accepted', NULL, NULL, ?, 0, ?)", (requester_id, current_user["id"], "obuna so'rovingizni qabul qildi", created_at))
+    await ws_manager.send_to_user(requester_id, {"type": "notification", "notification": payload})
     return {"success": True}
 
 
