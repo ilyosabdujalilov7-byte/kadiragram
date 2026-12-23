@@ -1676,8 +1676,15 @@
                   : `<button type="button" class="btn btn-secondary btn-sm" data-action="open-chat-user" data-user-id="${u.id}">Xabar</button>
                      <button type="button" class="btn ${u.is_following || u.follow_request_pending ? "btn-secondary" : "btn-primary"} btn-sm" data-follow-btn="${esc(u.username)}" data-profile-follow="1">${u.is_following ? "Obuna bo'lingan" : u.follow_request_pending ? "So'rov yuborildi" : "Obuna bo'lish"}</button>`
               }
-              <button type="button" class="btn btn-secondary btn-sm profile-share-btn" data-action="share-profile">Profilni ulashish</button>
-              ${!isMe ? `<button type="button" class="btn btn-secondary btn-sm" data-action="block-user" data-username="${esc(u.username)}">Bloklash</button>` : ""}
+              <div class="profile-more-wrap">
+                <button type="button" class="icon-btn profile-more-btn" data-action="toggle-profile-menu" aria-label="Qo‘shimcha amallar" aria-expanded="false" title="Qo‘shimcha amallar">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>
+                </button>
+                <div class="profile-more-menu hidden" id="profile-more-menu">
+                  <button type="button" data-action="share-profile">Profilni ulashish</button>
+                  ${!isMe ? `<button type="button" class="danger" data-action="block-user" data-username="${esc(u.username)}">Bloklash</button>` : ""}
+                </div>
+              </div>
               <button type="button" class="icon-btn profile-find-btn" data-nav="search" aria-label="Odamlarni topish" title="Odamlarni topish"><span class="nav-svg">${ICONS.userPlus}</span></button>
             </div>
           </div>
@@ -3147,11 +3154,25 @@
       }
 
       const actionEl = e.target.closest("[data-action]");
-      if (!actionEl) return;
+      if (!actionEl) {
+        document.querySelectorAll(".profile-more-menu:not(.hidden)").forEach((menu) => menu.classList.add("hidden"));
+        document.querySelectorAll(".profile-more-btn[aria-expanded=true]").forEach((btn) => btn.setAttribute("aria-expanded", "false"));
+        return;
+      }
       const action = actionEl.getAttribute("data-action");
+      if (action !== "toggle-profile-menu" && !actionEl.closest(".profile-more-menu")) {
+        document.querySelectorAll(".profile-more-menu:not(.hidden)").forEach((menu) => menu.classList.add("hidden"));
+        document.querySelectorAll(".profile-more-btn[aria-expanded=true]").forEach((btn) => btn.setAttribute("aria-expanded", "false"));
+      }
       const postId = Number(actionEl.getAttribute("data-post-id"));
 
-      if (action === "toggle-search") toggleDrawer("search-drawer");
+      if (action === "toggle-profile-menu") {
+        const menu = actionEl.parentElement.querySelector(".profile-more-menu");
+        const opening = menu?.classList.contains("hidden");
+        menu?.classList.toggle("hidden", !opening);
+        actionEl.setAttribute("aria-expanded", opening ? "true" : "false");
+      }
+      else if (action === "toggle-search") toggleDrawer("search-drawer");
       else if (action === "toggle-notifications") toggleDrawer("notifications-drawer");
       else if (action === "close-drawers") closeAllDrawers();
       else if (action === "open-create") openCreateModal("post");
