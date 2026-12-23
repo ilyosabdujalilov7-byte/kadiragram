@@ -145,6 +145,24 @@ ws_manager = ConnectionManager()
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    with get_db() as conn:
+        conn.execute("""CREATE TABLE IF NOT EXISTS comment_likes (
+            comment_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (comment_id, user_id),
+            FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS comment_replies (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            comment_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            body TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )""")
     seed_if_empty()
     seed_reels_if_empty()
     yield
@@ -317,18 +335,29 @@ def _fetch_post_dict(conn: sqlite3.Connection, post_id: int, viewer_id: int, pre
         comments = conn.execute(
             """
             SELECT c.id, c.post_id, c.user_id, c.body, c.created_at,
-                   u.username, u.full_name, u.avatar_url, u.is_verified
+                   u.username, u.full_name, u.avatar_url, u.is_verified,
+                   (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.id) AS likes_count,
+                   EXISTS(SELECT 1 FROM comment_likes cl WHERE cl.comment_id = c.id AND cl.user_id = ?) AS is_liked
             FROM comments c
             JOIN users u ON u.id = c.user_id
             WHERE c.post_id = ?
             ORDER BY c.created_at DESC
             LIMIT ?
             """,
-            (post_id, preview_comments),
+            (viewer_id, post_id, preview_comments),
         ).fetchall()
-        item["recent_comments"] = [
-            {**dict(c), "is_verified": bool(c["is_verified"])} for c in reversed(comments)
-        ]
+        item["recent_comments"] = []
+        for c in reversed(comments):
+            comment = {**dict(c), "is_verified": bool(c["is_verified"]), "is_liked": bool(c["is_liked"])}
+            replies = conn.execute(
+                """SELECT r.id, r.comment_id, r.user_id, r.body, r.created_at,
+                          u.username, u.full_name, u.avatar_url, u.is_verified
+                   FROM comment_replies r JOIN users u ON u.id = r.user_id
+                   WHERE r.comment_id = ? ORDER BY r.created_at ASC""",
+                (c["id"],),
+            ).fetchall()
+            comment["replies"] = [{**dict(r), "is_verified": bool(r["is_verified"])} for r in replies]
+            item["recent_comments"].append(comment)
     else:
         item["recent_comments"] = []
     return item
@@ -1170,6 +1199,66 @@ async def create_post_comment(post_id: int, payload: ReelCommentRequest, current
     if notification_payload:
         await ws_manager.send_to_user(owner_id, {"type": "notification", "notification": notification_payload})
     return {"comment": comment, "comments_count": comments_count}
+
+
+
+@app.post("/api/comments/{comment_id}/like")
+def toggle_comment_like(comment_id: int, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    with get_db() as conn:
+        comment = conn.execute(
+            """SELECT c.id, c.post_id, p.user_id AS post_owner_id
+               FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ?""",
+            (comment_id,),
+        ).fetchone()
+        if not comment:
+            raise HTTPException(status_code=404, detail="Komment topilmadi.")
+        _require_user_content_access(conn, comment["post_owner_id"], me)
+        existing = conn.execute(
+            "SELECT 1 FROM comment_likes WHERE comment_id = ? AND user_id = ?",
+            (comment_id, me),
+        ).fetchone()
+        if existing:
+            conn.execute("DELETE FROM comment_likes WHERE comment_id = ? AND user_id = ?", (comment_id, me))
+            is_liked = False
+        else:
+            conn.execute(
+                "INSERT INTO comment_likes (comment_id, user_id, created_at) VALUES (?, ?, ?)",
+                (comment_id, me, utc_now_iso()),
+            )
+            is_liked = True
+        likes_count = conn.execute(
+            "SELECT COUNT(*) FROM comment_likes WHERE comment_id = ?", (comment_id,)
+        ).fetchone()[0]
+    return {"is_liked": is_liked, "likes_count": likes_count}
+
+
+@app.post("/api/comments/{comment_id}/replies", status_code=status.HTTP_201_CREATED)
+async def create_comment_reply(comment_id: int, payload: ReelCommentRequest, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    body = payload.body.strip()
+    if not body or len(body) > 600:
+        raise HTTPException(status_code=400, detail="Javob 1–600 belgi bo'lishi kerak.")
+    with get_db() as conn:
+        comment = conn.execute(
+            """SELECT c.id, c.user_id, c.post_id, p.user_id AS post_owner_id
+               FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ?""",
+            (comment_id,),
+        ).fetchone()
+        if not comment:
+            raise HTTPException(status_code=404, detail="Komment topilmadi.")
+        _require_user_content_access(conn, comment["post_owner_id"], me)
+        cursor = conn.execute(
+            "INSERT INTO comment_replies (comment_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
+            (comment_id, me, body, utc_now_iso()),
+        )
+        row = conn.execute(
+            """SELECT r.id, r.comment_id, r.user_id, r.body, r.created_at,
+                      u.username, u.full_name, u.avatar_url, u.is_verified
+               FROM comment_replies r JOIN users u ON u.id = r.user_id WHERE r.id = ?""",
+            (cursor.lastrowid,),
+        ).fetchone()
+    return {"reply": {**dict(row), "is_verified": bool(row["is_verified"])}}
 
 
 @app.post("/api/reels/{reel_id}/view")
