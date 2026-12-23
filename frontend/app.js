@@ -1283,10 +1283,10 @@
 
   function setReelsMuted(muted) {
     state.reelsMuted = muted;
-    $(".reel-card video.reel-media").forEach((video) => {
+    $$(".reel-card video.reel-media").forEach((video) => {
       video.muted = muted;
     });
-    $(".reel-card [data-action='toggle-reel-sound']").forEach((button) => {
+    $$(".reel-card [data-action='toggle-reel-sound']").forEach((button) => {
       button.innerHTML = muted ? ICONS.volumeOff : ICONS.volumeOn;
       button.setAttribute("aria-label", muted ? "Ovozni yoqish" : "Ovozni o'chirish");
       button.title = muted ? "Ovozni yoqish" : "Ovozni o'chirish";
