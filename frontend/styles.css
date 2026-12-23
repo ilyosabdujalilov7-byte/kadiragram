@@ -2863,9 +2863,20 @@ button, input, textarea, select { min-width: 0; }
     row-gap: 18px;
     padding: 28px 12px 26px;
   }
+  #view-profile #profile-header .profile-display-name {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: center;
+    width: 100%;
+    text-align: center;
+    font-size: 1.12rem;
+    line-height: 1.3;
+    font-weight: 700;
+    margin: 0 0 4px;
+  }
   #view-profile #profile-header .profile-avatar-col {
     grid-column: 1;
-    grid-row: 1;
+    grid-row: 2;
     align-self: start;
     justify-content: center;
     width: 148px;
@@ -3418,7 +3429,7 @@ button, input, textarea, select { min-width: 0; }
   }
   #view-profile #profile-header .profile-actions {
     grid-column: 1 / -1;
-    grid-row: 3;
+    grid-row: 4;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -3435,7 +3446,7 @@ button, input, textarea, select { min-width: 0; }
   }
   #view-profile #profile-header .profile-bio-block {
     grid-column: 1 / -1;
-    grid-row: 4;
+    grid-row: 5;
     width: 100%;
     min-width: 0;
     margin-top: 0;
@@ -3574,7 +3585,7 @@ button, input, textarea, select { min-width: 0; }
 @media (max-width: 860px) {
   #view-profile #profile-header {
     grid-template-columns: minmax(112px, 30%) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto;
+    grid-template-rows: auto auto auto auto auto;
     column-gap: 14px;
     row-gap: 12px;
     align-items: center;
@@ -3594,7 +3605,7 @@ button, input, textarea, select { min-width: 0; }
   }
   #view-profile #profile-header .profile-handle {
     grid-column: 1 / -1;
-    grid-row: 2;
+    grid-row: 3;
     align-self: start;
     margin: 0;
     font-size: .95rem;
@@ -3602,7 +3613,7 @@ button, input, textarea, select { min-width: 0; }
   }
   #view-profile #profile-header .profile-stats {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 2;
     align-self: center;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 3px;
