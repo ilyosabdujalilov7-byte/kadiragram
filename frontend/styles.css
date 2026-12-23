@@ -3526,3 +3526,20 @@ button, input, textarea, select { min-width: 0; }
     stroke-width: 3 !important;
   }
 }
+
+
+/* Profile overflow actions */
+#view-profile #profile-header .profile-more-wrap { position:relative; display:flex; align-items:center; justify-content:center; min-width:42px; }
+#view-profile #profile-header .profile-more-btn { display:grid; place-items:center; width:42px; min-width:42px; height:42px; padding:8px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); }
+#view-profile #profile-header .profile-more-btn svg { width:22px; height:22px; }
+#view-profile #profile-header .profile-more-menu { position:absolute; z-index:80; top:calc(100% + 7px); right:0; display:grid; min-width:180px; padding:6px; border:1px solid var(--border); border-radius:12px; background:var(--surface); box-shadow:0 12px 32px rgba(0,0,0,.22); }
+#view-profile #profile-header .profile-more-menu.hidden { display:none; }
+#view-profile #profile-header .profile-more-menu button { width:100%; min-height:42px; padding:10px 12px; border:0; border-radius:8px; background:transparent; color:var(--text); text-align:left; font:inherit; cursor:pointer; }
+#view-profile #profile-header .profile-more-menu button:hover { background:var(--surface-hover, rgba(127,127,127,.12)); }
+#view-profile #profile-header .profile-more-menu button.danger { color:var(--danger, #ef4444); }
+@media (max-width:860px) {
+  #view-profile #profile-header .profile-actions { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px; align-items:center; }
+  #view-profile #profile-header .profile-actions .profile-more-wrap { grid-column:3; grid-row:1; }
+  #view-profile #profile-header .profile-actions .profile-find-btn { display:none; }
+  #view-profile #profile-header .profile-more-btn { width:42px; min-width:42px; min-height:42px; }
+}
