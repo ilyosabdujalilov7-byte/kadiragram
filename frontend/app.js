@@ -2204,7 +2204,7 @@
     if (resumePlayback && !sv.paused) {
       const video = $("#story-video");
       if (!video.classList.contains("hidden")) playStoryVideo(video);
-      startStoryTick();
+      else startStoryTick();
     }
   }
 
@@ -2288,6 +2288,8 @@
     video.onended = null;
     video.onloadedmetadata = null;
     video.onerror = null;
+    video.ontimeupdate = null;
+    video.preload = "auto";
     video.removeAttribute("src");
     video.load();
     img.classList.toggle("hidden", isVideo);
@@ -2346,10 +2348,15 @@
         }
         sv.duration = video.duration * 1000;
         if (!sv.paused) playStoryVideo(video);
-        startStoryTick();
       };
       video.onended = () => {
         if (state.storyGroups[sv.groupIndex]?.stories[sv.storyIndex]?.id === currentStoryId) advanceStory(1);
+      };
+      video.ontimeupdate = () => {
+        if (state.storyGroups[sv.groupIndex]?.stories[sv.storyIndex]?.id !== currentStoryId) return;
+        const pct = video.duration > 0 ? Math.min(100, (video.currentTime / video.duration) * 100) : 0;
+        const fill = document.querySelector('.story-bar-fill[data-bar-idx="' + sv.storyIndex + '"]');
+        if (fill) fill.style.width = pct + "%";
       };
       video.onerror = () => {
         if (state.storyGroups[sv.groupIndex]?.stories[sv.storyIndex]?.id !== currentStoryId) return;
