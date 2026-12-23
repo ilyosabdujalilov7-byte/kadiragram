@@ -263,6 +263,15 @@ SCHEMA = """
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS reel_views (
+                user_id INTEGER NOT NULL,
+                reel_id INTEGER NOT NULL,
+                viewed_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, reel_id),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (reel_id) REFERENCES reels(id) ON DELETE CASCADE
+            );
+
             CREATE TABLE IF NOT EXISTS reel_likes (
                 user_id INTEGER NOT NULL,
                 reel_id INTEGER NOT NULL,
