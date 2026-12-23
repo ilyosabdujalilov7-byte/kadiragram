@@ -113,6 +113,8 @@
     activeChatUser: null,
     chatConversations: [],
     chatSearchTimer: null,
+    shareContent: null,
+    shareSearchTimer: null,
     reelsMuted: true,
     reelMediaScale: 1,
     exploreTag: "",
@@ -381,8 +383,13 @@
     updateMessagesBadge();
     loadChatConversations();
     connectWs();
-    const sharedProfile = new URLSearchParams(location.search).get("profile");
-    navigate(sharedProfile ? "profile" : "home", sharedProfile);
+    const params = new URLSearchParams(location.search);
+    const sharedProfile = params.get("profile");
+    const sharedPostId = Number(params.get("post"));
+    const sharedReelId = Number(params.get("reel"));
+    if (sharedReelId) navigate("reels", sharedReelId);
+    else navigate(sharedProfile ? "profile" : "home", sharedProfile);
+    if (sharedPostId) setTimeout(() => openPostModal(sharedPostId), 300);
   }
 
   function syncMyAvatars() {
@@ -1402,6 +1409,9 @@
             <span class="reel-action-icon">${ICONS.comment}</span>
             <span class="reel-comment-count">${r.comments_count}</span>
           </button>
+          <button type="button" class="reel-action-btn" data-action="share-reel" data-reel-id="${r.id}" aria-label="Yuborish" title="Yuborish">
+            <span class="reel-action-icon">${ICONS.share}</span><span>Yuborish</span>
+          </button>
           <button type="button" class="reel-action-btn ${r.is_bookmarked ? "bookmarked" : ""}" data-action="reel-bookmark" data-reel-id="${r.id}">
             <span class="reel-action-icon">${r.is_bookmarked ? ICONS.bookmarkFilled : ICONS.bookmark}</span>
             <span>Saqlash</span>
@@ -1611,12 +1621,83 @@
     }
   }
 
+  function renderChatMessageBody(body) {
+    return esc(body).replace(/(https?:\/\/[^\s<]+)/g, (url) =>
+      `<a class="chat-share-link" href="${url}" rel="noopener noreferrer">${url}</a>`,
+    );
+  }
+
+  function openShareModal(type, contentId) {
+    const isReel = type === "reel";
+    const url = `${location.origin}/?${isReel ? "reel" : "post"}=${encodeURIComponent(contentId)}`;
+    state.shareContent = { type: isReel ? "reel" : "post", id: Number(contentId), url };
+    $("#share-modal-title").textContent = isReel ? "Reelni yuborish" : "Postni yuborish";
+    $("#share-modal-preview").innerHTML = `
+      <span class="share-preview-type">${isReel ? "REELS" : "POST"}</span>
+      <span><strong>${isReel ? "Videoni ulashing" : "Postni ulashing"}</strong><small>${esc(url)}</small></span>
+    `;
+    $("#share-user-search").value = "";
+    $("#share-modal").classList.remove("hidden");
+    loadSharePeople("");
+    setTimeout(() => $("#share-user-search")?.focus(), 80);
+  }
+
+  async function loadSharePeople(query = "") {
+    const list = $("#share-user-list");
+    if (!list) return;
+    const term = String(query || "").trim();
+    list.innerHTML = `<div class="drawer-empty">Foydalanuvchilar yuklanmoqda...</div>`;
+    try {
+      const data = await api(`/api/messages/people${term ? `?q=${encodeURIComponent(term)}` : ""}`);
+      if ($("#share-user-search")?.value.trim() !== term) return;
+      const users = data.users || [];
+      list.innerHTML = users.length
+        ? users.map((user) => `
+            <div class="share-person-row">
+              <img class="avatar md" src="${esc(avatarUrl(user))}" alt="" />
+              <span class="share-person-info">
+                <strong>${esc(user.username)}${verifiedHtml(user.is_verified)}</strong>
+                <small>${esc(user.full_name || "")}</small>
+              </span>
+              <button type="button" class="btn btn-primary btn-sm share-send-btn" data-action="share-to-user" data-user-id="${user.id}">Yuborish</button>
+            </div>
+          `).join("")
+        : `<div class="drawer-empty">${term ? "Foydalanuvchi topilmadi." : "Hozircha obuna yoki suhbatlaringizdagi odam yo‘q. Qidiruv orqali toping."}</div>`;
+    } catch (err) {
+      list.innerHTML = `<div class="drawer-empty">${esc(err.message)}</div>`;
+    }
+  }
+
+  async function sendSharedContent(userId, button) {
+    const shared = state.shareContent;
+    const recipientId = Number(userId);
+    if (!shared || !Number.isInteger(recipientId) || recipientId <= 0) return;
+    button.disabled = true;
+    const originalText = button.textContent;
+    button.textContent = "Yuborilmoqda...";
+    const label = shared.type === "reel" ? "🎬 Reelni ko‘ring:" : "🖼️ Postni ko‘ring:";
+    try {
+      await api(`/api/messages/${recipientId}`, {
+        method: "POST",
+        body: { body: `${label} ${shared.url}` },
+      });
+      button.textContent = "Yuborildi ✓";
+      button.classList.add("is-sent");
+      loadChatConversations();
+      showToast("Havola xabar orqali yuborildi", "check");
+    } catch (err) {
+      button.disabled = false;
+      button.textContent = originalText || "Yuborish";
+      showToast(err.message, "alert");
+    }
+  }
+
   function renderChatMessage(message) {
     const mine = Number(message.sender_id) === Number(state.user?.id);
     return `
       <div class="chat-message-row ${mine ? "mine" : "theirs"}" data-message-id="${message.id}">
         <div class="chat-message-bubble">
-          <div class="chat-message-text">${esc(message.body)}</div>
+          <div class="chat-message-text">${renderChatMessageBody(message.body)}</div>
           <div class="chat-message-meta">${timeAgo(message.created_at)}${mine && message.is_read ? " · Ko'rildi" : ""}</div>
         </div>
       </div>
@@ -2763,6 +2844,11 @@
       clearTimeout(state.chatSearchTimer);
       state.chatSearchTimer = setTimeout(() => searchChatPeople(e.target.value), 250);
     });
+    $("#share-user-search")?.addEventListener("input", (e) => {
+      clearTimeout(state.shareSearchTimer);
+      const query = e.target.value;
+      state.shareSearchTimer = setTimeout(() => loadSharePeople(query), 220);
+    });
     $("#chat-back-btn")?.addEventListener("click", () => {
       state.activeChatUserId = null;
       state.activeChatUser = null;
@@ -3317,13 +3403,11 @@
       else if (action === "bookmark") handleBookmark(postId);
       else if (action === "open-post") openPostModal(postId);
       else if (action === "share-post") {
-        const url = `${location.origin}/?post=${postId}`;
-        try {
-          await navigator.clipboard.writeText(url);
-          showToast("Post havolasi nusxalandi!", "link");
-        } catch (_) {
-          showToast(url, "link");
-        }
+        openShareModal("post", postId);
+      } else if (action === "share-reel") {
+        openShareModal("reel", Number(actionEl.getAttribute("data-reel-id")));
+      } else if (action === "share-to-user") {
+        await sendSharedContent(actionEl.getAttribute("data-user-id"), actionEl);
       } else if (action === "delete-post") {
         if (!confirm("Bu postni rostdan ham o'chirmoqchimisiz?")) return;
         try {
@@ -3549,11 +3633,6 @@
       state.onlineIds = new Set((me.online_user_ids || []).map(Number));
       showApp();
 
-      const params = new URLSearchParams(location.search);
-      const sharedPostId = Number(params.get("post"));
-      if (sharedPostId) {
-        setTimeout(() => openPostModal(sharedPostId), 300);
-      }
     } catch (_) {
       showAuth();
     }
