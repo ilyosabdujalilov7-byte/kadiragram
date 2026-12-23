@@ -1662,7 +1662,10 @@
         </div>
         <div class="profile-info-col">
           <div class="profile-top-row">
-            <h2 class="profile-username">${esc(u.username)}${verifiedHtml(u.is_verified)}</h2>
+            <div class="profile-name-stack">
+              <h2 class="profile-username">${esc(u.username)}${verifiedHtml(u.is_verified)}</h2>
+              <div class="profile-bio-name">${esc(u.full_name || u.username)}</div>
+            </div>
             <div class="profile-actions">
               ${
                 isMe
@@ -1690,7 +1693,6 @@
             <button type="button" class="stat-btn" data-open-list="following" data-username="${esc(u.username)}"><strong>${u.following_count}</strong> obuna</button>
           </div>
           <div class="profile-bio-block">
-            <div class="profile-bio-name">${esc(u.full_name || u.username)}</div>
             ${u.bio ? `<div class="profile-bio-text">${esc(u.bio)}</div>` : ""}
             ${renderWebsiteLink(u.website)}
           </div>
