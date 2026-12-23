@@ -3768,3 +3768,47 @@ button, input, textarea, select { min-width: 0; }
     display: none !important;
   }
 }
+
+
+/* Profile avatar: slightly smaller and vertically centered with the username */
+@media (min-width: 861px) {
+  #view-profile #profile-header {
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+  }
+  #view-profile #profile-header .profile-avatar-col {
+    grid-row: 1;
+    align-self: center;
+    justify-content: center;
+    align-items: center;
+  }
+  #view-profile #profile-header .profile-avatar-col .avatar-wrap,
+  #view-profile #profile-header .profile-avatar-col .avatar.xl {
+    width: 88px;
+    height: 88px;
+    max-width: 88px;
+  }
+  #view-profile #profile-header .profile-username {
+    align-self: center;
+  }
+}
+@media (max-width: 860px) {
+  #view-profile #profile-header .profile-avatar-col {
+    grid-row: 1;
+    align-self: center;
+    justify-content: center;
+    align-items: center;
+  }
+  #view-profile #profile-header .profile-avatar-col .avatar-wrap,
+  #view-profile #profile-header .profile-avatar-col .avatar.xl {
+    width: 76px;
+    height: 76px;
+    max-width: 76px;
+  }
+  #view-profile #profile-header .profile-name-stack {
+    align-self: center;
+    justify-content: center;
+    padding-left: 8px;
+    transform: none;
+  }
+}
