@@ -3128,7 +3128,7 @@
         video.pause();
       } else {
         if (!video.classList.contains("hidden")) playStoryVideo(video);
-        startStoryTick();
+        else startStoryTick();
       }
     });
     $("#story-mute-btn")?.addEventListener("click", () => {
