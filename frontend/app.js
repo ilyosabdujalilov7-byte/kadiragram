@@ -1016,8 +1016,20 @@
         ? `<button type="button" class="post-view-comments" data-action="open-post" data-post-id="${p.id}">Barcha ${p.comments_count} ta izohni ko'rish</button>`
         : "";
     const items = (p.recent_comments || [])
-      .map(
-        (c) => `<div class="mini-comment"><strong data-open-profile="${esc(c.username)}">${esc(c.username)}</strong>${esc(c.body)}</div>`
+      .map((c) => `
+        <div class="mini-comment" data-comment-id="${c.id}">
+          <div class="mini-comment-line"><strong data-open-profile="${esc(c.username)}">${esc(c.username)}</strong>${esc(c.body)}</div>
+          <div class="comment-meta">
+            <span>${timeAgo(c.created_at)}</span>
+            <button type="button" class="comment-like-btn ${c.is_liked ? "liked" : ""}" data-comment-like="${c.id}" aria-label="Kommentga like">${c.is_liked ? ICONS.heartFilled : ICONS.heart} <span>${c.likes_count || 0}</span></button>
+            <button type="button" class="comment-reply-btn" data-comment-reply="${c.id}">Javob berish</button>
+          </div>
+          <div class="comment-replies">${(c.replies || []).map(r => `<div class="comment-reply"><strong data-open-profile="${esc(r.username)}">${esc(r.username)}</strong> ${esc(r.body)}</div>`).join("")}</div>
+          <form class="comment-reply-form hidden" data-reply-form="${c.id}">
+            <input type="text" maxlength="600" placeholder="Javob yozing..." />
+            <button type="submit">Yuborish</button>
+          </form>
+        </div>`
       )
       .join("");
     return `${viewBtn}<div class="post-mini-comments">${items}</div>`;
