@@ -205,6 +205,16 @@ SCHEMA = """
                 FOREIGN KEY (target_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS blocked_users (
+                blocker_id INTEGER NOT NULL,
+                blocked_id INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (blocker_id, blocked_id),
+                CHECK (blocker_id != blocked_id),
+                FOREIGN KEY (blocker_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (blocked_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
             CREATE TABLE IF NOT EXISTS user_account_links (
                 owner_user_id INTEGER NOT NULL,
                 linked_user_id INTEGER NOT NULL,
@@ -324,6 +334,7 @@ SCHEMA = """
             CREATE INDEX IF NOT EXISTS idx_stories_expires ON stories(expires_at DESC);
             CREATE INDEX IF NOT EXISTS idx_reels_created ON reels(created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_reel_comments_reel ON reel_comments(reel_id, created_at ASC);
+            CREATE INDEX IF NOT EXISTS idx_blocked_users_blocked ON blocked_users(blocked_id, blocker_id);
             CREATE INDEX IF NOT EXISTS idx_direct_messages_sender ON direct_messages(sender_id, recipient_id, id DESC);
             CREATE INDEX IF NOT EXISTS idx_direct_messages_recipient ON direct_messages(recipient_id, sender_id, id DESC);
             """
@@ -341,6 +352,7 @@ def _init_postgres() -> None:
             if statement.strip():
                 pg.execute(statement)
         pg.execute("ALTER TABLE notifications ADD COLUMN IF NOT EXISTS reel_id INTEGER")
+        pg.execute("CREATE TABLE IF NOT EXISTS blocked_users (blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at TEXT NOT NULL, PRIMARY KEY (blocker_id, blocked_id), CHECK (blocker_id <> blocked_id))")
 
 
 def _init_sqlite() -> None:
