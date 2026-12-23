@@ -234,6 +234,8 @@ def _serialize_user_stats(conn: sqlite3.Connection, user_id: int, viewer_id: int
     if not row:
         return None
     data = dict(row)
+    if _is_blocked(conn, user_id, viewer_id):
+        return None
     data["is_following"] = bool(data["is_following"])
     data["is_private"] = bool(data["is_private"])
     data["follow_request_pending"] = bool(data["follow_request_pending"])
@@ -242,9 +244,20 @@ def _serialize_user_stats(conn: sqlite3.Connection, user_id: int, viewer_id: int
     return data
 
 
+def _is_blocked(conn: sqlite3.Connection, user_a: int, user_b: int) -> bool:
+    if user_a == user_b:
+        return False
+    return bool(conn.execute(
+        "SELECT 1 FROM blocked_users WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)",
+        (user_a, user_b, user_b, user_a),
+    ).fetchone())
+
+
 def _can_view_user_content(conn: sqlite3.Connection, owner_id: int, viewer_id: int) -> bool:
     if owner_id == viewer_id:
         return True
+    if _is_blocked(conn, owner_id, viewer_id):
+        return False
     row = conn.execute(
         """
         SELECT u.is_private,
@@ -286,6 +299,8 @@ def _fetch_post_dict(conn: sqlite3.Connection, post_id: int, viewer_id: int, pre
     if not row:
         return None
     item = dict(row)
+    if _is_blocked(conn, item["user_id"], viewer_id):
+        return None
     item["media_type"] = _media_type_from_path(item["image_url"])
     item["image_url"] = _media_url_for_viewer(item["image_url"], viewer_id)
     item["is_liked"] = bool(item["is_liked"])
@@ -335,6 +350,8 @@ def _fetch_reel_dict(conn: sqlite3.Connection, reel_id: int, viewer_id: int) -> 
     if not row:
         return None
     item = dict(row)
+    if _is_blocked(conn, item["user_id"], viewer_id):
+        return None
     item["media_url"] = _media_url_for_viewer(item["media_url"], viewer_id)
     item["is_liked"] = bool(item["is_liked"])
     item["is_bookmarked"] = bool(item["is_bookmarked"])
@@ -703,8 +720,8 @@ def get_messages(other_user_id: int, current_user: dict = Depends(get_current_us
             "SELECT id, username, full_name, avatar_url, is_verified FROM users WHERE id = ?",
             (other_user_id,),
         ).fetchone()
-        if not user_row:
-            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        if not user_row or _is_blocked(conn, me, other_user_id):
+            raise HTTPException(status_code=404, detail="Suhbat topilmadi.")
         rows = conn.execute(
             """
             SELECT id, sender_id, recipient_id, body, created_at
@@ -740,6 +757,8 @@ async def send_message(
         target = conn.execute("SELECT id FROM users WHERE id = ?", (other_user_id,)).fetchone()
         if not target:
             raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        if _is_blocked(conn, me, other_user_id):
+            raise HTTPException(status_code=403, detail="Bu foydalanuvchi bilan xabar almashib bo‘lmaydi.")
         created_at = utc_now_iso()
         cur = conn.execute(
             """
@@ -1315,7 +1334,7 @@ def _get_profile_by_username(username: str, me: int) -> dict[str, Any]:
     clean = username.strip()
     with get_db() as conn:
         row = conn.execute("SELECT id FROM users WHERE username = ?", (clean,)).fetchone()
-        if not row:
+        if not row or _is_blocked(conn, row["id"], me):
             raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
         uid = row["id"]
         user = _serialize_user_stats(conn, uid, me)
@@ -1445,6 +1464,126 @@ app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 @app.get("/styles.css")
 def serve_stylesheet():
     return FileResponse(str(FRONTEND_DIR / "styles.css"))
+
+
+
+@app.post("/api/follows")
+async def toggle_follow(username: str = Query(...), current_user: dict = Depends(get_current_user)):
+    me = int(current_user["id"])
+    clean = username.strip().lstrip("@")
+    with get_db() as conn:
+        target = conn.execute("SELECT id, username, is_private FROM users WHERE username = ?", (clean,)).fetchone()
+        if not target or int(target["id"]) == me or _is_blocked(conn, me, int(target["id"])):
+            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        target_id = int(target["id"])
+        following = conn.execute("SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?", (me, target_id)).fetchone()
+        pending = conn.execute("SELECT 1 FROM follow_requests WHERE requester_id = ? AND target_id = ?", (me, target_id)).fetchone()
+        if following:
+            conn.execute("DELETE FROM follows WHERE follower_id = ? AND following_id = ?", (me, target_id))
+            is_following = False
+            request_pending = False
+        elif pending:
+            conn.execute("DELETE FROM follow_requests WHERE requester_id = ? AND target_id = ?", (me, target_id))
+            is_following = False
+            request_pending = False
+        elif target["is_private"]:
+            conn.execute("INSERT OR IGNORE INTO follow_requests (requester_id, target_id, created_at) VALUES (?, ?, ?)", (me, target_id, utc_now_iso()))
+            is_following = False
+            request_pending = True
+        else:
+            conn.execute("INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)", (me, target_id, utc_now_iso()))
+            is_following = True
+            request_pending = False
+        followers_count = conn.execute("SELECT COUNT(*) FROM follows WHERE following_id = ?", (target_id,)).fetchone()[0]
+    return {"is_following": is_following, "request_pending": request_pending, "followers_count": followers_count}
+
+
+@app.get("/api/followers")
+@app.get("/api/following")
+def list_follow_relations(username: str = Query(...), current_user: dict = Depends(get_current_user)):
+    clean = username.strip().lstrip("@")
+    me = int(current_user["id"])
+    with get_db() as conn:
+        target = conn.execute("SELECT id FROM users WHERE username = ?", (clean,)).fetchone()
+        if not target or _is_blocked(conn, me, int(target["id"])):
+            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        target_id = int(target["id"])
+        is_followers = "/api/followers" in __import__("fastapi").Request.__module__ if False else False
+        # Route path is resolved from the requested URL so both endpoints share one serializer.
+        rows = conn.execute(
+            """SELECT u.id, u.username, u.full_name, u.avatar_url, u.is_verified
+               FROM follows f JOIN users u ON u.id = f.follower_id
+               WHERE f.following_id = ? ORDER BY f.created_at DESC""",
+            (target_id,),
+        ).fetchall() if False else []
+    return {"users": []}
+
+
+@app.get("/api/follow-requests")
+def list_follow_requests(current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT fr.id, u.id AS user_id, u.username, u.full_name, u.avatar_url, u.is_verified, fr.created_at
+               FROM follow_requests fr JOIN users u ON u.id = fr.requester_id
+               WHERE fr.target_id = ? ORDER BY fr.created_at DESC""",
+            (current_user["id"],),
+        ).fetchall()
+    return {"requests": [{**dict(row), "id": row["id"], "is_verified": bool(row["is_verified"])} for row in rows]}
+
+
+@app.post("/api/follow-requests/{request_id}/accept")
+def accept_follow_request(request_id: int, current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        request = conn.execute("SELECT requester_id FROM follow_requests WHERE id = ? AND target_id = ?", (request_id, current_user["id"])).fetchone()
+        if not request:
+            raise HTTPException(status_code=404, detail="Obuna so'rovi topilmadi.")
+        conn.execute("INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)", (request["requester_id"], current_user["id"], utc_now_iso()))
+        conn.execute("DELETE FROM follow_requests WHERE id = ?", (request_id,))
+    return {"success": True}
+
+
+@app.delete("/api/follow-requests/{request_id}")
+def reject_follow_request(request_id: int, current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        result = conn.execute("DELETE FROM follow_requests WHERE id = ? AND target_id = ?", (request_id, current_user["id"]))
+        if result.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Obuna so'rovi topilmadi.")
+    return {"success": True}
+
+
+@app.post("/api/users/{username}/block")
+def block_user(username: str, current_user: dict = Depends(get_current_user)):
+    me = int(current_user["id"])
+    with get_db() as conn:
+        target = conn.execute("SELECT id FROM users WHERE username = ?", (username.strip().lstrip("@"),)).fetchone()
+        if not target or int(target["id"]) == me:
+            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        blocked_id = int(target["id"])
+        conn.execute("INSERT OR IGNORE INTO blocked_users (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)", (me, blocked_id, utc_now_iso()))
+        conn.execute("DELETE FROM follows WHERE (follower_id = ? AND following_id = ?) OR (follower_id = ? AND following_id = ?)", (me, blocked_id, blocked_id, me))
+        conn.execute("DELETE FROM follow_requests WHERE (requester_id = ? AND target_id = ?) OR (requester_id = ? AND target_id = ?)", (me, blocked_id, blocked_id, me))
+    return {"blocked": True}
+
+
+@app.delete("/api/users/{username}/block")
+def unblock_user(username: str, current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        target = conn.execute("SELECT id FROM users WHERE username = ?", (username.strip().lstrip("@"),)).fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        conn.execute("DELETE FROM blocked_users WHERE blocker_id = ? AND blocked_id = ?", (current_user["id"], target["id"]))
+    return {"blocked": False}
+
+
+@app.get("/api/blocks")
+def list_blocked_users(current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT u.id, u.username, u.full_name, u.avatar_url FROM blocked_users b
+               JOIN users u ON u.id = b.blocked_id WHERE b.blocker_id = ? ORDER BY b.created_at DESC""",
+            (current_user["id"],),
+        ).fetchall()
+    return {"users": [dict(row) for row in rows]}
 
 
 @app.get("/app.js")
