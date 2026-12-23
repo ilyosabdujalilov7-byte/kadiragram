@@ -1820,8 +1820,9 @@
 
   async function loadNotifications() {
     try {
+      await api("/api/notifications/read", { method: "POST" });
       const data = await api("/api/notifications");
-      state.unreadNotifs = data.unread_count || 0;
+      state.unreadNotifs = 0;
       updateNotifBadge();
       const list = $("#notifications-list");
       const items = data.notifications || [];
