@@ -973,7 +973,9 @@ def list_stories(current_user: dict = Depends(get_current_user)):
                    s.created_at, s.expires_at,
                    u.username, u.full_name, u.avatar_url, u.is_verified,
                    CASE WHEN sv.user_id IS NULL THEN 0 ELSE 1 END AS is_viewed,
-                   (SELECT COUNT(*) FROM story_views all_views WHERE all_views.story_id = s.id) AS views_count
+                   (SELECT COUNT(*) FROM story_views all_views WHERE all_views.story_id = s.id) AS views_count,
+                   (SELECT COUNT(*) FROM story_likes sl WHERE sl.story_id = s.id) AS likes_count,
+                   EXISTS(SELECT 1 FROM story_likes mine WHERE mine.story_id = s.id AND mine.user_id = ?) AS is_liked
             FROM stories s
             JOIN users u ON u.id = s.user_id
             LEFT JOIN story_views sv ON sv.story_id = s.id AND sv.user_id = ?
@@ -989,7 +991,7 @@ def list_stories(current_user: dict = Depends(get_current_user)):
               )
             ORDER BY s.created_at ASC
             """,
-            (me, now, me, me, me, me),
+            (me, me, now, me, me, me, me),
         ).fetchall()
 
         groups_by_user = {}
