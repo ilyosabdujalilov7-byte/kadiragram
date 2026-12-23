@@ -1634,7 +1634,8 @@
     $("#share-modal-title").textContent = isReel ? "Reelni yuborish" : "Postni yuborish";
     $("#share-modal-preview").innerHTML = `
       <span class="share-preview-type">${isReel ? "REELS" : "POST"}</span>
-      <span><strong>${isReel ? "Videoni ulashing" : "Postni ulashing"}</strong><small>${esc(url)}</small></span>
+      <span class="share-preview-details"><strong>${isReel ? "Videoni ulashing" : "Postni ulashing"}</strong><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a></span>
+      <button type="button" class="btn btn-secondary btn-sm" data-action="copy-share-link">Nusxalash</button>
     `;
     $("#share-user-search").value = "";
     $("#share-modal").classList.remove("hidden");
@@ -3406,6 +3407,15 @@
         openShareModal("post", postId);
       } else if (action === "share-reel") {
         openShareModal("reel", Number(actionEl.getAttribute("data-reel-id")));
+      } else if (action === "copy-share-link") {
+        if (state.shareContent?.url) {
+          try {
+            await navigator.clipboard.writeText(state.shareContent.url);
+            showToast("Havola nusxalandi", "check");
+          } catch (_) {
+            showToast("Havolani nusxalash imkoni bo'lmadi", "alert");
+          }
+        }
       } else if (action === "share-to-user") {
         await sendSharedContent(actionEl.getAttribute("data-user-id"), actionEl);
       } else if (action === "delete-post") {
