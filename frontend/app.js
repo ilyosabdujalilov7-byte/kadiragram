@@ -1627,15 +1627,19 @@
 
   async function loadProfile(username) {
     try {
-      const data = await api(`/api/profiles?username=${encodeURIComponent(username)}`);
+      const isOwnProfileRequest = String(username).toLowerCase() === String(state.user?.username || "").toLowerCase();
+      const data = await api(isOwnProfileRequest
+        ? "/api/users/me/profile"
+        : `/api/profiles?username=${encodeURIComponent(username)}`);
       const u = data.user;
+      if (!u) throw new Error("Profil ma'lumotlari topilmadi.");
       if (
         state.currentView !== "profile" ||
         state.activeProfileUsername?.toLowerCase() !== username.toLowerCase()
       ) {
         return;
       }
-      const isMe = u.id === state.user?.id;
+      const isMe = Number(u.id) === Number(state.user?.id);
       state.activeProfileUsername = u.username;
       state.activeProfileUserId = u.id;
       $("#mobile-profile-username").textContent = "Kadiragram";
@@ -2235,6 +2239,7 @@
       return;
     }
     const story = group.stories[sv.storyIndex];
+    resetStoryZoom();
     const progressEl = $("#story-progress");
     progressEl.innerHTML = group.stories
       .map(
@@ -2900,7 +2905,26 @@
     $("#story-viewers-close")?.addEventListener("click", () => hideStoryViewers());
     const storyFrame = $("#story-frame");
     let storyTouchStart = null;
+    let storyPinchStartDistance = 0;
+    let storyZoom = 1;
+    const storyMedia = () => $("#story-video").classList.contains("hidden") ? $("#story-img") : $("#story-video");
+    const resetStoryZoom = () => {
+      storyZoom = 1;
+      const media = storyMedia();
+      media.style.transform = "";
+      media.style.transformOrigin = "center center";
+    };
+    const touchDistance = (touches) => {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    };
     storyFrame?.addEventListener("touchstart", (event) => {
+      if (event.touches.length === 2) {
+        storyTouchStart = null;
+        storyPinchStartDistance = touchDistance(event.touches);
+        return;
+      }
       if (event.touches.length !== 1) return;
       storyTouchStart = {
         x: event.touches[0].clientX,
@@ -2909,16 +2933,28 @@
       };
     }, { passive: true });
     storyFrame?.addEventListener("touchmove", (event) => {
+      if (event.touches.length === 2 && storyPinchStartDistance > 0) {
+        event.preventDefault();
+        const ratio = touchDistance(event.touches) / storyPinchStartDistance;
+        storyZoom = Math.min(3, Math.max(1, storyZoom * ratio));
+        storyPinchStartDistance = touchDistance(event.touches);
+        const media = storyMedia();
+        media.style.transformOrigin = "center center";
+        media.style.transform = `scale(${storyZoom})`;
+        return;
+      }
       if (!storyTouchStart || storyTouchStart.inViewersPanel || event.touches.length !== 1) return;
       const dx = event.touches[0].clientX - storyTouchStart.x;
       const dy = event.touches[0].clientY - storyTouchStart.y;
       if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) event.preventDefault();
     }, { passive: false });
     storyFrame?.addEventListener("touchend", (event) => {
+      if (event.touches.length < 2) storyPinchStartDistance = 0;
       if (!storyTouchStart || storyTouchStart.inViewersPanel) {
         storyTouchStart = null;
         return;
       }
+      if (!event.changedTouches.length) return;
       const dx = event.changedTouches[0].clientX - storyTouchStart.x;
       const dy = event.changedTouches[0].clientY - storyTouchStart.y;
       storyTouchStart = null;
@@ -2926,6 +2962,14 @@
       if (dy < 0) openStoryViewers();
       else if (state.storyViewer.viewersOpen) hideStoryViewers();
     }, { passive: true });
+    storyFrame?.addEventListener("wheel", (event) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      storyZoom = Math.min(3, Math.max(1, storyZoom + (event.deltaY < 0 ? 0.1 : -0.1)));
+      const media = storyMedia();
+      media.style.transformOrigin = "center center";
+      media.style.transform = storyZoom === 1 ? "" : `scale(${storyZoom})`;
+    }, { passive: false });
     $("#story-pause-btn")?.addEventListener("click", () => {
       const sv = state.storyViewer;
       sv.paused = !sv.paused;
@@ -2949,8 +2993,19 @@
       if (!story || !confirm("Bu hikoyani o'chirasizmi?")) return;
       try {
         await api(`/api/stories/${story.id}`, { method: "DELETE" });
+        const group = state.storyGroups[sv.groupIndex];
+        if (group) {
+          group.stories = group.stories.filter((item) => Number(item.id) !== Number(story.id));
+          if (!group.stories.length) state.storyGroups.splice(sv.groupIndex, 1);
+          else {
+            group.has_unseen = group.stories.some((item) => !item.is_viewed);
+            sv.storyIndex = Math.min(sv.storyIndex, group.stories.length - 1);
+          }
+        }
         showToast("Hikoya o'chirildi", "trash");
-        closeStoryViewer();
+        if (!state.storyGroups[sv.groupIndex]?.stories?.length) closeStoryViewer();
+        else showCurrentStory();
+        renderStoriesBar();
         loadStories();
       } catch (err) {
         showToast(err.message, "alert");
