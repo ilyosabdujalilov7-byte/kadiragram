@@ -662,11 +662,49 @@ def list_conversations(current_user: dict = Depends(get_current_user)):
     return {"conversations": conversations, "threads": conversations, "messages": conversations}
 
 
+@app.get("/api/messages/people")
+def search_message_people(
+    q: str = Query(default="", max_length=80),
+    current_user: dict = Depends(get_current_user),
+):
+    term = q.strip().lstrip("@")
+    if not term:
+        return {"users": []}
+    me = current_user["id"]
+    pattern = f"%{term}%"
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, username, full_name, avatar_url, is_verified
+            FROM users
+            WHERE id != ? AND (username LIKE ? OR full_name LIKE ?)
+            ORDER BY username ASC
+            LIMIT 20
+            """,
+            (me, pattern, pattern),
+        ).fetchall()
+    users = []
+    for row in rows:
+        user = dict(row)
+        user["is_verified"] = bool(user.get("is_verified"))
+        user["is_online"] = int(user["id"]) in ws_manager.online_user_ids()
+        users.append(user)
+    return {"users": users}
+
+
 @app.get("/api/messages/{other_user_id}")
 def get_messages(other_user_id: int, current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
+    if other_user_id == me:
+        raise HTTPException(status_code=400, detail="O'zingizga xabar yubora olmaysiz.")
     with get_db() as conn:
         _ensure_messages_table(conn)
+        user_row = conn.execute(
+            "SELECT id, username, full_name, avatar_url, is_verified FROM users WHERE id = ?",
+            (other_user_id,),
+        ).fetchone()
+        if not user_row:
+            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
         rows = conn.execute(
             """
             SELECT id, sender_id, recipient_id, body, created_at
@@ -677,7 +715,10 @@ def get_messages(other_user_id: int, current_user: dict = Depends(get_current_us
             """,
             (me, other_user_id, other_user_id, me),
         ).fetchall()
-    return {"messages": [dict(r) for r in rows]}
+    user = dict(user_row)
+    user["is_verified"] = bool(user.get("is_verified"))
+    user["is_online"] = int(user["id"]) in ws_manager.online_user_ids()
+    return {"user": user, "messages": [dict(r) for r in rows]}
 
 
 @app.post("/api/messages/{other_user_id}", status_code=status.HTTP_201_CREATED)
@@ -713,6 +754,7 @@ async def send_message(
         "id": msg_id,
         "sender_id": me,
         "recipient_id": other_user_id,
+        "sender_username": current_user["username"],
         "body": body,
         "created_at": created_at,
     }
