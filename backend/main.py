@@ -375,7 +375,7 @@ def _remove_local_upload(url: str) -> None:
 def _ensure_messages_table(conn: sqlite3.Connection) -> None:
     conn.execute(
         """
-        CREATE TABLE IF NOT EXISTS messages (
+        CREATE TABLE IF NOT EXISTS direct_messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             sender_id INTEGER NOT NULL,
             recipient_id INTEGER NOT NULL,
@@ -385,9 +385,9 @@ def _ensure_messages_table(conn: sqlite3.Connection) -> None:
         )
         """
     )
-    columns = {row["name"] for row in conn.execute("PRAGMA table_info(messages)")} if hasattr(conn, "executescript") else set()
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(direct_messages)")} if hasattr(conn, "executescript") else set()
     if columns and "is_read" not in columns:
-        conn.execute("ALTER TABLE messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE direct_messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0")
 
 
 @app.websocket("/ws")
@@ -655,14 +655,14 @@ def list_conversations(current_user: dict = Depends(get_current_user)):
                 m.body AS last_message,
                 m.created_at AS last_message_at,
                 m.sender_id AS last_sender_id,
-                (SELECT COUNT(*) FROM messages unread
+                (SELECT COUNT(*) FROM direct_messages unread
                  WHERE unread.sender_id = u.id AND unread.recipient_id = ? AND unread.is_read = 0) AS unread_count
-            FROM messages m
+            FROM direct_messages m
             JOIN users u
               ON u.id = CASE WHEN m.sender_id = ? THEN m.recipient_id ELSE m.sender_id END
             WHERE m.id IN (
                 SELECT MAX(id)
-                FROM messages
+                FROM direct_messages
                 WHERE sender_id = ? OR recipient_id = ?
                 GROUP BY CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END
             )
@@ -728,7 +728,7 @@ def get_messages(other_user_id: int, current_user: dict = Depends(get_current_us
         ).fetchone()
         if not user_row or _is_blocked(conn, me, other_user_id):
             raise HTTPException(status_code=404, detail="Suhbat topilmadi.")
-        conn.execute("UPDATE messages SET is_read = 1 WHERE sender_id = ? AND recipient_id = ?", (other_user_id, me))
+        conn.execute("UPDATE direct_messages SET is_read = 1 WHERE sender_id = ? AND recipient_id = ?", (other_user_id, me))
         rows = conn.execute(
             """
             SELECT id, sender_id, recipient_id, body, created_at, is_read
@@ -769,7 +769,7 @@ async def send_message(
         created_at = utc_now_iso()
         cur = conn.execute(
             """
-            INSERT INTO messages (sender_id, recipient_id, body, created_at)
+            INSERT INTO direct_messages (sender_id, recipient_id, body, created_at)
             VALUES (?, ?, ?, ?)
             """,
             (me, other_user_id, body, created_at),
