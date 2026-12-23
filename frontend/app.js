@@ -2239,7 +2239,8 @@
       return;
     }
     const story = group.stories[sv.storyIndex];
-    resetStoryZoom();
+    $("#story-img").style.transform = "";
+    $("#story-video").style.transform = "";
     const progressEl = $("#story-progress");
     progressEl.innerHTML = group.stories
       .map(
@@ -2907,6 +2908,7 @@
     let storyTouchStart = null;
     let storyPinchStartDistance = 0;
     let storyZoom = 1;
+    let zoomStoryId = null;
     const storyMedia = () => $("#story-video").classList.contains("hidden") ? $("#story-img") : $("#story-video");
     const resetStoryZoom = () => {
       storyZoom = 1;
@@ -2920,6 +2922,11 @@
       return Math.hypot(dx, dy);
     };
     storyFrame?.addEventListener("touchstart", (event) => {
+      const activeStoryId = state.storyGroups[state.storyViewer.groupIndex]?.stories[state.storyViewer.storyIndex]?.id;
+      if (activeStoryId !== zoomStoryId) {
+        zoomStoryId = activeStoryId;
+        resetStoryZoom();
+      }
       if (event.touches.length === 2) {
         storyTouchStart = null;
         storyPinchStartDistance = touchDistance(event.touches);
