@@ -194,8 +194,7 @@
   }
 
   function avatarFallback(user) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="58" fill="#e5e7eb"/><circle cx="60" cy="43" r="21" fill="#8b8b8b"/><path d="M18 108c3-24 20-38 42-38s39 14 42 38" fill="#8b8b8b"/></svg>`;
-    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+    return "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRaCbJiJlYNOkzdPWeD310eoRE4QhljVjXezNrCnYaoeg&s=10";
   }
 
   function avatarUrl(user) {
