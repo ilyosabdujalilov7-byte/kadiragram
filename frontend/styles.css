@@ -4070,3 +4070,28 @@ button, input, textarea, select { min-width: 0; }
   }
   #view-profile #profile-header .profile-name-stack .profile-handle { display:none !important; }
 }
+
+
+/* Comment likes and threaded replies */
+.comment-meta .comment-like-btn,
+.comment-meta .comment-reply-btn {
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:2px 5px;
+  border:0;
+  background:transparent;
+  color:var(--text-muted);
+  font:inherit;
+  font-size:.78rem;
+  cursor:pointer;
+}
+.comment-meta .comment-like-btn svg { width:14px; height:14px; }
+.comment-meta .comment-like-btn.liked { color:#ef4444; }
+.comment-replies { margin-top:5px; padding-left:10px; border-left:2px solid var(--border-subtle); }
+.comment-reply { margin-top:4px; color:var(--text); font-size:.86rem; overflow-wrap:anywhere; }
+.comment-reply strong { margin-right:4px; cursor:pointer; }
+.comment-reply-form { display:flex; gap:6px; margin-top:7px; }
+.comment-reply-form.hidden { display:none; }
+.comment-reply-form input { flex:1; min-width:0; }
+.comment-reply-form button { flex:0 0 auto; }
