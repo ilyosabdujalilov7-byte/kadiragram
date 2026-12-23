@@ -4017,3 +4017,11 @@ button, input, textarea, select { min-width: 0; }
     font-size:clamp(.82rem,3vw,.98rem) !important;
   }
 }
+
+
+/* Hide nickname text only inside the avatar area */
+#view-profile #profile-header .profile-avatar-col .profile-handle,
+#view-profile #profile-header .profile-avatar-col .profile-username,
+#view-profile #profile-header .profile-avatar-col .profile-name-stack {
+  display: none !important;
+}
