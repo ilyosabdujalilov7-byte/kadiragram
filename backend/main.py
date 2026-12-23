@@ -906,14 +906,18 @@ def record_reel_view(reel_id: int, current_user: dict = Depends(get_current_user
         if not reel:
             raise HTTPException(status_code=404, detail="Reel topilmadi.")
         _require_user_content_access(conn, reel["user_id"], me)
-        conn.execute(
-            "INSERT OR IGNORE INTO reel_views (user_id, reel_id, viewed_at) VALUES (?, ?, ?)",
-            (me, reel_id, utc_now_iso()),
-        )
+        already_viewed = conn.execute(
+            "SELECT 1 FROM reel_views WHERE user_id = ? AND reel_id = ?", (me, reel_id)
+        ).fetchone()
+        if not already_viewed:
+            conn.execute(
+                "INSERT INTO reel_views (user_id, reel_id, viewed_at) VALUES (?, ?, ?)",
+                (me, reel_id, utc_now_iso()),
+            )
+            conn.execute("UPDATE reels SET views_count = views_count + 1 WHERE id = ?", (reel_id,))
         views_count = conn.execute(
-            "SELECT COUNT(*) FROM reel_views WHERE reel_id = ?", (reel_id,)
-        ).fetchone()[0]
-        conn.execute("UPDATE reels SET views_count = ? WHERE id = ?", (views_count, reel_id))
+            "SELECT views_count FROM reels WHERE id = ?", (reel_id,)
+        ).fetchone()["views_count"]
     return {"views_count": views_count}
 
 
