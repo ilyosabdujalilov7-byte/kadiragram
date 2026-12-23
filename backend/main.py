@@ -373,21 +373,8 @@ def _remove_local_upload(url: str) -> None:
 
 
 def _ensure_messages_table(conn: sqlite3.Connection) -> None:
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS direct_messages (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            sender_id INTEGER NOT NULL,
-            recipient_id INTEGER NOT NULL,
-            body TEXT NOT NULL,
-            created_at TEXT NOT NULL,
-            is_read INTEGER NOT NULL DEFAULT 0
-        )
-        """
-    )
-    columns = {row["name"] for row in conn.execute("PRAGMA table_info(direct_messages)")} if hasattr(conn, "executescript") else set()
-    if columns and "is_read" not in columns:
-        conn.execute("ALTER TABLE direct_messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0")
+    # The canonical table is created by backend.database.SCHEMA for SQLite and PostgreSQL.
+    return None
 
 
 @app.websocket("/ws")
@@ -706,10 +693,13 @@ def search_message_people(
             SELECT id, username, full_name, avatar_url, is_verified
             FROM users
             WHERE id != ? AND (username LIKE ? OR full_name LIKE ?)
+              AND NOT EXISTS (SELECT 1 FROM blocked_users b
+                              WHERE (b.blocker_id = ? AND b.blocked_id = users.id)
+                                 OR (b.blocker_id = users.id AND b.blocked_id = ?))
             ORDER BY username ASC
             LIMIT 20
             """,
-            (me, pattern, pattern),
+            (me, pattern, pattern, me, me),
         ).fetchall()
     users = []
     for row in rows:
