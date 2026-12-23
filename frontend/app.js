@@ -1300,13 +1300,21 @@
   function showReelPlaybackIndicator(video, icon) {
     const indicator = video.closest(".reel-card")?.querySelector(".reel-playback-indicator");
     if (!indicator) return;
+    clearTimeout(video._reelIndicatorTimer);
+    clearTimeout(video._reelIndicatorHideTimer);
     indicator.innerHTML = icon;
     indicator.classList.remove("hidden");
     indicator.style.opacity = "1";
-    clearTimeout(video._reelIndicatorTimer);
+
+    // Keep the pause symbol visible for as long as the reel is paused.
+    if (video.paused) return;
+
+    // The play symbol is only a brief confirmation when playback resumes.
     video._reelIndicatorTimer = setTimeout(() => {
       indicator.style.opacity = "0";
-      setTimeout(() => indicator.classList.add("hidden"), 180);
+      video._reelIndicatorHideTimer = setTimeout(() => {
+        if (!video.paused) indicator.classList.add("hidden");
+      }, 180);
     }, 550);
   }
 
