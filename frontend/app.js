@@ -3061,6 +3061,7 @@
       else if (action === "toggle-notifications") toggleDrawer("notifications-drawer");
       else if (action === "close-drawers") closeAllDrawers();
       else if (action === "open-create") openCreateModal("post");
+      else if (action === "open-create-reel") openCreateModal("reel");
       else if (action === "open-settings") openSettingsPage();
       else if (action === "settings-back") navigate("profile", state.settingsReturnUsername || state.user?.username);
       else if (action === "switch-linked-account") await switchLinkedAccount(Number(actionEl.getAttribute("data-account-id")), actionEl);
