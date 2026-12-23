@@ -3725,7 +3725,7 @@ button, input, textarea, select { min-width: 0; }
     padding-left: 12px;
     transform: translateX(4px);
   }
-  #view-profile #profile-header .profile-name-stack .profile-handle { display:none !important; }
+  #view-profile #profile-header .profile-name-stack .profile-handle { display:block !important; }
   #mobile-profile-header .profile-mobile-title { display:none !important; }
   #mobile-profile-header .mobile-header-actions { width:100%; justify-content:flex-end; }
   #mobile-profile-header .profile-create-reel-btn {
