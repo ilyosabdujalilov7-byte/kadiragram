@@ -3545,3 +3545,27 @@ button, input, textarea, select { min-width: 0; }
 }
 
 @media (max-width:860px) { #view-profile #profile-header .profile-actions #open-edit-profile-btn { grid-column:1 / 3; width:100%; min-width:0; } }
+
+/* Mobile profile: place the @handle above the post/follower statistics */
+@media (max-width: 860px) {
+  #view-profile #profile-header .profile-handle {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    margin: 0 0 2px;
+    font-size: .95rem;
+    line-height: 1.25;
+  }
+  #view-profile #profile-header .profile-stats {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    margin-top: 24px;
+  }
+  #view-profile #profile-header .profile-actions {
+    grid-row: 3;
+  }
+  #view-profile #profile-header .profile-bio-block {
+    grid-row: 4;
+  }
+}
