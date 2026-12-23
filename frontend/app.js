@@ -847,8 +847,15 @@
       loadReels(param);
     } else if (view === "chat") {
       loadChatConversations();
-      if (param) openChatThread(Number(param));
-      else if (state.activeChatUserId) openChatThread(state.activeChatUserId);
+      if (param) {
+        openChatThread(Number(param));
+      } else {
+        state.activeChatUserId = null;
+        state.activeChatUser = null;
+        $("#chat-shell").classList.remove("has-active-chat");
+        $("#chat-thread").classList.add("hidden");
+        $("#chat-empty-state").classList.remove("hidden");
+      }
     } else if (view === "profile") {
       state.activeProfileUsername = param || state.user?.username;
       state.activeProfileUserId = null;
@@ -2679,6 +2686,10 @@
       $("#chat-shell").classList.remove("has-active-chat");
       $("#chat-thread").classList.add("hidden");
       $("#chat-empty-state").classList.remove("hidden");
+      $("#chat-people-search").value = "";
+      $("#chat-people-results").classList.add("hidden");
+      $("#chat-conversations-list").classList.remove("hidden");
+      renderChatConversations();
     });
     $("#chat-message-input")?.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
