@@ -920,9 +920,14 @@ def list_stories(current_user: dict = Depends(get_current_user)):
                   SELECT 1 FROM follows f
                   WHERE f.follower_id = ? AND f.following_id = s.user_id
               ))
+              AND NOT EXISTS (
+                  SELECT 1 FROM blocked_users b
+                  WHERE (b.blocker_id = ? AND b.blocked_id = s.user_id)
+                     OR (b.blocker_id = s.user_id AND b.blocked_id = ?)
+              )
             ORDER BY s.created_at ASC
             """,
-            (me, now, me, me),
+            (me, now, me, me, me, me),
         ).fetchall()
 
         groups_by_user = {}
@@ -981,6 +986,8 @@ def record_story_view(story_id: int, current_user: dict = Depends(get_current_us
         ).fetchone()
         if not story:
             raise HTTPException(status_code=404, detail="Hikoya topilmadi yoki muddati tugagan.")
+        if _is_blocked(conn, me, int(story["user_id"])):
+            raise HTTPException(status_code=404, detail="Hikoya topilmadi.")
         if story["user_id"] != me:
             followed = conn.execute(
                 "SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?",
@@ -1451,9 +1458,11 @@ def serve_upload(file_path: str, media_token: Optional[str] = Query(default=None
             owner = conn.execute("SELECT user_id FROM reels WHERE media_url = ?", (upload_url,)).fetchone()
         if owner:
             owner_id = owner["user_id"]
+            viewer_id = get_media_token_user_id(media_token, upload_url)
+            if viewer_id and _is_blocked(conn, owner_id, viewer_id):
+                raise HTTPException(status_code=404, detail="Fayl topilmadi.")
             private = conn.execute("SELECT is_private FROM users WHERE id = ?", (owner_id,)).fetchone()
             if private and private["is_private"]:
-                viewer_id = get_media_token_user_id(media_token, upload_url)
                 if not viewer_id:
                     raise HTTPException(status_code=401, detail="Yopiq akkaunt kontentini ko'rish uchun ruxsat kerak.")
                 _require_user_content_access(conn, owner_id, viewer_id)
