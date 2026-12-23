@@ -68,6 +68,10 @@ class OtpVerifyRequest(BaseModel):
     email: str
     code: str
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
 
 def _hash_otp(code: str) -> str:
     return hashlib.sha256(code.encode("utf-8")).hexdigest()
@@ -612,6 +616,27 @@ def unlink_account(account_id: int, current_user: dict = Depends(get_current_use
         if result.rowcount == 0:
             raise HTTPException(status_code=404, detail="Ulangan akkaunt topilmadi.")
     return {"unlinked": True}
+
+
+@app.post("/api/auth/change-password")
+def change_password(payload: ChangePasswordRequest, current_user: dict = Depends(get_current_user)):
+    if len(payload.new_password) < 8:
+        raise HTTPException(status_code=400, detail="Yangi parol kamida 8 ta belgidan iborat bo'lsin.")
+    if payload.current_password == payload.new_password:
+        raise HTTPException(status_code=400, detail="Yangi parol eski paroldan farq qilishi kerak.")
+
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT password_hash FROM users WHERE id = ?",
+            (current_user["id"],),
+        ).fetchone()
+        if not row or not verify_password(payload.current_password, row["password_hash"]):
+            raise HTTPException(status_code=400, detail="Joriy parol noto'g'ri.")
+        conn.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (hash_password(payload.new_password), current_user["id"]),
+        )
+    return {"success": True, "message": "Parol muvaffaqiyatli almashtirildi."}
 
 
 @app.get("/api/auth/me")
