@@ -3188,3 +3188,109 @@ button, input, textarea, select { min-width: 0; }
 @media (max-width: 380px) {
   #view-profile .profile-completion-card { flex-basis: 88%; }
 }
+
+
+/* Desktop profile page follows the compact mobile profile composition.
+   The application sidebar/dashboard navigation is intentionally untouched. */
+@media (min-width: 861px) {
+  #view-profile #profile-header {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-items: center;
+    column-gap: 28px;
+    row-gap: 18px;
+    width: 100%;
+    padding: 18px 24px 24px;
+  }
+  #view-profile #profile-header .profile-avatar-col {
+    grid-column: 1;
+    grid-row: 1;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+  }
+  #view-profile #profile-header .profile-info-col {
+    display: contents;
+  }
+  #view-profile #profile-header .profile-top-row {
+    display: contents;
+  }
+  #view-profile #profile-header .profile-username {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+    font-size: 1.4rem;
+  }
+  #view-profile #profile-header .profile-stats {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 26px;
+    width: 100%;
+  }
+  #view-profile #profile-header .profile-stats > *,
+  #view-profile #profile-header .profile-stats .stat-btn {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: .96rem;
+  }
+  #view-profile #profile-header .profile-stats strong {
+    font-size: 1.05rem;
+  }
+  #view-profile #profile-header .profile-actions {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin: 0;
+  }
+  #view-profile #profile-header .profile-actions .btn {
+    min-height: 42px;
+    min-width: 170px;
+  }
+  #view-profile #profile-header .profile-actions .profile-find-btn {
+    width: 44px;
+    min-height: 42px;
+  }
+  #view-profile #profile-header .profile-bio-block {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    width: 100%;
+    min-width: 0;
+    margin-top: 0;
+    overflow-wrap: anywhere;
+  }
+  #view-profile .profile-completion {
+    margin: 20px 24px;
+    padding: 22px;
+  }
+  #view-profile .profile-completion-cards {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 16px;
+    overflow-x: auto;
+    padding: 4px 2px 12px;
+    scrollbar-width: thin;
+  }
+  #view-profile .profile-completion-card {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 220px;
+  }
+  #view-profile .profile-completion-card .btn {
+    align-self: flex-start;
+    margin-top: auto;
+  }
+}
