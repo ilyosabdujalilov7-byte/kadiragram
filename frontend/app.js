@@ -758,13 +758,17 @@
       return;
     }
 
-    if (msg.type === "direct_message" && msg.message) {
+    if ((msg.type === "dm_message" || msg.type === "direct_message") && msg.message) {
       const message = msg.message;
-      if (state.currentView === "chat" && Number(state.activeChatUserId) === Number(message.sender_id)) {
-        loadChatThread(message.sender_id);
+      const senderId = Number(message.sender_id);
+      if (state.currentView === "chat" && Number(state.activeChatUserId) === senderId) {
+        appendChatMessage(message);
+        loadChatConversations();
       } else {
         loadChatConversations();
-        showToast(`@${message.sender_username} sizga xabar yubordi`, "comment");
+        if (document.visibilityState !== "hidden") {
+          showToast(`@${message.sender_username || "foydalanuvchi"} sizga xabar yubordi`, "comment");
+        }
       }
       return;
     }
@@ -3084,7 +3088,10 @@
         if (video) {
           const shouldMute = !video.muted;
           setReelsMuted(shouldMute);
-          if (!shouldMute) video.play().catch(() => showToast("Ovozli videoni ijro etish uchun videoni yana bir marta bosing.", "info"));
+          if (!shouldMute) {
+            video.volume = 1;
+            video.play().catch(() => showToast("Ovozli videoni ijro etish uchun videoni yana bir marta bosing.", "info"));
+          }
         }
       } else if (action === "reel-like") {
         const rid = Number(actionEl.getAttribute("data-reel-id"));
@@ -3148,8 +3155,15 @@
       }
 
       if (pendingReelTap) clearTimeout(pendingReelTap.timer);
+      const wasMuted = media instanceof HTMLVideoElement && media.muted;
+      if (wasMuted) {
+        // Unmute synchronously in the user's click gesture so browsers allow audio playback.
+        setReelsMuted(false);
+        media.volume = 1;
+        media.play().catch(() => showToast("Ovozli videoni ijro etish uchun yana bir marta bosing.", "info"));
+      }
       const timer = setTimeout(() => {
-        if (media instanceof HTMLVideoElement) {
+        if (media instanceof HTMLVideoElement && !wasMuted) {
           if (media.paused) {
             media.play().catch(() => showToast("Videoni ijro etib bo'lmadi.", "alert"));
           } else {
