@@ -745,24 +745,48 @@ def search_message_people(
     current_user: dict = Depends(get_current_user),
 ):
     term = q.strip().lstrip("@")
-    if not term:
-        return {"users": []}
     me = current_user["id"]
-    pattern = f"%{term}%"
     with get_db() as conn:
-        rows = conn.execute(
-            """
-            SELECT id, username, full_name, avatar_url, is_verified
-            FROM users
-            WHERE id != ? AND (username LIKE ? OR full_name LIKE ?)
-              AND NOT EXISTS (SELECT 1 FROM blocked_users b
-                              WHERE (b.blocker_id = ? AND b.blocked_id = users.id)
-                                 OR (b.blocker_id = users.id AND b.blocked_id = ?))
-            ORDER BY username ASC
-            LIMIT 20
-            """,
-            (me, pattern, pattern, me, me),
-        ).fetchall()
+        if not term:
+            rows = conn.execute(
+                """
+                SELECT u.id, u.username, u.full_name, u.avatar_url, u.is_verified
+                FROM users u
+                WHERE u.id != ?
+                  AND (
+                    EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = u.id)
+                    OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = u.id AND f.following_id = ?)
+                    OR EXISTS (SELECT 1 FROM direct_messages dm
+                               WHERE (dm.sender_id = ? AND dm.recipient_id = u.id)
+                                  OR (dm.sender_id = u.id AND dm.recipient_id = ?))
+                  )
+                  AND NOT EXISTS (SELECT 1 FROM blocked_users b
+                                  WHERE (b.blocker_id = ? AND b.blocked_id = u.id)
+                                     OR (b.blocker_id = u.id AND b.blocked_id = ?))
+                ORDER BY
+                  (SELECT MAX(dm.id) FROM direct_messages dm
+                   WHERE (dm.sender_id = ? AND dm.recipient_id = u.id)
+                      OR (dm.sender_id = u.id AND dm.recipient_id = ?)) DESC,
+                  u.username ASC
+                LIMIT 40
+                """,
+                (me, me, me, me, me, me, me, me, me),
+            ).fetchall()
+        else:
+            pattern = f"%{term}%"
+            rows = conn.execute(
+                """
+                SELECT id, username, full_name, avatar_url, is_verified
+                FROM users
+                WHERE id != ? AND (username LIKE ? OR full_name LIKE ?)
+                  AND NOT EXISTS (SELECT 1 FROM blocked_users b
+                                  WHERE (b.blocker_id = ? AND b.blocked_id = users.id)
+                                     OR (b.blocker_id = users.id AND b.blocked_id = ?))
+                ORDER BY username ASC
+                LIMIT 20
+                """,
+                (me, pattern, pattern, me, me),
+            ).fetchall()
     users = []
     for row in rows:
         user = dict(row)
