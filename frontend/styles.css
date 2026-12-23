@@ -3646,3 +3646,28 @@ button, input, textarea, select { min-width: 0; }
     padding-right: 12px;
   }
 }
+
+/* Instagram-style username in the mobile profile top bar */
+@media (max-width: 860px) {
+  #mobile-profile-header .profile-mobile-title {
+    display:flex;
+    flex:1;
+    min-width:0;
+    align-items:center;
+    justify-content:center;
+    margin-left:8px;
+  }
+  #mobile-profile-header .profile-mobile-title h1 {
+    max-width:100%;
+    margin:0;
+    overflow:hidden;
+    color:var(--text);
+    font-size:1.18rem;
+    font-weight:750;
+    line-height:1.2;
+    letter-spacing:-.025em;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  #mobile-profile-header .mobile-header-actions {margin-left:auto;flex-shrink:0}
+}
