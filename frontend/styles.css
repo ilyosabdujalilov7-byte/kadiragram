@@ -3718,3 +3718,20 @@ button, input, textarea, select { min-width: 0; }
   }
   #mobile-profile-header .mobile-header-actions {margin-left:auto;flex-shrink:0}
 }
+
+/* Final mobile profile header and username alignment */
+@media (max-width: 860px) {
+  #view-profile #profile-header .profile-name-stack {
+    padding-left: 12px;
+    transform: translateX(4px);
+  }
+  #view-profile #profile-header .profile-name-stack .profile-handle { display:none !important; }
+  #mobile-profile-header .profile-mobile-title { display:none !important; }
+  #mobile-profile-header .mobile-header-actions { width:100%; justify-content:flex-end; }
+  #mobile-profile-header .profile-create-reel-btn {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    margin-right:auto;
+  }
+}
