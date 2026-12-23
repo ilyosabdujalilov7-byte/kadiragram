@@ -1669,6 +1669,10 @@
           ${isMe ? `<button type="button" class="profile-story-add" data-action="open-create-story" aria-label="Hikoya qo'shish">${ICONS.plus}</button>` : ""}
         </div>
         <div class="profile-info-col">
+          <div class="profile-name-stack">
+            <h2 class="profile-username">${esc(u.username)}${verifiedHtml(u.is_verified)}</h2>
+            <div class="profile-handle">@${esc(u.username)}</div>
+          </div>
           <div class="profile-top-row">
             <h2 class="profile-username">${esc(u.username)}${verifiedHtml(u.is_verified)}</h2>
             <div class="profile-actions">
