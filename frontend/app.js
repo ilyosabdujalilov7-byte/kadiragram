@@ -1563,7 +1563,7 @@
       const isMe = u.id === state.user?.id;
       state.activeProfileUsername = u.username;
       state.activeProfileUserId = u.id;
-      $("#mobile-profile-username").textContent = u.username;
+      $("#mobile-profile-username").textContent = "Kadiragram";
       if (isMe) {
         state.user = { ...state.user, ...u };
         syncMyAvatars();
