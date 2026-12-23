@@ -2228,23 +2228,20 @@
     $("#story-viewers-list").textContent = "Yuklanmoqda...";
 
     try {
-      const { viewers } = await api(`/api/stories/${story.id}/viewers`);
+      const { viewers, likers = [] } = await api(`/api/stories/${story.id}/viewers`);
       if (!sv.viewersOpen || state.storyGroups[sv.groupIndex]?.stories[sv.storyIndex]?.id !== story.id) return;
-      const list = $("#story-viewers-list");
-      if (!viewers.length) {
-        list.textContent = "Hech kim ko'rmadi";
-        return;
-      }
-      list.innerHTML = viewers.map((viewer) => `
+      const renderPeople = (people, dateKey, emptyText) => people.length ? people.map((person) => `
         <div class="story-viewer-row">
-          <img class="avatar sm" src="${esc(avatarUrl(viewer))}" alt="" />
+          <img class="avatar sm" src="${esc(avatarUrl(person))}" alt="" />
           <div class="story-viewer-details">
-            <strong>${esc(viewer.username)}${verifiedHtml(viewer.is_verified)}</strong>
-            ${viewer.full_name ? `<span>${esc(viewer.full_name)}</span>` : ""}
+            <strong>${esc(person.username)}${verifiedHtml(person.is_verified)}</strong>
+            ${person.full_name ? `<span>${esc(person.full_name)}</span>` : ""}
           </div>
-          <span class="story-viewed-at">${esc(timeAgo(viewer.viewed_at))}</span>
+          <span class="story-viewed-at">${esc(timeAgo(person[dateKey]))}</span>
         </div>
-      `).join("");
+      `).join("") : `<div class="story-activity-empty">${emptyText}</div>`;
+      $("#story-viewers-list").innerHTML = renderPeople(viewers, "viewed_at", "Hali hech kim ko'rmadi");
+      $("#story-likers-list").innerHTML = renderPeople(likers, "liked_at", "Hali like yo'q");
     } catch (err) {
       if (sv.viewersOpen && state.storyGroups[sv.groupIndex]?.stories[sv.storyIndex]?.id === story.id) {
         $("#story-viewers-list").textContent = err.message;
@@ -2319,7 +2316,11 @@
     const viewsButton = $("#story-views");
     viewsButton.disabled = !isOwnStory;
     viewsButton.innerHTML = `<span class="inline-icon">${ICONS.eye}</span>${story.views_count} marta ko'rildi${isOwnStory ? ` · <span class="inline-icon">${ICONS.arrowUp}</span> Yuqoriga suring` : ""}`;
-    $("#story-delete-btn").classList.toggle("hidden", group.user.id !== state.user?.id);
+    const storyLikeButton = $("#story-like-btn");
+    storyLikeButton.classList.toggle("hidden", isOwnStory);
+    storyLikeButton.classList.toggle("liked", Boolean(story.is_liked));
+    storyLikeButton.innerHTML = `${story.is_liked ? ICONS.heartFilled : ICONS.heart}<span>${story.likes_count || 0}</span>`;
+    $("#story-delete-btn").classList.toggle("hidden", !isOwnStory);
 
     api(`/api/stories/${story.id}/view`, { method: "POST" })
       .then((res) => {
@@ -2991,6 +2992,27 @@
     $("#story-prev")?.addEventListener("click", () => advanceStory(-1));
     $("#story-next")?.addEventListener("click", () => advanceStory(1));
     $("#story-views")?.addEventListener("click", openStoryViewers);
+    $("#story-like-btn")?.addEventListener("click", async () => {
+      const sv = state.storyViewer;
+      const group = state.storyGroups[sv.groupIndex];
+      const story = group?.stories[sv.storyIndex];
+      if (!story || Number(group.user.id) === Number(state.user?.id)) return;
+      const button = $("#story-like-btn");
+      button.disabled = true;
+      try {
+        const result = await api(`/api/stories/${story.id}/like`, { method: "POST" });
+        story.is_liked = result.is_liked;
+        story.likes_count = result.likes_count;
+        if (state.storyGroups[sv.groupIndex]?.stories[sv.storyIndex]?.id === story.id) {
+          button.classList.toggle("liked", result.is_liked);
+          button.innerHTML = `${result.is_liked ? ICONS.heartFilled : ICONS.heart}<span>${result.likes_count}</span>`;
+        }
+      } catch (err) {
+        showToast(err.message, "alert");
+      } finally {
+        button.disabled = false;
+      }
+    });
     $("#story-viewers-close")?.addEventListener("click", () => hideStoryViewers());
     const storyFrame = $("#story-frame");
     let storyTouchStart = null;
