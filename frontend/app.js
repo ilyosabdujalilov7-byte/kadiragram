@@ -113,7 +113,7 @@
     activeChatUser: null,
     chatConversations: [],
     chatSearchTimer: null,
-    reelsMuted: false,
+    reelsMuted: true,
     reelMediaScale: 1,
     exploreTag: "",
     activePostId: null,
@@ -1283,8 +1283,13 @@
 
   function setReelsMuted(muted) {
     state.reelsMuted = muted;
-    $$(".reel-card video").forEach((video) => {
+    $(".reel-card video.reel-media").forEach((video) => {
       video.muted = muted;
+    });
+    $(".reel-card [data-action='toggle-reel-sound']").forEach((button) => {
+      button.innerHTML = muted ? ICONS.volumeOff : ICONS.volumeOn;
+      button.setAttribute("aria-label", muted ? "Ovozni yoqish" : "Ovozni o'chirish");
+      button.title = muted ? "Ovozni yoqish" : "Ovozni o'chirish";
     });
   }
 
@@ -1343,13 +1348,14 @@
       <article class="reel-card" data-reel-id="${r.id}">
         ${
           isVideo
-            ? `<video class="reel-media" src="${esc(r.media_url)}" style="--reel-media-scale:${mediaScale}" loop playsinline ${state.reelsMuted ? "muted" : ""}></video>`
+            ? `<video class="reel-media" src="${esc(r.media_url)}" style="--reel-media-scale:${mediaScale}" loop playsinline muted preload="metadata"></video>`
             : `<img class="reel-media" src="${esc(r.media_url)}" alt="${esc(r.caption || "Reel")}" />`
         }
         <div class="reel-gradient-bottom"></div>
         <div class="heart-burst" aria-hidden="true">${ICONS.heartFilled}</div>
         <div class="reel-top-badge"><span class="inline-icon">${ICONS.reels}</span>${r.views_count}</div>
         <div class="reel-actions">
+          ${isVideo ? `<button type="button" class="reel-action-btn" data-action="toggle-reel-sound" aria-label="${state.reelsMuted ? "Ovozni yoqish" : "Ovozni o'chirish"}" title="${state.reelsMuted ? "Ovozni yoqish" : "Ovozni o'chirish"}">${state.reelsMuted ? ICONS.volumeOff : ICONS.volumeOn}</button>` : ""}
           <button type="button" class="reel-action-btn ${r.is_liked ? "liked" : ""}" data-action="reel-like" data-reel-id="${r.id}">
             <span class="reel-action-icon">${r.is_liked ? ICONS.heartFilled : ICONS.heart}</span>
             <span class="reel-like-count">${r.likes_count}</span>
@@ -2439,8 +2445,6 @@
   }
 
   function bindEvents() {
-    const reelTapTimers = new WeakMap();
-
     $("#login-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const errBox = $("#login-error");
@@ -2920,39 +2924,6 @@
     });
 
     document.addEventListener("click", async (e) => {
-      const reelMedia = e.target.closest(".reel-card .reel-media");
-      if (reelMedia) {
-        const card = reelMedia.closest(".reel-card");
-        const now = Date.now();
-        const pendingTap = reelTapTimers.get(card);
-        if (pendingTap && now - pendingTap.startedAt <= 320) {
-          clearTimeout(pendingTap.timer);
-          reelTapTimers.delete(card);
-          const burst = card.querySelector(".heart-burst");
-          if (burst) {
-            burst.classList.remove("animate");
-            void burst.offsetWidth;
-            burst.classList.add("animate");
-          }
-          const likeBtn = card.querySelector("[data-action='reel-like']");
-          if (likeBtn && !likeBtn.classList.contains("liked")) likeBtn.click();
-          return;
-        }
-
-        const timer = setTimeout(() => {
-          reelTapTimers.delete(card);
-          const video = card.querySelector("video.reel-media");
-          if (!video) return;
-          if (video.paused) {
-            video.play().catch((err) => showToast(err.message, "alert"));
-          } else {
-            video.pause();
-          }
-        }, 320);
-        reelTapTimers.set(card, { startedAt: now, timer });
-        return;
-      }
-
       const closeModalBtn = e.target.closest("[data-close-modal]");
       if (closeModalBtn) {
         closeModal(closeModalBtn.getAttribute("data-close-modal"));
@@ -3107,6 +3078,14 @@
         } catch (err) {
           showToast(err.message, "alert");
         }
+      } else if (action === "toggle-reel-sound") {
+        const card = actionEl.closest(".reel-card");
+        const video = card?.querySelector("video.reel-media");
+        if (video) {
+          const shouldMute = !video.muted;
+          setReelsMuted(shouldMute);
+          if (!shouldMute) video.play().catch(() => showToast("Ovozli videoni ijro etish uchun videoni yana bir marta bosing.", "info"));
+        }
       } else if (action === "reel-like") {
         const rid = Number(actionEl.getAttribute("data-reel-id"));
         await toggleReelLike(rid);
@@ -3132,6 +3111,8 @@
         try {
           await api(`/api/reels/${rid}`, { method: "DELETE" });
           document.querySelector(`.reel-card[data-reel-id="${rid}"]`)?.remove();
+          state.reels = state.reels.filter((item) => Number(item.id) !== rid);
+          if (state.currentView === "profile") loadProfile(state.activeProfileUsername);
           showToast("Reel o'chirildi", "trash");
         } catch (err) {
           showToast(err.message, "alert");
