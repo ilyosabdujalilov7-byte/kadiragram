@@ -880,34 +880,105 @@ def create_story(
 
 @app.get("/api/stories")
 def list_stories(current_user: dict = Depends(get_current_user)):
+    """Faqat o'zi va obuna bo'lgan foydalanuvchilarning faol hikoyalari."""
+    me = current_user["id"]
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT s.id, s.user_id, s.image_url, s.caption, s.filter_name,
+                   s.created_at, s.expires_at,
+                   u.username, u.full_name, u.avatar_url, u.is_verified,
+                   CASE WHEN sv.user_id IS NULL THEN 0 ELSE 1 END AS is_viewed,
+                   (SELECT COUNT(*) FROM story_views all_views WHERE all_views.story_id = s.id) AS views_count
+            FROM stories s
+            JOIN users u ON u.id = s.user_id
+            LEFT JOIN story_views sv ON sv.story_id = s.id AND sv.user_id = ?
+            WHERE s.expires_at > ?
+              AND (s.user_id = ? OR EXISTS (
+                  SELECT 1 FROM follows f
+                  WHERE f.follower_id = ? AND f.following_id = s.user_id
+              ))
+            ORDER BY s.created_at ASC
+            """,
+            (me, now, me, me),
+        ).fetchall()
+
+        groups_by_user = {}
+        for row in rows:
+            item = dict(row)
+            uid = item["user_id"]
+            group = groups_by_user.setdefault(uid, {
+                "user": {
+                    "id": uid,
+                    "username": item["username"],
+                    "full_name": item["full_name"],
+                    "avatar_url": item["avatar_url"],
+                    "is_verified": bool(item["is_verified"]),
+                },
+                "stories": [],
+                "has_unseen": False,
+            })
+            item["image_url"] = _media_url_for_viewer(item["image_url"], me)
+            item["is_verified"] = bool(item["is_verified"])
+            item["is_viewed"] = bool(item["is_viewed"])
+            group["has_unseen"] = group["has_unseen"] or not item["is_viewed"]
+            group["stories"].append(item)
+
+    groups = sorted(
+        groups_by_user.values(),
+        key=lambda g: max(s["created_at"] for s in g["stories"]),
+        reverse=True,
+    )
+    return {"groups": groups}
+
+
+@app.post("/api/stories/{story_id}/view")
+def record_story_view(story_id: int, current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
     with get_db() as conn:
-        try:
-            rows = conn.execute(
-                """
-                SELECT s.id, s.user_id, s.image_url, s.created_at,
-                       u.username, u.full_name, u.avatar_url, u.is_verified
-                FROM stories s
-                JOIN users u ON u.id = s.user_id
-                WHERE s.user_id = ?
-                   OR u.is_private = 0
-                   OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = s.user_id)
-                ORDER BY s.created_at DESC
-                LIMIT 50
-                """,
-                (me, me),
-            ).fetchall()
-            stories = [
-                {
-                    **dict(r),
-                    "image_url": _media_url_for_viewer(r["image_url"], me),
-                    "is_verified": bool(r["is_verified"]),
-                }
-                for r in rows
-            ]
-        except sqlite3.OperationalError:
-            stories = []
-    return {"stories": stories}
+        story = conn.execute(
+            "SELECT id, user_id FROM stories WHERE id = ? AND expires_at > ?",
+            (story_id, datetime.now(timezone.utc).isoformat()),
+        ).fetchone()
+        if not story:
+            raise HTTPException(status_code=404, detail="Hikoya topilmadi yoki muddati tugagan.")
+        if story["user_id"] != me:
+            followed = conn.execute(
+                "SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?",
+                (me, story["user_id"]),
+            ).fetchone()
+            if not followed:
+                raise HTTPException(status_code=403, detail="Bu hikoyani ko'rish uchun foydalanuvchiga obuna bo'ling.")
+        conn.execute(
+            "INSERT OR IGNORE INTO story_views (user_id, story_id, viewed_at) VALUES (?, ?, ?)",
+            (me, story_id, datetime.now(timezone.utc).isoformat()),
+        )
+        views_count = conn.execute(
+            "SELECT COUNT(*) AS total FROM story_views WHERE story_id = ?",
+            (story_id,),
+        ).fetchone()["total"]
+    return {"views_count": views_count}
+
+
+@app.get("/api/stories/{story_id}/viewers")
+def list_story_viewers(story_id: int, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    with get_db() as conn:
+        story = conn.execute("SELECT id, user_id FROM stories WHERE id = ?", (story_id,)).fetchone()
+        if not story:
+            raise HTTPException(status_code=404, detail="Hikoya topilmadi.")
+        if story["user_id"] != me:
+            raise HTTPException(status_code=403, detail="Faqat hikoya egasi ko'rganlarni ko'ra oladi.")
+        rows = conn.execute(
+            """
+            SELECT u.id, u.username, u.full_name, u.avatar_url, sv.viewed_at
+            FROM story_views sv JOIN users u ON u.id = sv.user_id
+            WHERE sv.story_id = ? ORDER BY sv.viewed_at DESC
+            """,
+            (story_id,),
+        ).fetchall()
+    return {"viewers": [dict(r) for r in rows]}
 
 
 @app.get("/api/feed")
