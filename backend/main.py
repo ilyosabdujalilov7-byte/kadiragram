@@ -933,6 +933,23 @@ def list_stories(current_user: dict = Depends(get_current_user)):
     return {"groups": groups}
 
 
+@app.delete("/api/stories/{story_id}")
+def delete_story(story_id: int, current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        story = conn.execute(
+            "SELECT id, user_id, image_url FROM stories WHERE id = ?",
+            (story_id,),
+        ).fetchone()
+        if not story:
+            raise HTTPException(status_code=404, detail="Hikoya topilmadi.")
+        if int(story["user_id"]) != int(current_user["id"]):
+            raise HTTPException(status_code=403, detail="Faqat o'z hikoyangizni o'chira olasiz.")
+        conn.execute("DELETE FROM story_views WHERE story_id = ?", (story_id,))
+        conn.execute("DELETE FROM stories WHERE id = ?", (story_id,))
+    _remove_local_upload(story["image_url"])
+    return {"deleted": True, "story_id": story_id}
+
+
 @app.post("/api/stories/{story_id}/view")
 def record_story_view(story_id: int, current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
@@ -1317,6 +1334,11 @@ def _get_profile_by_username(username: str, me: int) -> dict[str, Any]:
 @app.get("/api/profiles")
 def get_profile_by_query(username: str = Query(...), current_user: dict = Depends(get_current_user)):
     return _get_profile_by_username(username, current_user["id"])
+
+@app.get("/api/users/me/profile")
+def get_my_profile(current_user: dict = Depends(get_current_user)):
+    """Joriy foydalanuvchining profilini username qidiruvisiz qaytaradi."""
+    return _get_profile_by_username(current_user["username"], current_user["id"])
 
 
 @app.get("/api/users/{username}")
