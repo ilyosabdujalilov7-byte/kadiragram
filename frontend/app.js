@@ -194,7 +194,7 @@
   }
 
   function avatarFallback(user) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none"/><circle cx="60" cy="43" r="20" fill="none" stroke="#8b8b8b" stroke-width="7"/><path d="M22 105c3-22 18-35 38-35s35 13 38 35" fill="none" stroke="#8b8b8b" stroke-width="7" stroke-linecap="round"/></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="58" fill="#e5e7eb"/><circle cx="60" cy="43" r="21" fill="#8b8b8b"/><path d="M18 108c3-24 20-38 42-38s39 14 42 38" fill="#8b8b8b"/></svg>`;
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
   }
 
@@ -1662,10 +1662,6 @@
           ${isMe ? `<button type="button" class="profile-story-add" data-action="open-create-story" aria-label="Hikoya qo'shish">${ICONS.plus}</button>` : ""}
         </div>
         <div class="profile-info-col">
-          <div class="profile-name-stack">
-            <h2 class="profile-username">${esc(u.username)}${verifiedHtml(u.is_verified)}</h2>
-            <div class="profile-handle">@${esc(u.username)}</div>
-          </div>
           <div class="profile-top-row">
             <h2 class="profile-username">${esc(u.username)}${verifiedHtml(u.is_verified)}</h2>
             <div class="profile-actions">
