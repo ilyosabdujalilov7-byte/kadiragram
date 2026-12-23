@@ -3635,9 +3635,9 @@ button, input, textarea, select { min-width: 0; }
   }
   #view-profile #profile-header .profile-avatar-col .avatar-wrap,
   #view-profile #profile-header .profile-avatar-col .avatar.xl {
-    width:clamp(96px,27vw,120px);
-    height:clamp(96px,27vw,120px);
-    max-width:120px;
+    width:clamp(78px,22vw,92px);
+    height:clamp(78px,22vw,92px);
+    max-width:92px;
   }
   #view-profile #profile-header .profile-stats {
     grid-column:2;
