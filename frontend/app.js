@@ -2610,6 +2610,60 @@
       }
     });
 
+    $("#change-password-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const currentPassword = $("#current-password")?.value || "";
+      const newPassword = $("#new-password")?.value || "";
+      const confirmPassword = $("#confirm-password")?.value || "";
+      const error = $("#change-password-error");
+      const success = $("#change-password-success");
+      const button = $("#change-password-submit");
+      error?.classList.add("hidden");
+      success?.classList.add("hidden");
+
+      if (newPassword.length < 8) {
+        if (error) {
+          error.textContent = "Yangi parol kamida 8 ta belgidan iborat bo'lsin.";
+          error.classList.remove("hidden");
+        }
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        if (error) {
+          error.textContent = "Yangi parollar bir-biriga mos kelmadi.";
+          error.classList.remove("hidden");
+        }
+        return;
+      }
+
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Saqlanmoqda...";
+      }
+      try {
+        const data = await api("/api/auth/change-password", {
+          method: "POST",
+          body: { current_password: currentPassword, new_password: newPassword },
+        });
+        $("#change-password-form")?.reset();
+        if (success) {
+          success.textContent = data.message || "Parol muvaffaqiyatli almashtirildi.";
+          success.classList.remove("hidden");
+        }
+        showToast("Parol almashtirildi", "check");
+      } catch (err) {
+        if (error) {
+          error.textContent = err.message;
+          error.classList.remove("hidden");
+        }
+      } finally {
+        if (button) {
+          button.disabled = false;
+          button.textContent = "Parolni almashtirish";
+        }
+      }
+    });
+
     $("#link-account-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const error = $("#link-account-error");
