@@ -1695,7 +1695,6 @@
             <button type="button" class="stat-btn" data-open-list="following" data-username="${esc(u.username)}"><strong>${u.following_count}</strong> obuna</button>
           </div>
           <div class="profile-bio-block">
-            <div class="profile-handle">@${esc(u.username)}</div>
             <div class="profile-bio-name">${esc(u.full_name)}</div>
             ${u.bio ? `<div class="profile-bio-text">${esc(u.bio)}</div>` : ""}
             ${renderWebsiteLink(u.website)}
