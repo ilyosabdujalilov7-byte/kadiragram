@@ -296,15 +296,8 @@
     } catch (_) {
       data = {};
     }
-    if (
-      resp.status === 401 &&
-      !path.startsWith("/api/auth/login") &&
-      !path.startsWith("/api/auth/telegram/") &&
-      !path.startsWith("/api/auth/accounts/link")
-    ) {
-      logout(true);
-      throw new Error(data.detail || "Sessiya tugagan.");
-    }
+    // A temporary 401 must not erase the saved login or force a logout.
+    // Keep the local session intact; report the request error normally.
     if (!resp.ok) {
       const detail = Array.isArray(data.detail)
         ? data.detail.map((item) => item.msg || String(item)).join(" ")
