@@ -154,6 +154,14 @@ async def lifespan(_: FastAPI):
             FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS story_likes (
+            story_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (story_id, user_id),
+            FOREIGN KEY (story_id) REFERENCES stories(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )""")
         conn.execute("""CREATE TABLE IF NOT EXISTS comment_replies (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             comment_id INTEGER NOT NULL,
@@ -1071,13 +1079,54 @@ def list_story_viewers(story_id: int, current_user: dict = Depends(get_current_u
             raise HTTPException(status_code=403, detail="Faqat hikoya egasi ko'rganlarni ko'ra oladi.")
         rows = conn.execute(
             """
-            SELECT u.id, u.username, u.full_name, u.avatar_url, sv.viewed_at
+            SELECT u.id, u.username, u.full_name, u.avatar_url, u.is_verified, sv.viewed_at
             FROM story_views sv JOIN users u ON u.id = sv.user_id
             WHERE sv.story_id = ? ORDER BY sv.viewed_at DESC
             """,
             (story_id,),
         ).fetchall()
-    return {"viewers": [dict(r) for r in rows]}
+        liker_rows = conn.execute(
+            """
+            SELECT u.id, u.username, u.full_name, u.avatar_url, u.is_verified, sl.created_at AS liked_at
+            FROM story_likes sl JOIN users u ON u.id = sl.user_id
+            WHERE sl.story_id = ? ORDER BY sl.created_at DESC
+            """,
+            (story_id,),
+        ).fetchall()
+    return {"viewers": [dict(r) for r in rows], "likers": [dict(r) for r in liker_rows]}
+
+
+@app.post("/api/stories/{story_id}/like")
+def toggle_story_like(story_id: int, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        story = conn.execute(
+            "SELECT id, user_id FROM stories WHERE id = ? AND expires_at > ?",
+            (story_id, now),
+        ).fetchone()
+        if not story:
+            raise HTTPException(status_code=404, detail="Hikoya topilmadi yoki muddati tugagan.")
+        if int(story["user_id"]) == int(me):
+            raise HTTPException(status_code=400, detail="O'z hikoyangizga like bosolmaysiz.")
+        if _is_blocked(conn, me, int(story["user_id"])):
+            raise HTTPException(status_code=404, detail="Hikoya topilmadi.")
+        existing = conn.execute(
+            "SELECT 1 FROM story_likes WHERE story_id = ? AND user_id = ?", (story_id, me)
+        ).fetchone()
+        if existing:
+            conn.execute("DELETE FROM story_likes WHERE story_id = ? AND user_id = ?", (story_id, me))
+            is_liked = False
+        else:
+            conn.execute(
+                "INSERT INTO story_likes (story_id, user_id, created_at) VALUES (?, ?, ?)",
+                (story_id, me, now),
+            )
+            is_liked = True
+        likes_count = conn.execute(
+            "SELECT COUNT(*) FROM story_likes WHERE story_id = ?", (story_id,)
+        ).fetchone()[0]
+    return {"is_liked": is_liked, "likes_count": likes_count}
 
 
 @app.get("/api/feed")
