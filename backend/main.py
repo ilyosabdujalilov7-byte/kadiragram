@@ -666,9 +666,14 @@ def list_conversations(current_user: dict = Depends(get_current_user)):
                 WHERE sender_id = ? OR recipient_id = ?
                 GROUP BY CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END
             )
+              AND NOT EXISTS (
+                SELECT 1 FROM blocked_users b
+                WHERE (b.blocker_id = ? AND b.blocked_id = u.id)
+                   OR (b.blocker_id = u.id AND b.blocked_id = ?)
+              )
             ORDER BY m.id DESC
             """,
-            (me, me, me, me, me),
+            (me, me, me, me, me, me, me),
         ).fetchall()
     conversations = []
     for r in rows:
@@ -732,7 +737,7 @@ def get_messages(other_user_id: int, current_user: dict = Depends(get_current_us
         rows = conn.execute(
             """
             SELECT id, sender_id, recipient_id, body, created_at, is_read
-            FROM messages
+            FROM direct_messages
             WHERE (sender_id = ? AND recipient_id = ?)
                OR (sender_id = ? AND recipient_id = ?)
             ORDER BY id ASC
