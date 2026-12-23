@@ -20,6 +20,7 @@ from fastapi import (
     Depends,
     FastAPI,
     File,
+    Form,
     HTTPException,
     Query,
     UploadFile,
@@ -723,9 +724,9 @@ async def send_message(
 @app.post("/api/posts", status_code=status.HTTP_201_CREATED)
 def create_post(
     file: UploadFile = File(...),
-    caption: str = "",
-    location: str = "",
-    filter_name: str = "normal",
+    caption: str = Form(default=""),
+    location: str = Form(default=""),
+    filter_name: str = Form(default="normal"),
     current_user: dict = Depends(get_current_user),
 ):
     content_type = (file.content_type or "").lower()
@@ -750,9 +751,9 @@ def create_post(
 @app.post("/api/reels", status_code=status.HTTP_201_CREATED)
 def create_reel(
     file: UploadFile = File(...),
-    caption: str = "",
-    audio_name: str = "Original audio",
-    media_scale: float = 1.0,
+    caption: str = Form(default=""),
+    audio_name: str = Form(default="Original audio"),
+    media_scale: float = Form(default=1.0),
     current_user: dict = Depends(get_current_user),
 ):
     content_type = (file.content_type or "").lower()
@@ -777,8 +778,8 @@ def create_reel(
 @app.post("/api/stories", status_code=status.HTTP_201_CREATED)
 def create_story(
     file: UploadFile = File(...),
-    caption: str = "",
-    filter_name: str = "normal",
+    caption: str = Form(default=""),
+    filter_name: str = Form(default="normal"),
     current_user: dict = Depends(get_current_user),
 ):
     content_type = (file.content_type or "").lower()
