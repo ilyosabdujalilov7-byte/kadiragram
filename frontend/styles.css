@@ -3158,3 +3158,33 @@ button, input, textarea, select { min-width: 0; }
     font-size: .6rem;
   }
 }
+
+
+/* Profile completion cards: flex layout on mobile */
+@media (max-width: 860px) {
+  #view-profile .profile-completion-cards {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 2px 1px 10px;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  #view-profile .profile-completion-cards::-webkit-scrollbar { display: none; }
+  #view-profile .profile-completion-card {
+    display: flex;
+    flex: 0 0 min(82%, 340px);
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+  #view-profile .profile-completion-card .btn { margin-top: auto; }
+}
+@media (max-width: 380px) {
+  #view-profile .profile-completion-card { flex-basis: 88%; }
+}
