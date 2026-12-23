@@ -1650,6 +1650,8 @@
       state.activeProfileUsername = u.username;
       state.activeProfileUserId = u.id;
       $("#mobile-profile-username").textContent = "Kadiragram";
+      const profileHeaderHandle = $("#mobile-profile-handle-header");
+      if (profileHeaderHandle) profileHeaderHandle.textContent = isOwnProfileRequest ? u.username : u.username;
       if (isMe) {
         state.user = { ...state.user, ...u };
         syncMyAvatars();
