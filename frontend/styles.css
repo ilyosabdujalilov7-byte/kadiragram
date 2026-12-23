@@ -4095,3 +4095,62 @@ button, input, textarea, select { min-width: 0; }
 .comment-reply-form.hidden { display:none; }
 .comment-reply-form input { flex:1; min-width:0; }
 .comment-reply-form button { flex:0 0 auto; }
+
+
+/* Inline feed comment actions */
+.post-mini-comments .mini-comment {
+  display:block;
+  padding:3px 0 5px;
+}
+.post-mini-comments .mini-comment-line {
+  font-size:.87rem;
+  line-height:1.38;
+  overflow-wrap:anywhere;
+}
+.post-mini-comments .mini-comment .comment-meta {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin-top:2px;
+  color:var(--text-muted);
+  font-size:.74rem;
+}
+.post-mini-comments .mini-comment .comment-meta .comment-like-btn,
+.post-mini-comments .mini-comment .comment-meta .comment-reply-btn {
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  padding:1px 3px;
+  border:0;
+  background:transparent;
+  color:var(--text-muted);
+  font:inherit;
+  font-size:.74rem;
+  cursor:pointer;
+}
+.post-mini-comments .mini-comment .comment-meta .comment-like-btn svg {
+  width:13px;
+  height:13px;
+}
+.post-mini-comments .mini-comment .comment-meta .comment-like-btn.liked {
+  color:#ef4444;
+}
+.post-mini-comments .mini-comment .comment-replies {
+  margin-top:4px;
+  padding-left:8px;
+}
+.post-mini-comments .mini-comment .comment-reply {
+  font-size:.8rem;
+}
+.post-mini-comments .mini-comment .comment-reply-form {
+  margin-top:5px;
+}
+.post-mini-comments .mini-comment .comment-reply-form input {
+  min-width:0;
+  padding:6px 8px;
+  font-size:.8rem;
+}
+.post-mini-comments .mini-comment .comment-reply-form button {
+  padding:4px 7px;
+  font-size:.78rem;
+}
