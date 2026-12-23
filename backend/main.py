@@ -1115,6 +1115,51 @@ class ReelCommentRequest(BaseModel):
     body: str
 
 
+@app.post("/api/posts/{post_id}/comments", status_code=status.HTTP_201_CREATED)
+async def create_post_comment(post_id: int, payload: ReelCommentRequest, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    body = payload.body.strip()
+    if not body or len(body) > 600:
+        raise HTTPException(status_code=400, detail="Izoh 1–600 belgi bo'lishi kerak.")
+    notification_payload = None
+    with get_db() as conn:
+        post = conn.execute("SELECT id, user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if not post:
+            raise HTTPException(status_code=404, detail="Post topilmadi.")
+        _require_user_content_access(conn, post["user_id"], me)
+        cursor = conn.execute(
+            "INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
+            (post_id, me, body, utc_now_iso()),
+        )
+        row = conn.execute(
+            """SELECT c.id, c.post_id, c.user_id, c.body, c.created_at,
+                      u.username, u.full_name, u.avatar_url, u.is_verified
+               FROM comments c JOIN users u ON u.id = c.user_id WHERE c.id = ?""",
+            (cursor.lastrowid,),
+        ).fetchone()
+        comments_count = conn.execute(
+            "SELECT COUNT(*) FROM comments WHERE post_id = ?", (post_id,)
+        ).fetchone()[0]
+        owner_id = post["user_id"]
+        if owner_id != me:
+            notification_payload = {
+                "actor_id": me,
+                "actor_username": current_user["username"],
+                "type": "comment",
+                "post_id": post_id,
+                "message": "postingizga izoh yozdi",
+                "created_at": row["created_at"],
+            }
+            conn.execute(
+                "INSERT INTO notifications (recipient_id, actor_id, type, post_id, reel_id, message, is_read, created_at) VALUES (?, ?, ?, ?, NULL, ?, 0, ?)",
+                (owner_id, me, "comment", post_id, "postingizga izoh yozdi", row["created_at"]),
+            )
+    comment = {**dict(row), "is_verified": bool(row["is_verified"])}
+    if notification_payload:
+        await ws_manager.send_to_user(owner_id, {"type": "notification", "notification": notification_payload})
+    return {"comment": comment, "comments_count": comments_count}
+
+
 @app.post("/api/reels/{reel_id}/view")
 def record_reel_view(reel_id: int, current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
