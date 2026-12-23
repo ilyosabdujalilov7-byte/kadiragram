@@ -3812,3 +3812,42 @@ button, input, textarea, select { min-width: 0; }
     transform: none;
   }
 }
+
+
+/* Mobile profile: keep avatar level with stats and remove the handle beneath it */
+@media (max-width: 860px) {
+  #view-profile #profile-header {
+    grid-template-columns: minmax(88px, 29%) minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-items: center;
+    row-gap: 12px;
+  }
+  #view-profile #profile-header .profile-name-stack {
+    display: none !important;
+  }
+  #view-profile #profile-header .profile-avatar-col {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+    justify-content: center;
+    align-items: center;
+  }
+  #view-profile #profile-header .profile-stats {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 8px 4px;
+    margin: 0;
+  }
+  #view-profile #profile-header .profile-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  #view-profile #profile-header .profile-bio-block {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
