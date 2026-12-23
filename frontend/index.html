@@ -704,6 +704,18 @@
           </div>
 
           <div class="settings-card">
+            <h3>Parolni almashtirish</h3>
+            <form id="change-password-form" class="auth-form">
+              <label class="field"><span>Joriy parol</span><input id="current-password" type="password" autocomplete="current-password" placeholder="Hozirgi parolingiz" required /></label>
+              <label class="field"><span>Yangi parol</span><input id="new-password" type="password" autocomplete="new-password" minlength="8" placeholder="Kamida 8 ta belgi" required /></label>
+              <label class="field"><span>Yangi parolni tasdiqlang</span><input id="confirm-password" type="password" autocomplete="new-password" minlength="8" placeholder="Yangi parolni qayta kiriting" required /></label>
+              <div id="change-password-error" class="form-error hidden" role="alert"></div>
+              <div id="change-password-success" class="settings-muted hidden" role="status"></div>
+              <button id="change-password-submit" type="submit" class="btn btn-primary">Parolni almashtirish</button>
+            </form>
+          </div>
+
+          <div class="settings-card">
             <h3>Bog'langan akkauntlar</h3>
             <div id="linked-accounts-list"></div>
             <form id="link-account-form" class="auth-form" style="margin-top:12px;">
