@@ -418,10 +418,12 @@
       sb.textContent = count > 99 ? "99+" : String(count);
       sb.classList.toggle("hidden", count === 0);
     }
-    const mb = $("#mobile-notif-badge");
-    if (mb) {
-      mb.classList.toggle("hidden", count === 0);
-    }
+    ["#mobile-notif-badge", "#mobile-profile-notif-badge"].forEach((selector) => {
+      const badge = $(selector);
+      if (!badge) return;
+      badge.textContent = count > 99 ? "99+" : String(count);
+      badge.classList.toggle("hidden", count === 0);
+    });
     if (settingsCount) {
       settingsCount.textContent = count > 99 ? "99+" : String(count);
       settingsCount.classList.toggle("hidden", count === 0);
@@ -431,7 +433,7 @@
   function updateMessagesBadge() {
     const count = state.unreadMessageSenders || 0;
     const label = count > 99 ? "99+" : String(count);
-    ["#sidebar-message-badge", "#mobile-message-badge"].forEach((selector) => {
+    ["#sidebar-message-badge", "#mobile-message-badge", "#mobile-profile-message-badge"].forEach((selector) => {
       const badge = $(selector);
       if (!badge) return;
       badge.textContent = label;
@@ -768,9 +770,6 @@
         loadChatConversations();
       } else {
         loadChatConversations();
-        if (document.visibilityState !== "hidden") {
-          showToast(`@${message.sender_username || "foydalanuvchi"} sizga xabar yubordi`, "comment");
-        }
       }
       return;
     }
@@ -779,7 +778,6 @@
       state.unreadNotifs += 1;
       updateNotifBadge();
       const n = msg.notification;
-      showToast(`@${n.actor_username} ${n.message}`, n.type === "like" || n.type === "reel_like" ? "heartFilled" : n.type === "comment" || n.type === "reel_comment" ? "comment" : "userPlus");
       if (n.type === "follow_request" && state.currentView === "settings") loadFollowRequests();
       if (
         n.type === "follow_accepted" &&
