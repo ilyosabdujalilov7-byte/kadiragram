@@ -1692,7 +1692,6 @@
               <button type="button" class="icon-btn profile-find-btn" data-nav="search" aria-label="Odamlarni topish" title="Odamlarni topish"><span class="nav-svg">${ICONS.userPlus}</span></button>
             </div>
           </div>
-          <div class="profile-handle">@${esc(u.username)}</div>
           <div class="profile-stats">
             <span><strong>${u.posts_count}</strong> post</span>
             <span><strong>${u.reels_count || 0}</strong> reels</span>
