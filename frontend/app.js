@@ -748,6 +748,21 @@
       return;
     }
 
+    if (msg.type === "reel_like_updated") {
+      const reel = state.reels.find((item) => Number(item.id) === Number(msg.reel_id));
+      if (reel) reel.likes_count = msg.likes_count;
+      const card = document.querySelector(`.reel-card[data-reel-id="${msg.reel_id}"]`);
+      const count = card?.querySelector(".reel-like-count");
+      if (count) count.textContent = String(msg.likes_count);
+      if (msg.actor_id === state.user?.id && card) {
+        const button = card.querySelector("[data-action='reel-like']");
+        button?.classList.toggle("liked", Boolean(msg.is_liked));
+        const icon = button?.querySelector(".reel-action-icon");
+        if (icon) icon.innerHTML = msg.is_liked ? ICONS.heartFilled : ICONS.heart;
+      }
+      return;
+    }
+
     if (msg.type === "direct_message" && msg.message) {
       const message = msg.message;
       if (state.currentView === "chat" && Number(state.activeChatUserId) === Number(message.sender_id)) {
@@ -2884,27 +2899,9 @@
       const reelMedia = e.target.closest(".reel-card .reel-media");
       if (reelMedia) {
         const card = reelMedia.closest(".reel-card");
-        const video = card.querySelector("video.reel-media");
-        if (video) {
-          if (video.muted) {
-            setReelsMuted(false);
-            showToast("Video ovozi yoqildi.", "check");
-            if (video.paused) {
-              video.play().catch(() => {
-                setReelsMuted(true);
-                showToast("Ovozni yoqish uchun ovoz tugmasini bosing.", "alert");
-              });
-            }
-          } else if (video.paused) {
-            video.play().catch((err) => showToast(err.message, "alert"));
-          } else {
-            video.pause();
-          }
-        }
-
         const now = Date.now();
         const pendingTap = reelTapTimers.get(card);
-        if (pendingTap && now - pendingTap.startedAt <= 350) {
+        if (pendingTap && now - pendingTap.startedAt <= 320) {
           clearTimeout(pendingTap.timer);
           reelTapTimers.delete(card);
           const burst = card.querySelector(".heart-burst");
@@ -2918,7 +2915,16 @@
           return;
         }
 
-        const timer = setTimeout(() => reelTapTimers.delete(card), 350);
+        const timer = setTimeout(() => {
+          reelTapTimers.delete(card);
+          const video = card.querySelector("video.reel-media");
+          if (!video) return;
+          if (video.paused) {
+            video.play().catch((err) => showToast(err.message, "alert"));
+          } else {
+            video.pause();
+          }
+        }, 320);
         reelTapTimers.set(card, { startedAt: now, timer });
         return;
       }
