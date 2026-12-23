@@ -4154,3 +4154,21 @@ button, input, textarea, select { min-width: 0; }
   padding:4px 7px;
   font-size:.78rem;
 }
+
+
+/* Story activity and like controls */
+.story-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.story-like-btn {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  min-width:48px; min-height:42px; padding:7px 12px;
+  border:0; border-radius:22px; background:rgba(0,0,0,.48);
+  color:#fff; font-weight:700; cursor:pointer;
+}
+.story-like-btn svg { width:23px; height:23px; }
+.story-like-btn.liked { color:#ff4268; }
+.story-viewers-panel { display:flex; flex-direction:column; gap:12px; }
+.story-viewers-panel.hidden { display:none !important; }
+.story-activity-section { display:flex; flex-direction:column; gap:7px; min-height:0; }
+.story-activity-section > strong { font-size:.86rem; color:var(--text); }
+.story-activity-empty { padding:10px 2px; color:var(--text-muted); font-size:.86rem; }
+.story-viewers-list { overflow-y:auto; }
