@@ -1115,6 +1115,18 @@ class ReelCommentRequest(BaseModel):
     body: str
 
 
+@app.get("/api/posts/{post_id}")
+def get_post(post_id: int, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    with get_db() as conn:
+        post = _fetch_post_dict(conn, post_id, me, preview_comments=200)
+        if not post:
+            raise HTTPException(status_code=404, detail="Post topilmadi.")
+        _require_user_content_access(conn, post["user_id"], me)
+        post["comments"] = post.pop("recent_comments", [])
+    return {"post": post}
+
+
 @app.post("/api/posts/{post_id}/comments", status_code=status.HTTP_201_CREATED)
 async def create_post_comment(post_id: int, payload: ReelCommentRequest, current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
