@@ -1439,7 +1439,7 @@
       if (icon) icon.innerHTML = result.is_liked ? ICONS.heartFilled : ICONS.heart;
       const count = button?.querySelector(".reel-like-count");
       if (count) count.textContent = String(result.likes_count);
-      if (forceLike && result.is_liked) {
+      if (result.is_liked) {
         const burst = card?.querySelector(".heart-burst");
         if (burst) {
           burst.classList.remove("animate");
