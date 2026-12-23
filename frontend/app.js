@@ -1297,8 +1297,27 @@
     });
   }
 
+  function showReelPlaybackIndicator(video, icon) {
+    const indicator = video.closest(".reel-card")?.querySelector(".reel-playback-indicator");
+    if (!indicator) return;
+    indicator.innerHTML = icon;
+    indicator.classList.remove("hidden");
+    indicator.style.opacity = "1";
+    clearTimeout(video._reelIndicatorTimer);
+    video._reelIndicatorTimer = setTimeout(() => {
+      indicator.style.opacity = "0";
+      setTimeout(() => indicator.classList.add("hidden"), 180);
+    }, 550);
+  }
+
   function observeReelPlayback(feed) {
-    feed.querySelectorAll("video.reel-media").forEach((video) => video.pause());
+    feed.querySelectorAll("video.reel-media").forEach((video) => {
+      video.pause();
+      if (video.dataset.playbackIndicatorBound === "1") return;
+      video.dataset.playbackIndicatorBound = "1";
+      video.addEventListener("pause", () => showReelPlaybackIndicator(video, ICONS.pause));
+      video.addEventListener("play", () => showReelPlaybackIndicator(video, ICONS.play));
+    });
     state.reelObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -1357,6 +1376,7 @@
         }
         <div class="reel-gradient-bottom"></div>
         <div class="heart-burst" aria-hidden="true">${ICONS.heartFilled}</div>
+        ${isVideo ? `<div class="reel-playback-indicator hidden" aria-hidden="true" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.48);color:#fff;opacity:0;transition:opacity .18s ease;pointer-events:none;">${ICONS.pause}</div>` : ""}
         <div class="reel-top-badge"><span class="inline-icon">${ICONS.reels}</span>${r.views_count}</div>
         <div class="reel-actions">
           ${isVideo ? `<button type="button" class="reel-action-btn" data-action="toggle-reel-sound" aria-label="${state.reelsMuted ? "Ovozni yoqish" : "Ovozni o'chirish"}" title="${state.reelsMuted ? "Ovozni yoqish" : "Ovozni o'chirish"}">${state.reelsMuted ? ICONS.volumeOff : ICONS.volumeOn}</button>` : ""}
