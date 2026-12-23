@@ -2600,13 +2600,13 @@ button, input, textarea, select { min-width: 0; }
     gap: 14px;
     padding: 8px 2px 20px;
   }
-  .profile-avatar-col { justify-content: flex-start; align-self: start; }
+  .profile-avatar-col { justify-content: flex-start; align-self: center; }
   .profile-avatar-col .avatar.xl { width: 72px; height: 72px; }
-  .profile-info-col { gap: 10px; }
+  .profile-info-col { gap: 10px; min-width: 0; }
   .profile-top-row { gap: 8px; }
   .profile-username { font-size: 1.08rem; max-width: 100%; overflow-wrap: anywhere; }
   .profile-actions { margin-left: 0; flex-wrap: wrap; gap: 6px; }
-  .profile-stats { grid-column: 1 / -1; justify-content: space-between; gap: 8px; font-size: .86rem; }
+  .profile-stats { grid-column: auto; align-items: center; justify-content: space-between; gap: 8px; font-size: .86rem; white-space: nowrap; }
   .profile-bio-text { font-size: .86rem; }
   .profile-tabs { gap: clamp(14px, 7vw, 34px); }
   .profile-tab { font-size: .72rem; letter-spacing: .2px; }
