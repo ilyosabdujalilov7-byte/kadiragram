@@ -3735,3 +3735,25 @@ button, input, textarea, select { min-width: 0; }
     margin-right:auto;
   }
 }
+
+
+/* Center the Kadiragram wordmark between profile header actions */
+@media (max-width: 860px) {
+  #mobile-profile-header {
+    position: relative;
+  }
+  #mobile-profile-header .profile-header-brand {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    margin: 0;
+    color: var(--text);
+    font-size: 1.15rem;
+    font-weight: 750;
+    letter-spacing: -.035em;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}
