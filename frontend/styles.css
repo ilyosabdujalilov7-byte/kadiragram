@@ -3442,3 +3442,24 @@ button, input, textarea, select { min-width: 0; }
   font-size: 22px;
   line-height: 1;
 }
+
+
+/* Keep the profile story add control as a blue plus, without a badge background. */
+@media (max-width: 860px) {
+  #view-profile #profile-header .profile-story-add {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: #168bff !important;
+    box-shadow: none !important;
+  }
+  #view-profile #profile-header .profile-story-add svg {
+    width: 29px !important;
+    height: 29px !important;
+    stroke-width: 3 !important;
+  }
+}
