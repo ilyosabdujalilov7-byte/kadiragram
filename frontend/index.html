@@ -559,7 +559,7 @@
         <h1>Kadiragram</h1>
       </div>
       <div class="mobile-header-actions">
-        <button id="mobile-theme-btn" type="button" class="icon-btn" aria-label="Rejimni almashtirish"></button>
+        <button type="button" class="icon-btn" data-nav="chat" aria-label="Xabarlar"><span class="nav-svg" data-icon="messages"></span><span id="mobile-top-message-badge" class="mobile-dot hidden"></span></button>
         <button type="button" class="icon-btn" data-action="toggle-notifications" aria-label="Bildirishnomalar">
           <span class="nav-svg" data-icon="bell"></span>
           <span id="mobile-notif-badge" class="mobile-dot hidden"></span>
@@ -568,9 +568,15 @@
     </header>
 
     <header id="mobile-profile-header" class="mobile-header hidden">
-      <button type="button" class="icon-btn" data-nav="home" aria-label="Orqaga"><span class="nav-svg" data-icon="arrowLeft"></span></button>
-      <strong id="mobile-profile-username"></strong>
-      <button type="button" class="icon-btn" data-action="open-settings" aria-label="Sozlamalar"><span class="nav-svg" data-icon="menu"></span></button>
+      <div class="auth-brand-row mobile-brand-compact" aria-label="Kadiragram">
+        <div class="auth-logo-mark">K</div>
+        <strong id="mobile-profile-username"></strong>
+      </div>
+      <div class="mobile-header-actions">
+        <button type="button" class="icon-btn" data-nav="chat" aria-label="Xabarlar"><span class="nav-svg" data-icon="messages"></span><span id="mobile-profile-message-badge" class="mobile-dot hidden"></span></button>
+        <button type="button" class="icon-btn" data-action="toggle-notifications" aria-label="Bildirishnomalar"><span class="nav-svg" data-icon="bell"></span><span id="mobile-profile-notif-badge" class="mobile-dot hidden"></span></button>
+        <button type="button" class="icon-btn" data-action="open-settings" aria-label="Sozlamalar"><span class="nav-svg" data-icon="menu"></span></button>
+      </div>
     </header>
 
     <aside class="sidebar">
@@ -706,11 +712,10 @@
     </main>
 
     <nav class="bottom-nav" aria-label="Asosiy menyu">
-      <button type="button" class="bottom-nav-item active" data-nav="home" aria-label="Asosiy"><span class="nav-svg" data-icon="home"></span></button>
-      <button type="button" class="bottom-nav-item" data-nav="search" aria-label="Qidiruv"><span class="nav-svg" data-icon="search"></span></button>
-      <button type="button" class="bottom-nav-item" data-action="open-create" aria-label="Yaratish"><span class="nav-svg" data-icon="plus-square"></span></button>
       <button type="button" class="bottom-nav-item" data-nav="reels" aria-label="Reels"><span class="nav-svg" data-icon="reels"></span></button>
-      <button type="button" class="bottom-nav-item" data-nav="chat" aria-label="Xabarlar"><span class="nav-svg" data-icon="messages"></span><span id="mobile-message-badge" class="mobile-dot hidden"></span></button>
+      <button type="button" class="bottom-nav-item active" data-nav="home" aria-label="Asosiy"><span class="nav-svg" data-icon="home"></span></button>
+      <button type="button" class="bottom-nav-item" data-action="open-create" aria-label="Post yoki Reels qo‘shish"><span class="nav-svg" data-icon="plus-square"></span></button>
+      <button type="button" class="bottom-nav-item" data-nav="search" aria-label="Qidiruv"><span class="nav-svg" data-icon="search"></span></button>
       <button type="button" class="bottom-nav-item" data-nav="profile" aria-label="Profil"><img id="bottom-avatar" class="avatar xs" src="" alt="Profil" /></button>
     </nav>
   </div>
