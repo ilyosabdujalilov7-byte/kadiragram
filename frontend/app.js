@@ -1685,6 +1685,7 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>
                 </button>
                 <div class="profile-more-menu hidden" id="profile-more-menu">
+                  ${isMe ? `<button type="button" data-action="open-settings">${ICONS.settings || ""} Sozlamalar</button>` : ""}
                   <button type="button" data-action="share-profile">Profilni ulashish</button>
                   ${!isMe ? `<button type="button" class="danger" data-action="block-user" data-username="${esc(u.username)}">Bloklash</button>` : ""}
                 </div>
