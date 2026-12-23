@@ -2585,25 +2585,20 @@ button, input, textarea, select { min-width: 0; }
 /* Kadiragram mobile and media layout fixes */
 #app-view { min-width: 0; overflow-x: clip; }
 #view-reels { min-width: 0; }
-#view-reels .reels-topbar {
-  display:flex; align-items:center; justify-content:space-between; gap:12px;
-  width:min(100%, 720px); margin:0 auto; padding:14px 16px;
-}
-#view-reels .reels-topbar strong { font-size:1.15rem; }
 #view-reels .reels-feed {
-  width:min(100%, 720px); height:calc(100dvh - 150px); min-height:420px;
-  margin:0 auto; overflow-y:auto; overscroll-behavior:contain;
+  width:100%; max-width:none; height:calc(100dvh - 110px); min-height:420px;
+  margin:0; overflow-y:auto; overscroll-behavior:contain;
   scroll-snap-type:y mandatory; scrollbar-width:thin;
-  display:flex; flex-direction:column; gap:12px; padding:0 12px 16px;
+  display:flex; flex-direction:column; gap:0; padding:0;
 }
 #view-reels .reel-card {
-  position:relative; flex:0 0 min(760px, calc(100dvh - 170px)); min-height:420px;
-  width:100%; overflow:hidden; border-radius:20px; background:#08090d;
+  position:relative; flex:0 0 min(760px, calc(100dvh - 110px)); min-height:420px;
+  width:100%; max-width:none; overflow:hidden; border-radius:0; background:#08090d;
   isolation:isolate; scroll-snap-align:start;
 }
 #view-reels .reel-media {
-  position:absolute; inset:0; width:100%; height:100%; max-width:none;
-  object-fit:contain; background:#08090d; transform:scale(var(--reel-media-scale,1));
+  position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none;
+  object-fit:cover; background:#08090d; transform:scale(var(--reel-media-scale,1));
 }
 #view-reels .reel-gradient-bottom {
   position:absolute; inset:35% 0 0; pointer-events:none;
@@ -2659,14 +2654,13 @@ button, input, textarea, select { min-width: 0; }
 .settings-card { min-width:0; }
 .settings-actions .settings-nav-btn { width:100%; min-height:48px; }
 @media (max-width:860px) {
-  #view-reels .reels-topbar { width:100%; padding:12px 14px; }
   #view-reels .reels-feed {
     width:100%; height:calc(100dvh - var(--mobile-header-h) - 70px);
     min-height:0; padding:0; gap:0;
   }
   #view-reels .reel-card {
-    flex-basis:calc(100dvh - var(--mobile-header-h) - 70px);
-    min-height:0; border-radius:0;
+    flex:0 0 calc(100dvh - var(--mobile-header-h) - 70px);
+    width:100%; max-width:none; min-height:0; border-radius:0;
   }
   #view-reels .reel-actions { right:10px; bottom:96px; gap:15px; }
   #view-reels .reel-info { left:12px; right:62px; bottom:18px; }
