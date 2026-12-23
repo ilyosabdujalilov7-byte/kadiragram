@@ -1670,6 +1670,7 @@
                      <button type="button" class="btn ${u.is_following || u.follow_request_pending ? "btn-secondary" : "btn-primary"} btn-sm" data-follow-btn="${esc(u.username)}" data-profile-follow="1">${u.is_following ? "Obuna bo'lingan" : u.follow_request_pending ? "So'rov yuborildi" : "Obuna bo'lish"}</button>`
               }
               <button type="button" class="btn btn-secondary btn-sm profile-share-btn" data-action="share-profile">Profilni ulashish</button>
+              ${!isMe ? `<button type="button" class="btn btn-secondary btn-sm" data-action="block-user" data-username="${esc(u.username)}">Bloklash</button>` : ""}
               <button type="button" class="icon-btn profile-find-btn" data-nav="search" aria-label="Odamlarni topish" title="Odamlarni topish"><span class="nav-svg">${ICONS.userPlus}</span></button>
             </div>
           </div>
@@ -3219,6 +3220,16 @@
         const userId = Number(actionEl.getAttribute("data-user-id"));
         if (state.currentView === "chat") openChatThread(userId);
         else navigate("chat", userId);
+      } else if (action === "block-user") {
+        const username = actionEl.getAttribute("data-username");
+        if (!username || !confirm(`@${username} foydalanuvchisini bloklaysizmi?`)) return;
+        try {
+          await api(`/api/users/${encodeURIComponent(username)}/block`, { method: "POST" });
+          showToast("Foydalanuvchi bloklandi", "check");
+          navigate("home");
+        } catch (err) {
+          showToast(err.message, "alert");
+        }
       } else if (action === "delete-reel") {
         const rid = Number(actionEl.getAttribute("data-reel-id"));
         if (!confirm("Bu reel'ni o'chirasizmi?")) return;
