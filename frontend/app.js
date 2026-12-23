@@ -194,7 +194,7 @@
   }
 
   function avatarFallback(user) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" rx="60" fill="#e5e7eb"/><circle cx="60" cy="43" r="22" fill="#9ca3af"/><path d="M18 112c2-25 19-39 42-39s40 14 42 39" fill="#9ca3af"/></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none"/><circle cx="60" cy="43" r="20" fill="none" stroke="#8b8b8b" stroke-width="7"/><path d="M22 105c3-22 18-35 38-35s35 13 38 35" fill="none" stroke="#8b8b8b" stroke-width="7" stroke-linecap="round"/></svg>`;
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
   }
 
