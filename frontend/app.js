@@ -2177,6 +2177,8 @@
     state.storyViewer.paused = false;
     $("#story-pause-btn").innerHTML = ICONS.pause;
     $("#story-modal").classList.remove("hidden");
+    $("#story-modal").classList.add("story-opening");
+    requestAnimationFrame(() => $("#story-modal")?.classList.remove("story-opening"));
     showCurrentStory();
   }
 
@@ -2991,7 +2993,29 @@
       const story = group?.stories[sv.storyIndex];
       if (!story || Number(group.user.id) === Number(state.user?.id)) return;
       const button = $("#story-like-btn");
-      button.disabled = true;
+      if (button.dataset.busy === "1") return;
+      const previousLiked = Boolean(story.is_liked);
+      const previousCount = Number(story.likes_count || 0);
+      const nextLiked = !previousLiked;
+      story.is_liked = nextLiked;
+      story.likes_count = Math.max(0, previousCount + (nextLiked ? 1 : -1));
+      button.classList.toggle("liked", nextLiked);
+      button.innerHTML = `${nextLiked ? ICONS.heartFilled : ICONS.heart}<span>${story.likes_count}</span>`;
+      if (nextLiked) {
+        const frame = $("#story-frame");
+        let burst = frame.querySelector(".story-heart-burst");
+        if (!burst) {
+          burst = document.createElement("div");
+          burst.className = "story-heart-burst";
+          burst.setAttribute("aria-hidden", "true");
+          burst.innerHTML = ICONS.heartFilled;
+          frame.appendChild(burst);
+        }
+        burst.classList.remove("animate");
+        void burst.offsetWidth;
+        burst.classList.add("animate");
+      }
+      button.dataset.busy = "1";
       try {
         const result = await api(`/api/stories/${story.id}/like`, { method: "POST" });
         story.is_liked = result.is_liked;
@@ -3001,9 +3025,13 @@
           button.innerHTML = `${result.is_liked ? ICONS.heartFilled : ICONS.heart}<span>${result.likes_count}</span>`;
         }
       } catch (err) {
+        story.is_liked = previousLiked;
+        story.likes_count = previousCount;
+        button.classList.toggle("liked", previousLiked);
+        button.innerHTML = `${previousLiked ? ICONS.heartFilled : ICONS.heart}<span>${previousCount}</span>`;
         showToast(err.message, "alert");
       } finally {
-        button.disabled = false;
+        delete button.dataset.busy;
       }
     });
     $("#story-viewers-close")?.addEventListener("click", () => hideStoryViewers());
