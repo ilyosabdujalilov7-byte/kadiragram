@@ -194,12 +194,7 @@
   }
 
   function avatarFallback(user) {
-    const initials = ((user?.full_name || user?.username || "P")
-      .split(/\s+/)
-      .map((s) => s[0])
-      .join("")
-      .slice(0, 2) || "P").toUpperCase();
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f97316"/><stop offset="50%" stop-color="#d62976"/><stop offset="100%" stop-color="#4f5bd5"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="34">${initials}</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" rx="60" fill="#e5e7eb"/><circle cx="60" cy="43" r="22" fill="#9ca3af"/><path d="M18 112c2-25 19-39 42-39s40 14 42 39" fill="#9ca3af"/></svg>`;
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
   }
 
