@@ -898,6 +898,29 @@ class ReelCommentRequest(BaseModel):
     body: str
 
 
+@app.post("/api/reels/{reel_id}/view")
+def record_reel_view(reel_id: int, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    with get_db() as conn:
+        reel = conn.execute("SELECT id, user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
+        if not reel:
+            raise HTTPException(status_code=404, detail="Reel topilmadi.")
+        _require_user_content_access(conn, reel["user_id"], me)
+        already_viewed = conn.execute(
+            "SELECT 1 FROM reel_views WHERE user_id = ? AND reel_id = ?", (me, reel_id)
+        ).fetchone()
+        if not already_viewed:
+            conn.execute(
+                "INSERT INTO reel_views (user_id, reel_id, viewed_at) VALUES (?, ?, ?)",
+                (me, reel_id, utc_now_iso()),
+            )
+            conn.execute("UPDATE reels SET views_count = views_count + 1 WHERE id = ?", (reel_id,))
+        views_count = conn.execute(
+            "SELECT views_count FROM reels WHERE id = ?", (reel_id,)
+        ).fetchone()["views_count"]
+    return {"views_count": views_count}
+
+
 @app.post("/api/reels/{reel_id}/like")
 async def toggle_reel_like(reel_id: int, current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
@@ -925,12 +948,13 @@ async def toggle_reel_like(reel_id: int, current_user: dict = Depends(get_curren
                     "actor_id": me,
                     "actor_username": actor["username"] if actor else "user",
                     "type": "reel_like",
+                    "reel_id": reel_id,
                     "message": "reelingizga like bosdi",
                     "created_at": utc_now_iso(),
                 }
                 conn.execute(
-                    "INSERT INTO notifications (recipient_id, actor_id, type, post_id, message, is_read, created_at) VALUES (?, ?, ?, NULL, ?, 0, ?)",
-                    (reel["user_id"], me, "reel_like", "reelingizga like bosdi", notification_payload["created_at"]),
+                    "INSERT INTO notifications (recipient_id, actor_id, type, post_id, reel_id, message, is_read, created_at) VALUES (?, ?, ?, NULL, ?, ?, 0, ?)",
+                    (reel["user_id"], me, "reel_like", reel_id, "reelingizga like bosdi", notification_payload["created_at"]),
                 )
         likes_count = conn.execute(
             "SELECT COUNT(*) FROM reel_likes WHERE reel_id = ?", (reel_id,)
@@ -992,12 +1016,12 @@ async def create_reel_comment(reel_id: int, payload: ReelCommentRequest, current
         if owner_id != me:
             notification_payload = {
                 "actor_id": me, "actor_username": current_user["username"],
-                "type": "reel_comment", "message": "reelingizga izoh yozdi",
-                "created_at": row["created_at"],
+                "type": "reel_comment", "reel_id": reel_id,
+                "message": "reelingizga izoh yozdi", "created_at": row["created_at"],
             }
             conn.execute(
-                "INSERT INTO notifications (recipient_id, actor_id, type, post_id, message, is_read, created_at) VALUES (?, ?, ?, NULL, ?, 0, ?)",
-                (owner_id, me, "reel_comment", "reelingizga izoh yozdi", row["created_at"]),
+                "INSERT INTO notifications (recipient_id, actor_id, type, post_id, reel_id, message, is_read, created_at) VALUES (?, ?, ?, NULL, ?, ?, 0, ?)",
+                (owner_id, me, "reel_comment", reel_id, "reelingizga izoh yozdi", row["created_at"]),
             )
     comment = {**dict(row), "is_verified": bool(row["is_verified"])}
     if notification_payload:
@@ -1010,12 +1034,13 @@ def list_notifications(current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
     with get_db() as conn:
         rows = conn.execute(
-            """SELECT n.id, n.type, n.post_id, n.message, n.is_read, n.created_at,
+            """SELECT n.id, n.type, n.post_id, n.reel_id, n.message, n.is_read, n.created_at,
                       u.username AS actor_username, u.full_name AS actor_full_name,
                       u.avatar_url AS actor_avatar_url,
-                      p.image_url AS post_image_url
+                      p.image_url AS post_image_url, r.media_url AS reel_media_url
                FROM notifications n JOIN users u ON u.id = n.actor_id
                LEFT JOIN posts p ON p.id = n.post_id
+               LEFT JOIN reels r ON r.id = n.reel_id
                WHERE n.recipient_id = ? ORDER BY n.created_at DESC LIMIT 100""",
             (me,),
         ).fetchall()

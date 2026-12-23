@@ -241,6 +241,7 @@ SCHEMA = """
                 actor_id INTEGER NOT NULL,
                 type TEXT NOT NULL,
                 post_id INTEGER,
+                reel_id INTEGER,
                 message TEXT DEFAULT '',
                 is_read INTEGER DEFAULT 0,
                 created_at TEXT NOT NULL,
@@ -260,6 +261,15 @@ SCHEMA = """
                 views_count INTEGER DEFAULT 0,
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS reel_views (
+                user_id INTEGER NOT NULL,
+                reel_id INTEGER NOT NULL,
+                viewed_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, reel_id),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (reel_id) REFERENCES reels(id) ON DELETE CASCADE
             );
 
             CREATE TABLE IF NOT EXISTS reel_likes (
@@ -330,6 +340,7 @@ def _init_postgres() -> None:
         for statement in script.split(";"):
             if statement.strip():
                 pg.execute(statement)
+        pg.execute("ALTER TABLE notifications ADD COLUMN IF NOT EXISTS reel_id INTEGER")
 
 
 def _init_sqlite() -> None:
@@ -341,6 +352,9 @@ def _init_sqlite() -> None:
         reel_columns = {row["name"] for row in conn.execute("PRAGMA table_info(reels)")}
         if "media_scale" not in reel_columns:
             conn.execute("ALTER TABLE reels ADD COLUMN media_scale REAL NOT NULL DEFAULT 1.0")
+        notification_columns = {row["name"] for row in conn.execute("PRAGMA table_info(notifications)")}
+        if "reel_id" not in notification_columns:
+            conn.execute("ALTER TABLE notifications ADD COLUMN reel_id INTEGER")
 
 
 def init_db() -> None:
