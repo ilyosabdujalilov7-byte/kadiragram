@@ -3109,3 +3109,52 @@ button, input, textarea, select { min-width: 0; }
   #view-profile #profile-header .profile-actions .profile-find-btn {width:40px;min-width:40px}
   #view-profile .profile-completion-cards {grid-auto-columns:minmax(0,88%)}
 }
+
+
+/* Kadiragram profile: readable stats and completion cards on phones */
+@media (max-width: 860px) {
+  #view-profile #profile-header .profile-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+  }
+  #view-profile #profile-header .profile-stats > *,
+  #view-profile #profile-header .profile-stats .stat-btn {
+    min-width: 0;
+    padding: 5px 1px;
+    font-size: clamp(.62rem, 2.45vw, .76rem);
+    overflow-wrap: anywhere;
+  }
+  #view-profile #profile-header .profile-stats strong {
+    font-size: clamp(.9rem, 3.5vw, 1.05rem);
+  }
+  #view-profile .profile-completion-cards {
+    display: grid;
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    overflow: visible;
+    padding: 0;
+    scroll-snap-type: none;
+  }
+  #view-profile .profile-completion-card {
+    width: 100%;
+    min-width: 0;
+    padding: 16px;
+  }
+  #view-profile .profile-completion-card h4 {
+    font-size: 1rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  #view-profile .profile-completion-card p {
+    font-size: .9rem;
+    line-height: 1.5;
+  }
+}
+@media (max-width: 380px) {
+  #view-profile #profile-header .profile-stats > *,
+  #view-profile #profile-header .profile-stats .stat-btn {
+    font-size: .6rem;
+  }
+}
