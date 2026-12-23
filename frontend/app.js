@@ -237,8 +237,10 @@
     const container = $("#toast-container");
     if (!container) return;
     const el = document.createElement("div");
-    el.className = "toast";
-    el.innerHTML = `<span class="toast-icon">${ICONS[icon] || ICONS.info}</span><span>${esc(message)}</span>`;
+    el.className = icon === "alert" ? "toast toast-error" : "toast";
+    el.innerHTML = icon === "alert"
+      ? `<span>${esc(message)}</span>`
+      : `<span class="toast-icon">${ICONS[icon] || ICONS.info}</span><span>${esc(message)}</span>`;
     container.appendChild(el);
     setTimeout(() => {
       el.style.opacity = "0";
