@@ -489,8 +489,9 @@ def register(payload: RegisterRequest):
 def login(payload: LoginRequest):
     ident = payload.identifier.strip().lower().lstrip("@")
     with get_db() as conn:
+        # Login va email qidiruvi eski bazalarda ham registrga bog'liq bo'lmasin.
         row = conn.execute(
-            "SELECT * FROM users WHERE username = ? OR email = ?",
+            "SELECT * FROM users WHERE LOWER(username) = ? OR LOWER(email) = ?",
             (ident, ident),
         ).fetchone()
         if not row or not verify_password(payload.password, row["password_hash"]):
