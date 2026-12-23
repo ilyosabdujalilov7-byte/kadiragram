@@ -4295,3 +4295,26 @@ button, input, textarea, select { min-width: 0; }
   #story-viewers-panel { width: min(390px, calc(100% - 24px)); max-height: min(72%, 580px); padding: 15px; border-radius: 19px; }
 }
 @media (prefers-reduced-motion: reduce) { #story-viewers-panel { transition: none !important; } }
+
+/* Dark translucent story controls for clear visibility */
+#story-modal .story-controls .story-icon-btn,
+#story-modal .story-views-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 40px; padding: 9px 12px; border: 1px solid rgba(255,255,255,.16);
+  border-radius: 14px; background: rgba(12,14,18,.68); color: #fff;
+  box-shadow: 0 5px 18px rgba(0,0,0,.22); backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+#story-modal .story-controls .story-icon-btn { width: 40px; min-width: 40px; padding: 0; }
+#story-modal .story-controls .story-icon-btn svg,
+#story-modal .story-views-btn svg { width: 19px; height: 19px; color: #fff; }
+#story-modal .story-views-btn { font-size: .8rem; font-weight: 600; }
+#story-modal .story-controls .story-icon-btn:hover,
+#story-modal .story-views-btn:hover { background: rgba(0,0,0,.82); }
+#story-modal .story-controls { gap: 8px; }
+@media (max-width: 600px) {
+  #story-modal .story-header { left: 10px; right: 10px; }
+  #story-modal .story-controls { gap: 6px; }
+  #story-modal .story-controls .story-icon-btn { width: 36px; min-width: 36px; min-height: 36px; }
+  #story-modal .story-views-btn { min-height: 36px; padding: 7px 10px; font-size: .74rem; }
+}
