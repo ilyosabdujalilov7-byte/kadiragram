@@ -741,16 +741,11 @@
     }
 
     if (msg.type === "reel_like_updated") {
-      const r = state.reels.find((x) => x.id === msg.reel_id);
-      if (r) r.likes_count = msg.likes_count;
-      const cnt = document.querySelector(`.reel-card[data-reel-id="${msg.reel_id}"] .reel-like-count`);
-      if (cnt) cnt.textContent = String(msg.likes_count);
-      return;
-    }
-
-    if (msg.type === "reel_like_updated") {
       const reel = state.reels.find((item) => Number(item.id) === Number(msg.reel_id));
-      if (reel) reel.likes_count = msg.likes_count;
+      if (reel) {
+        reel.likes_count = msg.likes_count;
+        if (msg.actor_id === state.user?.id) reel.is_liked = Boolean(msg.is_liked);
+      }
       const card = document.querySelector(`.reel-card[data-reel-id="${msg.reel_id}"]`);
       const count = card?.querySelector(".reel-like-count");
       if (count) count.textContent = String(msg.likes_count);
@@ -1392,6 +1387,33 @@
     `;
   }
 
+  async function toggleReelLike(reelId, forceLike = false) {
+    const reel = state.reels.find((item) => Number(item.id) === Number(reelId));
+    if (forceLike && reel?.is_liked) return;
+    try {
+      const result = await api(`/api/reels/${reelId}/like`, { method: "POST" });
+      if (reel) reel.is_liked = result.is_liked;
+      if (reel) reel.likes_count = result.likes_count;
+      const card = document.querySelector(`.reel-card[data-reel-id="${reelId}"]`);
+      const button = card?.querySelector("[data-action='reel-like']");
+      button?.classList.toggle("liked", result.is_liked);
+      const icon = button?.querySelector(".reel-action-icon");
+      if (icon) icon.innerHTML = result.is_liked ? ICONS.heartFilled : ICONS.heart;
+      const count = button?.querySelector(".reel-like-count");
+      if (count) count.textContent = String(result.likes_count);
+      if (forceLike && result.is_liked) {
+        const burst = card?.querySelector(".heart-burst");
+        if (burst) {
+          burst.classList.remove("animate");
+          void burst.offsetWidth;
+          burst.classList.add("animate");
+        }
+      }
+    } catch (err) {
+      showToast(err.message, "alert");
+    }
+  }
+
   async function openReelComments(reelId) {
     state.activeReelCommentId = reelId;
     const list = $("#reel-comments-list");
@@ -1833,13 +1855,14 @@
       list.innerHTML = items
         .map(
           (n) => `
-          <div class="notif-item ${n.is_read ? "" : "unread"}" data-notif-post="${n.post_id || ""}" data-notif-user="${esc(n.actor_username)}">
+          <div class="notif-item ${n.is_read ? "" : "unread"}" data-notif-post="${n.post_id || ""}" data-notif-reel="${n.reel_id || ""}" data-notif-user="${esc(n.actor_username)}">
             <img class="avatar sm" src="${esc(avatarUrl({ avatar_url: n.actor_avatar_url, username: n.actor_username, full_name: n.actor_full_name }))}" alt="" />
             <div class="notif-text">
               <strong>${esc(n.actor_username)}</strong> ${esc(n.message)}
               <span class="notif-time">${timeAgo(n.created_at)}</span>
             </div>
             ${n.post_image_url ? renderMediaElement(n.post_image_url, null, { className: "notif-thumb", controls: false, muted: true }) : ""}
+            ${n.reel_media_url ? renderMediaElement(n.reel_media_url, "video", { className: "notif-thumb", controls: false, muted: true }) : ""}
           </div>`
         )
         .join("");
@@ -3021,8 +3044,10 @@
       const notifItem = e.target.closest(".notif-item");
       if (notifItem) {
         const pid = notifItem.getAttribute("data-notif-post");
+        const reelId = notifItem.getAttribute("data-notif-reel");
         closeAllDrawers();
-        if (pid) openPostModal(Number(pid));
+        if (reelId) navigate("reels", Number(reelId));
+        else if (pid) openPostModal(Number(pid));
         else navigate("profile", notifItem.getAttribute("data-notif-user"));
         return;
       }
@@ -3083,14 +3108,7 @@
         }
       } else if (action === "reel-like") {
         const rid = Number(actionEl.getAttribute("data-reel-id"));
-        try {
-          const res = await api(`/api/reels/${rid}/like`, { method: "POST" });
-          actionEl.classList.toggle("liked", res.is_liked);
-          actionEl.querySelector(".reel-action-icon").innerHTML = res.is_liked ? ICONS.heartFilled : ICONS.heart;
-          actionEl.querySelector(".reel-like-count").textContent = String(res.likes_count);
-        } catch (err) {
-          showToast(err.message, "alert");
-        }
+        await toggleReelLike(rid);
       } else if (action === "reel-bookmark") {
         const rid = Number(actionEl.getAttribute("data-reel-id"));
         try {
@@ -3131,6 +3149,34 @@
         burst.classList.add("animate");
       }
       handleLike(postId, true);
+    });
+
+    let pendingReelTap = null;
+    document.addEventListener("click", (e) => {
+      const media = e.target.closest(".reel-card .reel-media");
+      if (!media) return;
+      const reelId = Number(media.closest(".reel-card")?.dataset.reelId);
+      if (!reelId) return;
+
+      if (pendingReelTap && pendingReelTap.media === media) {
+        clearTimeout(pendingReelTap.timer);
+        pendingReelTap = null;
+        toggleReelLike(reelId, true);
+        return;
+      }
+
+      if (pendingReelTap) clearTimeout(pendingReelTap.timer);
+      const timer = setTimeout(() => {
+        if (media instanceof HTMLVideoElement) {
+          if (media.paused) {
+            media.play().catch(() => showToast("Videoni ijro etib bo'lmadi.", "alert"));
+          } else {
+            media.pause();
+          }
+        }
+        pendingReelTap = null;
+      }, 280);
+      pendingReelTap = { media, timer };
     });
 
     document.addEventListener("submit", async (e) => {
