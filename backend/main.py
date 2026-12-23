@@ -894,6 +894,144 @@ def list_reels(
     return {"reels": [r for r in reels if r]}
 
 
+class ReelCommentRequest(BaseModel):
+    body: str
+
+
+@app.post("/api/reels/{reel_id}/like")
+async def toggle_reel_like(reel_id: int, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    notification_payload = None
+    with get_db() as conn:
+        reel = conn.execute("SELECT id, user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
+        if not reel:
+            raise HTTPException(status_code=404, detail="Reel topilmadi.")
+        _require_user_content_access(conn, reel["user_id"], me)
+        existing = conn.execute(
+            "SELECT 1 FROM reel_likes WHERE reel_id = ? AND user_id = ?", (reel_id, me)
+        ).fetchone()
+        if existing:
+            conn.execute("DELETE FROM reel_likes WHERE reel_id = ? AND user_id = ?", (reel_id, me))
+            is_liked = False
+        else:
+            conn.execute(
+                "INSERT OR IGNORE INTO reel_likes (user_id, reel_id, created_at) VALUES (?, ?, ?)",
+                (me, reel_id, utc_now_iso()),
+            )
+            is_liked = True
+            if reel["user_id"] != me:
+                actor = conn.execute("SELECT username FROM users WHERE id = ?", (me,)).fetchone()
+                notification_payload = {
+                    "actor_id": me,
+                    "actor_username": actor["username"] if actor else "user",
+                    "type": "reel_like",
+                    "message": "reelingizga like bosdi",
+                    "created_at": utc_now_iso(),
+                }
+                conn.execute(
+                    "INSERT INTO notifications (recipient_id, actor_id, type, post_id, message, is_read, created_at) VALUES (?, ?, ?, NULL, ?, 0, ?)",
+                    (reel["user_id"], me, "reel_like", "reelingizga like bosdi", notification_payload["created_at"]),
+                )
+        likes_count = conn.execute(
+            "SELECT COUNT(*) FROM reel_likes WHERE reel_id = ?", (reel_id,)
+        ).fetchone()[0]
+        owner_id = reel["user_id"]
+    await ws_manager.broadcast({
+        "type": "reel_like_updated", "reel_id": reel_id, "likes_count": likes_count,
+        "actor_id": me, "is_liked": is_liked,
+    })
+    if notification_payload:
+        await ws_manager.send_to_user(owner_id, {"type": "notification", "notification": notification_payload})
+    return {"is_liked": is_liked, "likes_count": likes_count}
+
+
+@app.get("/api/reels/{reel_id}/comments")
+def list_reel_comments(reel_id: int, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    with get_db() as conn:
+        reel = conn.execute("SELECT user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
+        if not reel:
+            raise HTTPException(status_code=404, detail="Reel topilmadi.")
+        _require_user_content_access(conn, reel["user_id"], me)
+        rows = conn.execute(
+            """SELECT c.id, c.reel_id, c.user_id, c.body, c.created_at,
+                      u.username, u.full_name, u.avatar_url, u.is_verified
+               FROM reel_comments c JOIN users u ON u.id = c.user_id
+               WHERE c.reel_id = ? ORDER BY c.created_at ASC LIMIT 200""",
+            (reel_id,),
+        ).fetchall()
+    return {"comments": [{**dict(row), "is_verified": bool(row["is_verified"])} for row in rows]}
+
+
+@app.post("/api/reels/{reel_id}/comments", status_code=status.HTTP_201_CREATED)
+async def create_reel_comment(reel_id: int, payload: ReelCommentRequest, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    body = payload.body.strip()
+    if not body or len(body) > 600:
+        raise HTTPException(status_code=400, detail="Izoh 1–600 belgi bo'lishi kerak.")
+    notification_payload = None
+    with get_db() as conn:
+        reel = conn.execute("SELECT user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
+        if not reel:
+            raise HTTPException(status_code=404, detail="Reel topilmadi.")
+        _require_user_content_access(conn, reel["user_id"], me)
+        cursor = conn.execute(
+            "INSERT INTO reel_comments (reel_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
+            (reel_id, me, body, utc_now_iso()),
+        )
+        row = conn.execute(
+            """SELECT c.id, c.reel_id, c.user_id, c.body, c.created_at,
+                      u.username, u.full_name, u.avatar_url, u.is_verified
+               FROM reel_comments c JOIN users u ON u.id = c.user_id WHERE c.id = ?""",
+            (cursor.lastrowid,),
+        ).fetchone()
+        comments_count = conn.execute(
+            "SELECT COUNT(*) FROM reel_comments WHERE reel_id = ?", (reel_id,)
+        ).fetchone()[0]
+        owner_id = reel["user_id"]
+        if owner_id != me:
+            notification_payload = {
+                "actor_id": me, "actor_username": current_user["username"],
+                "type": "reel_comment", "message": "reelingizga izoh yozdi",
+                "created_at": row["created_at"],
+            }
+            conn.execute(
+                "INSERT INTO notifications (recipient_id, actor_id, type, post_id, message, is_read, created_at) VALUES (?, ?, ?, NULL, ?, 0, ?)",
+                (owner_id, me, "reel_comment", "reelingizga izoh yozdi", row["created_at"]),
+            )
+    comment = {**dict(row), "is_verified": bool(row["is_verified"])}
+    if notification_payload:
+        await ws_manager.send_to_user(owner_id, {"type": "notification", "notification": notification_payload})
+    return {"comment": comment, "comments_count": comments_count}
+
+
+@app.get("/api/notifications")
+def list_notifications(current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT n.id, n.type, n.post_id, n.message, n.is_read, n.created_at,
+                      u.username AS actor_username, u.full_name AS actor_full_name,
+                      u.avatar_url AS actor_avatar_url,
+                      p.image_url AS post_image_url
+               FROM notifications n JOIN users u ON u.id = n.actor_id
+               LEFT JOIN posts p ON p.id = n.post_id
+               WHERE n.recipient_id = ? ORDER BY n.created_at DESC LIMIT 100""",
+            (me,),
+        ).fetchall()
+        unread = conn.execute(
+            "SELECT COUNT(*) FROM notifications WHERE recipient_id = ? AND is_read = 0", (me,)
+        ).fetchone()[0]
+    return {"notifications": [{**dict(row), "is_read": bool(row["is_read"])} for row in rows], "unread_count": unread}
+
+
+@app.post("/api/notifications/read")
+def mark_notifications_read(current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        conn.execute("UPDATE notifications SET is_read = 1 WHERE recipient_id = ?", (current_user["id"],))
+    return {"success": True}
+
+
 @app.get("/api/users/suggested")
 def suggested_users(limit: int = Query(default=6, ge=1, le=20), current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
