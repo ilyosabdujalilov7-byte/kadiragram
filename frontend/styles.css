@@ -4318,3 +4318,128 @@ button, input, textarea, select { min-width: 0; }
   #story-modal .story-controls .story-icon-btn { width: 36px; min-width: 36px; min-height: 36px; }
   #story-modal .story-views-btn { min-height: 36px; padding: 7px 10px; font-size: .74rem; }
 }
+
+
+/* Direct post and reel sharing */
+.share-modal-card {
+  max-width: 480px;
+  height: min(680px, 90vh);
+}
+.share-modal-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 18px 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-soft);
+  min-width: 0;
+}
+.share-preview-type {
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.share-modal-preview > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.share-modal-preview strong {
+  color: var(--text);
+  font-size: 0.9rem;
+}
+.share-modal-preview small {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+.share-search-wrap {
+  padding: 8px 18px 12px;
+}
+.share-search-wrap input {
+  width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  outline: none;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+}
+.share-search-wrap input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+.share-user-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 14px 16px;
+}
+.share-person-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 66px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.share-person-info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.share-person-info strong {
+  color: var(--text);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.share-person-info small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+.share-send-btn {
+  flex: 0 0 auto;
+  min-width: 88px;
+}
+.share-send-btn.is-sent {
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  border-color: var(--border);
+  cursor: default;
+}
+.chat-share-link {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .share-modal-card {
+    height: min(78vh, 640px);
+    max-height: 88vh;
+    border-radius: 18px;
+  }
+  .share-modal-preview {
+    margin-left: 14px;
+    margin-right: 14px;
+  }
+  .share-search-wrap {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
