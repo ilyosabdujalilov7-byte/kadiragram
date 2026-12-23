@@ -4025,3 +4025,19 @@ button, input, textarea, select { min-width: 0; }
 #view-profile #profile-header .profile-avatar-col .profile-name-stack {
   display: none !important;
 }
+
+
+/* Make the chat back arrow easier to see and tap without changing the header layout. */
+.chat-back-btn {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 9px;
+}
+.chat-back-btn .nav-svg,
+.chat-back-btn .nav-svg svg,
+.chat-back-btn .inline-icon,
+.chat-back-btn svg {
+  width: 25px;
+  height: 25px;
+}
