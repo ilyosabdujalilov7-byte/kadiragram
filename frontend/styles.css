@@ -1472,19 +1472,30 @@ a:hover {
   object-fit: cover;
   border: 2.5px solid var(--surface);
 }
+.story-img, .story-video {
+  transition: transform .08s ease-out;
+  transform-origin: center center;
+  will-change: transform;
+}
 
 .story-add-badge {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 28px;
-  height: 28px;
+  right: -5px;
+  bottom: -5px;
+  width: 32px;
+  height: 32px;
   border-radius: 0;
   background: transparent;
-  color: #168bff;
+  color: #111;
   display: flex;
   align-items: center;
   justify-content: center;
+  z-index: 2;
+}
+.story-add-badge svg {
+  width: 27px;
+  height: 27px;
+  stroke-width: 3.2;
 }
 
 .story-add-badge svg {
