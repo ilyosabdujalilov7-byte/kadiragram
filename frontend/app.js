@@ -773,7 +773,7 @@
       state.unreadNotifs += 1;
       updateNotifBadge();
       const n = msg.notification;
-      showToast(`@${n.actor_username} ${n.message}`, n.type === "like" ? "heartFilled" : n.type === "comment" ? "comment" : "userPlus");
+      showToast(`@${n.actor_username} ${n.message}`, n.type === "like" || n.type === "reel_like" ? "heartFilled" : n.type === "comment" || n.type === "reel_comment" ? "comment" : "userPlus");
       if (n.type === "follow_request" && state.currentView === "settings") loadFollowRequests();
       if (
         n.type === "follow_accepted" &&
