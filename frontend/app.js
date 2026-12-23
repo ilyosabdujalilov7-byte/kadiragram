@@ -2196,6 +2196,7 @@
     const sv = state.storyViewer;
     if (!sv.viewersOpen) return;
     sv.viewersOpen = false;
+    $("#story-viewers-panel").classList.remove("story-viewers-opening");
     $("#story-viewers-panel").classList.add("hidden");
     $("#story-pause-btn").disabled = false;
     sv.paused = sv.pausedBeforeViewers;
@@ -2219,7 +2220,10 @@
     stopStoryTimer();
     $("#story-video").pause();
     $("#story-pause-btn").disabled = true;
-    $("#story-viewers-panel").classList.remove("hidden");
+    const viewersPanel = $("#story-viewers-panel");
+    viewersPanel.classList.add("story-viewers-opening");
+    viewersPanel.classList.remove("hidden");
+    requestAnimationFrame(() => viewersPanel.classList.remove("story-viewers-opening"));
     $("#story-viewers-list").textContent = "Yuklanmoqda...";
 
     try {
