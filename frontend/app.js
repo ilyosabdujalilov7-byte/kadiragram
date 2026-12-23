@@ -1987,6 +1987,23 @@
     }
   }
 
+  function showUploadSuccessModal(message) {
+    document.querySelector(".upload-success-modal")?.remove();
+    const modal = document.createElement("div");
+    modal.className = "upload-success-modal";
+    modal.setAttribute("role", "status");
+    modal.innerHTML = `
+      <span class="upload-success-check" aria-hidden="true">✓</span>
+      <span>${esc(message)}</span>
+    `;
+    document.body.appendChild(modal);
+    requestAnimationFrame(() => modal.classList.add("is-visible"));
+    window.setTimeout(() => {
+      modal.classList.remove("is-visible");
+      window.setTimeout(() => modal.remove(), 260);
+    }, 1900);
+  }
+
   function openCreateModal(mode = "post") {
     state.createMode = mode;
     setCreateMode(mode);
@@ -2786,15 +2803,15 @@
         if (state.createMode === "post") {
           fd.append("location", $("#create-location").value);
           await api("/api/posts", { method: "POST", body: fd });
-          showToast("Post muvaffaqiyatli ulashildi!", "share");
+          showUploadSuccessModal("Post muvaffaqiyatli joylandi!");
         } else if (state.createMode === "reel") {
           fd.append("audio_name", $("#create-audio").value);
           fd.append("media_scale", String(state.reelMediaScale));
           await api("/api/reels", { method: "POST", body: fd });
-          showToast("Yangi Reel muvaffaqiyatli joylandi!", "reels");
+          showUploadSuccessModal("Reels muvaffaqiyatli joylandi!");
         } else {
           await api("/api/stories", { method: "POST", body: fd });
-          showToast("Hikoya 24 soatga joylandi!", "check");
+          // Story yuklanganda alohida modal ko'rsatilmaydi.
         }
         const placedMode = state.createMode;
         clearSelectedFile();
