@@ -1661,7 +1661,6 @@
       $$("[data-profile-tab]").forEach((t) => t.classList.toggle("active", t.getAttribute("data-profile-tab") === state.profileTab));
 
       $("#profile-header").innerHTML = `
-        <div class="profile-display-name">${esc(u.full_name || u.username)}</div>
         <div class="profile-avatar-col">
           <span class="avatar-wrap" data-presence-user="${u.id}">
             <img class="avatar xl" src="${esc(avatarUrl(u))}" alt="${esc(u.username)}" />
@@ -1699,6 +1698,7 @@
             <button type="button" class="stat-btn" data-open-list="following" data-username="${esc(u.username)}"><strong>${u.following_count}</strong> obuna</button>
           </div>
           <div class="profile-bio-block">
+            <div class="profile-bio-name">${esc(u.full_name || u.username)}</div>
             ${u.bio ? `<div class="profile-bio-text">${esc(u.bio)}</div>` : ""}
             ${renderWebsiteLink(u.website)}
           </div>
