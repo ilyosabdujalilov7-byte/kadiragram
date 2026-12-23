@@ -459,10 +459,28 @@
     @media (max-width:1100px) { .home-rail { display:none; } }
     @media (max-width:860px) {
       .side-drawer { left:0; }
-      .home-layout { grid-template-columns:minmax(0,560px); }
+      .sidebar { display:none !important; }
+      .main-content { margin-left:0 !important; width:100%; padding:calc(var(--mobile-header-h) + 14px) 0 88px !important; }
+      .home-layout { width:100% !important; max-width:620px; margin:0 auto; grid-template-columns:minmax(0,1fr) !important; gap:0; }
+      .home-column { width:100%; min-width:0; padding:10px 12px 0; }
+      .home-rail { display:none !important; }
+      .mobile-header { display:flex !important; position:fixed; inset:0 0 auto; height:var(--mobile-header-h); padding:0 14px; align-items:center; justify-content:space-between; z-index:50; background:var(--surface); border-bottom:1px solid var(--border); }
+      .bottom-nav { display:flex !important; position:fixed; inset:auto 0 0; height:calc(64px + env(safe-area-inset-bottom)); padding:6px 8px calc(6px + env(safe-area-inset-bottom)); align-items:center; justify-content:space-around; z-index:55; background:var(--surface); border-top:1px solid var(--border); }
+      .bottom-nav-item { display:grid; place-items:center; position:relative; width:46px; height:46px; padding:8px; border:0; border-radius:13px; background:transparent; color:var(--text-muted); }
+      .bottom-nav-item.active { color:var(--text); background:var(--surface-soft); }
+      .bottom-nav-item .nav-svg, .bottom-nav-item .nav-svg svg { width:23px; height:23px; }
+      .bottom-nav-item .avatar { width:25px; height:25px; }
       .chat-shell { grid-template-columns:1fr; }
       .chat-shell .chat-main, .chat-shell.has-active-chat .chat-sidebar { display:none; }
       .chat-shell.has-active-chat .chat-main { display:flex; }
+    }
+    @media (max-width:600px) {
+      .feed-toolbar { align-items:center; }
+      .feed-mode-switch { flex-wrap:nowrap; overflow-x:auto; max-width:100%; }
+      .feed-mode-btn { white-space:nowrap; padding:7px 11px; }
+      .stories-bar { max-width:100%; overflow-x:auto; }
+      .page-container { padding:16px 12px; }
+      .media-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
     }
   </style>
 </head>
