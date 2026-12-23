@@ -380,10 +380,14 @@ def _ensure_messages_table(conn: sqlite3.Connection) -> None:
             sender_id INTEGER NOT NULL,
             recipient_id INTEGER NOT NULL,
             body TEXT NOT NULL,
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            is_read INTEGER NOT NULL DEFAULT 0
         )
         """
     )
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(messages)")} if hasattr(conn, "executescript") else set()
+    if columns and "is_read" not in columns:
+        conn.execute("ALTER TABLE messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0")
 
 
 @app.websocket("/ws")
@@ -650,7 +654,9 @@ def list_conversations(current_user: dict = Depends(get_current_user)):
                 u.is_verified,
                 m.body AS last_message,
                 m.created_at AS last_message_at,
-                m.sender_id AS last_sender_id
+                m.sender_id AS last_sender_id,
+                (SELECT COUNT(*) FROM messages unread
+                 WHERE unread.sender_id = u.id AND unread.recipient_id = ? AND unread.is_read = 0) AS unread_count
             FROM messages m
             JOIN users u
               ON u.id = CASE WHEN m.sender_id = ? THEN m.recipient_id ELSE m.sender_id END
@@ -662,7 +668,7 @@ def list_conversations(current_user: dict = Depends(get_current_user)):
             )
             ORDER BY m.id DESC
             """,
-            (me, me, me, me),
+            (me, me, me, me, me),
         ).fetchall()
     conversations = []
     for r in rows:
@@ -722,9 +728,10 @@ def get_messages(other_user_id: int, current_user: dict = Depends(get_current_us
         ).fetchone()
         if not user_row or _is_blocked(conn, me, other_user_id):
             raise HTTPException(status_code=404, detail="Suhbat topilmadi.")
+        conn.execute("UPDATE messages SET is_read = 1 WHERE sender_id = ? AND recipient_id = ?", (other_user_id, me))
         rows = conn.execute(
             """
-            SELECT id, sender_id, recipient_id, body, created_at
+            SELECT id, sender_id, recipient_id, body, created_at, is_read
             FROM messages
             WHERE (sender_id = ? AND recipient_id = ?)
                OR (sender_id = ? AND recipient_id = ?)
@@ -1499,24 +1506,45 @@ async def toggle_follow(username: str = Query(...), current_user: dict = Depends
 
 
 @app.get("/api/followers")
-@app.get("/api/following")
-def list_follow_relations(username: str = Query(...), current_user: dict = Depends(get_current_user)):
+def list_followers(username: str = Query(...), current_user: dict = Depends(get_current_user)):
     clean = username.strip().lstrip("@")
     me = int(current_user["id"])
     with get_db() as conn:
         target = conn.execute("SELECT id FROM users WHERE username = ?", (clean,)).fetchone()
         if not target or _is_blocked(conn, me, int(target["id"])):
             raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
-        target_id = int(target["id"])
-        is_followers = "/api/followers" in __import__("fastapi").Request.__module__ if False else False
-        # Route path is resolved from the requested URL so both endpoints share one serializer.
         rows = conn.execute(
-            """SELECT u.id, u.username, u.full_name, u.avatar_url, u.is_verified
+            """SELECT u.id, u.username, u.full_name, u.avatar_url, u.is_verified,
+                      EXISTS(SELECT 1 FROM follows mine WHERE mine.follower_id = ? AND mine.following_id = u.id) AS is_following
                FROM follows f JOIN users u ON u.id = f.follower_id
-               WHERE f.following_id = ? ORDER BY f.created_at DESC""",
-            (target_id,),
-        ).fetchall() if False else []
-    return {"users": []}
+               WHERE f.following_id = ? AND NOT EXISTS (
+                   SELECT 1 FROM blocked_users b WHERE (b.blocker_id = ? AND b.blocked_id = u.id)
+                     OR (b.blocker_id = u.id AND b.blocked_id = ?))
+               ORDER BY f.created_at DESC""",
+            (me, target["id"], me, me),
+        ).fetchall()
+    return {"users": [{**dict(row), "is_verified": bool(row["is_verified"]), "is_following": bool(row["is_following"])} for row in rows]}
+
+
+@app.get("/api/following")
+def list_following(username: str = Query(...), current_user: dict = Depends(get_current_user)):
+    clean = username.strip().lstrip("@")
+    me = int(current_user["id"])
+    with get_db() as conn:
+        target = conn.execute("SELECT id FROM users WHERE username = ?", (clean,)).fetchone()
+        if not target or _is_blocked(conn, me, int(target["id"])):
+            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        rows = conn.execute(
+            """SELECT u.id, u.username, u.full_name, u.avatar_url, u.is_verified,
+                      EXISTS(SELECT 1 FROM follows mine WHERE mine.follower_id = ? AND mine.following_id = u.id) AS is_following
+               FROM follows f JOIN users u ON u.id = f.following_id
+               WHERE f.follower_id = ? AND NOT EXISTS (
+                   SELECT 1 FROM blocked_users b WHERE (b.blocker_id = ? AND b.blocked_id = u.id)
+                     OR (b.blocker_id = u.id AND b.blocked_id = ?))
+               ORDER BY f.created_at DESC""",
+            (me, target["id"], me, me),
+        ).fetchall()
+    return {"users": [{**dict(row), "is_verified": bool(row["is_verified"]), "is_following": bool(row["is_following"])} for row in rows]}
 
 
 @app.get("/api/follow-requests")
