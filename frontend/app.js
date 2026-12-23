@@ -1858,8 +1858,15 @@
           ${esc(c.body)}
           <div class="comment-meta">
             <span>${timeAgo(c.created_at)}</span>
+            <button type="button" class="comment-like-btn ${c.is_liked ? "liked" : ""}" data-comment-like="${c.id}" aria-label="Kommentga like">${c.is_liked ? ICONS.heartFilled : ICONS.heart} <span>${c.likes_count || 0}</span></button>
+            <button type="button" class="comment-reply-btn" data-comment-reply="${c.id}">Javob berish</button>
             ${canDelete ? `<button type="button" class="comment-del-btn" data-action="delete-comment" data-comment-id="${c.id}">O'chirish</button>` : ""}
           </div>
+          <div class="comment-replies">${(c.replies || []).map(r => `<div class="comment-reply"><strong data-open-profile="${esc(r.username)}">${esc(r.username)}</strong> ${esc(r.body)}</div>`).join("")}</div>
+          <form class="comment-reply-form hidden" data-reply-form="${c.id}">
+            <input type="text" maxlength="600" placeholder="Javob yozing..." />
+            <button type="submit">Yuborish</button>
+          </form>
         </div>
       </div>
     `;
@@ -3375,7 +3382,49 @@
       pendingReelTap = { media, timer };
     });
 
+    document.addEventListener("click", async (e) => {
+      const likeBtn = e.target.closest("[data-comment-like]");
+      if (likeBtn) {
+        const id = Number(likeBtn.dataset.commentLike);
+        likeBtn.disabled = true;
+        try {
+          const result = await api(`/api/comments/${id}/like`, { method: "POST" });
+          likeBtn.classList.toggle("liked", result.is_liked);
+          likeBtn.innerHTML = `${result.is_liked ? ICONS.heartFilled : ICONS.heart} <span>${result.likes_count}</span>`;
+        } catch (err) { showToast(err.message, "alert"); }
+        finally { likeBtn.disabled = false; }
+        return;
+      }
+      const replyBtn = e.target.closest("[data-comment-reply]");
+      if (replyBtn) {
+        const form = document.querySelector(`[data-reply-form="${replyBtn.dataset.commentReply}"]`);
+        form?.classList.toggle("hidden");
+        form?.querySelector("input")?.focus();
+      }
+    });
+
     document.addEventListener("submit", async (e) => {
+      const replyForm = e.target.closest("[data-reply-form]");
+      if (replyForm) {
+        e.preventDefault();
+        const commentId = Number(replyForm.dataset.replyForm);
+        const input = replyForm.querySelector("input");
+        const body = input.value.trim();
+        if (!body) return;
+        const button = replyForm.querySelector("button");
+        button.disabled = true;
+        try {
+          const result = await api(`/api/comments/${commentId}/replies`, { method: "POST", body: { body } });
+          const reply = result.reply;
+          const row = replyForm.closest(".comment-row");
+          const replies = row?.querySelector(".comment-replies");
+          replies?.insertAdjacentHTML("beforeend", `<div class="comment-reply"><strong data-open-profile="${esc(reply.username)}">${esc(reply.username)}</strong> ${esc(reply.body)}</div>`);
+          input.value = "";
+          replyForm.classList.add("hidden");
+        } catch (err) { showToast(err.message, "alert"); }
+        finally { button.disabled = false; }
+        return;
+      }
       const form = e.target.closest("[data-comment-form]");
       if (!form) return;
       e.preventDefault();
