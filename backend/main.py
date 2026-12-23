@@ -719,6 +719,88 @@ async def send_message(
     return {"message": msg_data}
 
 
+
+@app.post("/api/posts", status_code=status.HTTP_201_CREATED)
+def create_post(
+    file: UploadFile = File(...),
+    caption: str = "",
+    location: str = "",
+    filter_name: str = "normal",
+    current_user: dict = Depends(get_current_user),
+):
+    content_type = (file.content_type or "").lower()
+    if content_type.startswith("image/"):
+        media_url = _save_uploaded_image(file, "posts")
+    elif content_type.startswith("video/"):
+        media_url = _save_uploaded_video(file, "posts")
+    else:
+        raise HTTPException(status_code=400, detail="Rasm yoki qo'llab-quvvatlanadigan video tanlang.")
+    allowed_filters = {"normal", "warm", "cool", "vintage", "bw", "vivid", "fade", "dramatic"}
+    clean_filter = filter_name if filter_name in allowed_filters else "normal"
+    with get_db() as conn:
+        cursor = conn.execute(
+            "INSERT INTO posts (user_id, image_url, caption, location, filter_name, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (current_user["id"], media_url, caption.strip()[:2200], location.strip()[:120], clean_filter, utc_now_iso()),
+        )
+        post_id = cursor.lastrowid
+        post = _fetch_post_dict(conn, post_id, current_user["id"], preview_comments=2)
+    return {"post": post}
+
+
+@app.post("/api/reels", status_code=status.HTTP_201_CREATED)
+def create_reel(
+    file: UploadFile = File(...),
+    caption: str = "",
+    audio_name: str = "Original audio",
+    media_scale: float = 1.0,
+    current_user: dict = Depends(get_current_user),
+):
+    content_type = (file.content_type or "").lower()
+    if content_type.startswith("image/"):
+        media_url = _save_uploaded_image(file, "reels")
+    elif content_type.startswith("video/"):
+        media_url = _save_uploaded_video(file, "reels")
+    else:
+        raise HTTPException(status_code=400, detail="Reel uchun rasm yoki video tanlang.")
+    scale = min(1.5, max(0.5, float(media_scale)))
+    media_type = _media_type_from_path(media_url)
+    with get_db() as conn:
+        cursor = conn.execute(
+            "INSERT INTO reels (user_id, media_url, media_type, media_scale, caption, audio_name, views_count, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+            (current_user["id"], media_url, media_type, scale, caption.strip()[:2200], (audio_name.strip() or "Original audio")[:120], utc_now_iso()),
+        )
+        reel_id = cursor.lastrowid
+        reel = _fetch_reel_dict(conn, reel_id, current_user["id"])
+    return {"reel": reel}
+
+
+@app.post("/api/stories", status_code=status.HTTP_201_CREATED)
+def create_story(
+    file: UploadFile = File(...),
+    caption: str = "",
+    filter_name: str = "normal",
+    current_user: dict = Depends(get_current_user),
+):
+    content_type = (file.content_type or "").lower()
+    if content_type.startswith("image/"):
+        media_url = _save_uploaded_image(file, "stories", max_dim=1440)
+    elif content_type.startswith("video/"):
+        media_url = _save_uploaded_video(file, "stories")
+    else:
+        raise HTTPException(status_code=400, detail="Hikoya uchun rasm yoki video tanlang.")
+    now = datetime.now(timezone.utc)
+    expires_at = (now + timedelta(hours=24)).isoformat()
+    allowed_filters = {"normal", "warm", "cool", "vintage", "bw", "vivid", "fade", "dramatic"}
+    clean_filter = filter_name if filter_name in allowed_filters else "normal"
+    with get_db() as conn:
+        cursor = conn.execute(
+            "INSERT INTO stories (user_id, image_url, caption, filter_name, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (current_user["id"], media_url, caption.strip()[:500], clean_filter, now.isoformat(), expires_at),
+        )
+        story_id = cursor.lastrowid
+    return {"story": {"id": story_id, "image_url": media_url, "caption": caption.strip()[:500], "expires_at": expires_at}}
+
+
 @app.get("/api/stories")
 def list_stories(current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
