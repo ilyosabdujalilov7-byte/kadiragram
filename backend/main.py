@@ -898,6 +898,25 @@ class ReelCommentRequest(BaseModel):
     body: str
 
 
+@app.post("/api/reels/{reel_id}/view")
+def record_reel_view(reel_id: int, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    with get_db() as conn:
+        reel = conn.execute("SELECT id, user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
+        if not reel:
+            raise HTTPException(status_code=404, detail="Reel topilmadi.")
+        _require_user_content_access(conn, reel["user_id"], me)
+        conn.execute(
+            "INSERT OR IGNORE INTO reel_views (user_id, reel_id, viewed_at) VALUES (?, ?, ?)",
+            (me, reel_id, utc_now_iso()),
+        )
+        views_count = conn.execute(
+            "SELECT COUNT(*) FROM reel_views WHERE reel_id = ?", (reel_id,)
+        ).fetchone()[0]
+        conn.execute("UPDATE reels SET views_count = ? WHERE id = ?", (views_count, reel_id))
+    return {"views_count": views_count}
+
+
 @app.post("/api/reels/{reel_id}/like")
 async def toggle_reel_like(reel_id: int, current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
