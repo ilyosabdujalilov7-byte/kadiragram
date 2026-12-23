@@ -3735,3 +3735,36 @@ button, input, textarea, select { min-width: 0; }
     margin-right:auto;
   }
 }
+
+
+/* Mobile profile header wordmark: balanced flex layout */
+@media (max-width: 860px) {
+  #mobile-profile-header .mobile-header-actions {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  #mobile-profile-header .profile-create-reel-btn {
+    margin-right: 0;
+    flex: 0 0 auto;
+  }
+  #mobile-profile-header .profile-header-brand {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0 6px;
+    color: var(--text);
+    font-size: 1.05rem;
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -.025em;
+    text-align: center;
+    white-space: nowrap;
+  }
+  #view-profile #profile-header > .profile-info-col > .profile-handle {
+    display: none !important;
+  }
+}
