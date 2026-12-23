@@ -1131,6 +1131,34 @@ def toggle_story_like(story_id: int, current_user: dict = Depends(get_current_us
     return {"is_liked": is_liked, "likes_count": likes_count}
 
 
+
+@app.post("/api/posts/{post_id}/like")
+async def toggle_post_like(post_id: int, current_user: dict = Depends(get_current_user)):
+    me = int(current_user["id"])
+    payload = None
+    with get_db() as conn:
+        post = conn.execute("SELECT id, user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if not post:
+            raise HTTPException(status_code=404, detail="Post topilmadi.")
+        _require_user_content_access(conn, post["user_id"], me)
+        existing = conn.execute("SELECT 1 FROM likes WHERE post_id = ? AND user_id = ?", (post_id, me)).fetchone()
+        if existing:
+            conn.execute("DELETE FROM likes WHERE post_id = ? AND user_id = ?", (post_id, me))
+            is_liked = False
+        else:
+            conn.execute("INSERT OR IGNORE INTO likes (post_id, user_id, created_at) VALUES (?, ?, ?)", (post_id, me, utc_now_iso()))
+            is_liked = True
+            if int(post["user_id"]) != me:
+                created_at = utc_now_iso()
+                payload = {"actor_id": me, "actor_username": current_user["username"], "type": "like", "post_id": post_id, "message": "postingizga like bosdi", "created_at": created_at}
+                conn.execute("INSERT INTO notifications (recipient_id, actor_id, type, post_id, reel_id, message, is_read, created_at) VALUES (?, ?, 'like', ?, NULL, ?, 0, ?)", (post["user_id"], me, post_id, "postingizga like bosdi", created_at))
+        count = conn.execute("SELECT COUNT(*) FROM likes WHERE post_id = ?", (post_id,)).fetchone()[0]
+        owner_id = int(post["user_id"])
+    if payload:
+        await ws_manager.send_to_user(owner_id, {"type": "notification", "notification": payload})
+    return {"is_liked": is_liked, "likes_count": count}
+
+
 @app.get("/api/feed")
 @app.get("/api/posts/feed")
 def get_feed(
