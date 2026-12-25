@@ -647,7 +647,14 @@
                 <div><div id="chat-user-name" class="chat-user-name"></div><div id="chat-user-status" class="chat-user-status"></div></div>
               </header>
               <div id="chat-messages" class="chat-messages"></div>
-              <form id="chat-form" class="chat-form"><input id="chat-message-input" type="text" placeholder="Xabar yozing..." maxlength="2000" /><button id="chat-send-btn" type="submit" class="btn btn-primary btn-sm">Yuborish</button></form>
+              <form id="chat-form" class="chat-form">
+                <input id="chat-message-input" type="text" placeholder="Xabar yozing..." maxlength="2000" />
+                <input id="chat-media-input" class="hidden" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/x-m4v" />
+                <button id="chat-media-btn" type="button" class="chat-tool-btn" aria-label="Rasm yoki video yuborish" title="Rasm yoki video"><span aria-hidden="true">＋</span></button>
+                <button id="chat-voice-btn" type="button" class="chat-tool-btn" aria-label="Ovozli xabar yozish" title="Ovozli xabar"><span aria-hidden="true">🎙</span></button>
+                <button id="chat-send-btn" type="submit" class="btn btn-primary btn-sm chat-send-btn" aria-label="Xabar yuborish" title="Xabar yuborish">➤</button>
+              </form>
+              <div id="chat-recording-status" class="chat-recording-status hidden">● Ovoz yozilmoqda… <button id="chat-record-stop" type="button">Yuborish</button><button id="chat-record-cancel" type="button" aria-label="Bekor qilish">Bekor</button></div>
             </div>
           </div>
         </div>
