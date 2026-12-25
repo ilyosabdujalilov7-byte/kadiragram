@@ -74,6 +74,14 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
+class DirectMessageUpdateRequest(BaseModel):
+    body: str
+
+
+class DeleteMessageRequest(BaseModel):
+    scope: str = "me"
+
+
 def _hash_otp(code: str) -> str:
     return hashlib.sha256(code.encode("utf-8")).hexdigest()
 
@@ -754,16 +762,23 @@ def list_conversations(current_user: dict = Depends(get_current_user)):
                 m.created_at AS last_message_at,
                 m.sender_id AS last_sender_id,
                 (SELECT COUNT(*) FROM direct_messages unread
-                 WHERE unread.sender_id = u.id AND unread.recipient_id = ? AND unread.is_read = 0) AS unread_count
+                 WHERE unread.sender_id = u.id AND unread.recipient_id = ?
+                   AND unread.is_read = 0 AND unread.deleted_for_recipient = 0) AS unread_count
             FROM direct_messages m
             JOIN users u
               ON u.id = CASE WHEN m.sender_id = ? THEN m.recipient_id ELSE m.sender_id END
             WHERE m.id IN (
-                SELECT MAX(id)
-                FROM direct_messages
-                WHERE sender_id = ? OR recipient_id = ?
-                GROUP BY CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END
+                SELECT MAX(dm.id)
+                FROM direct_messages dm
+                WHERE (dm.sender_id = ? AND dm.deleted_for_sender = 0)
+                   OR (dm.recipient_id = ? AND dm.deleted_for_recipient = 0)
+                GROUP BY CASE WHEN dm.sender_id = ? THEN dm.recipient_id ELSE dm.sender_id END
             )
+              AND NOT EXISTS (
+                SELECT 1 FROM chat_hidden h
+                WHERE h.user_id = ? AND h.other_user_id = u.id
+                  AND h.hidden_after_message_id >= m.id
+              )
               AND NOT EXISTS (
                 SELECT 1 FROM blocked_users b
                 WHERE (b.blocker_id = ? AND b.blocked_id = u.id)
@@ -771,21 +786,51 @@ def list_conversations(current_user: dict = Depends(get_current_user)):
               )
             ORDER BY m.id DESC
             """,
-            (me, me, me, me, me, me, me),
+            (me, me, me, me, me, me, me, me),
         ).fetchall()
     conversations = []
     for r in rows:
         item = dict(r)
         item["is_verified"] = bool(item["is_verified"])
-        item["user"] = {
-            "id": item["user_id"],
-            "username": item["username"],
-            "full_name": item["full_name"],
-            "avatar_url": item["avatar_url"],
-            "is_verified": item["is_verified"],
-        }
-        conversations.append(item)
+        if item["last_message"] == "__KADIRAGRAM_DELETED__":
+            item["last_message"] = "Bu xabar o'chirildi"
+        conversations.append({
+            **item,
+            "user": {
+                "id": item["user_id"],
+                "username": item["username"],
+                "full_name": item["full_name"],
+                "avatar_url": item["avatar_url"],
+                "is_verified": item["is_verified"],
+            },
+        })
     return {"conversations": conversations, "threads": conversations, "messages": conversations}
+
+
+@app.delete("/api/messages/conversations/{other_user_id}")
+def delete_conversation(other_user_id: int, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    if other_user_id == me:
+        raise HTTPException(status_code=400, detail="Bu suhbatni o'chirib bo'lmaydi.")
+    with get_db() as conn:
+        exists = conn.execute("SELECT 1 FROM users WHERE id = ?", (other_user_id,)).fetchone()
+        if not exists:
+            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        conn.execute(
+            """
+            INSERT INTO chat_hidden (user_id, other_user_id, hidden_after_message_id, created_at)
+            VALUES (?, ?, COALESCE((
+                SELECT MAX(id) FROM direct_messages
+                WHERE (sender_id = ? AND recipient_id = ?)
+                   OR (sender_id = ? AND recipient_id = ?)
+            ), 0), ?)
+            ON CONFLICT (user_id, other_user_id) DO UPDATE SET
+                hidden_after_message_id = excluded.hidden_after_message_id,
+                created_at = excluded.created_at
+            """,
+            (me, other_user_id, me, other_user_id, other_user_id, me, utc_now_iso()),
+        )
+    return {"success": True, "other_user_id": other_user_id}
 
 
 @app.get("/api/messages/people")
@@ -858,8 +903,11 @@ async def get_messages(other_user_id: int, current_user: dict = Depends(get_curr
         ).fetchone()
         if not user_row or _is_blocked(conn, me, other_user_id):
             raise HTTPException(status_code=404, detail="Suhbat topilmadi.")
+        conn.execute("DELETE FROM chat_hidden WHERE user_id = ? AND other_user_id = ?", (me, other_user_id))
         unread_rows = conn.execute(
-            "SELECT id FROM direct_messages WHERE sender_id = ? AND recipient_id = ? AND is_read = 0",
+            """SELECT id FROM direct_messages
+               WHERE sender_id = ? AND recipient_id = ? AND is_read = 0
+                 AND deleted_for_recipient = 0""",
             (other_user_id, me),
         ).fetchall()
         unread_ids = [int(row["id"]) for row in unread_rows]
@@ -872,10 +920,11 @@ async def get_messages(other_user_id: int, current_user: dict = Depends(get_curr
             )
         rows = conn.execute(
             """
-            SELECT id, sender_id, recipient_id, body, created_at, is_read, read_at
+            SELECT id, sender_id, recipient_id, body, created_at, is_read, read_at,
+                   edited_at, deleted_for_everyone
             FROM direct_messages
-            WHERE (sender_id = ? AND recipient_id = ?)
-               OR (sender_id = ? AND recipient_id = ?)
+            WHERE ((sender_id = ? AND recipient_id = ? AND deleted_for_sender = 0)
+                OR (sender_id = ? AND recipient_id = ? AND deleted_for_recipient = 0))
             ORDER BY id ASC
             """,
             (me, other_user_id, other_user_id, me),
@@ -886,6 +935,73 @@ async def get_messages(other_user_id: int, current_user: dict = Depends(get_curr
     user["is_verified"] = bool(user.get("is_verified"))
     user["is_online"] = int(user["id"]) in ws_manager.online_user_ids()
     return {"user": user, "messages": [dict(r) for r in rows]}
+
+
+@app.put("/api/messages/{message_id}")
+async def edit_direct_message(
+    message_id: int,
+    payload: DirectMessageUpdateRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    me = current_user["id"]
+    body = (payload.body or "").strip()
+    if not body or len(body) > 5000:
+        raise HTTPException(status_code=400, detail="Xabar 1-5000 belgi bo'lishi kerak.")
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT id, sender_id, recipient_id, body, created_at, is_read, read_at, edited_at, deleted_for_everyone FROM direct_messages WHERE id = ?",
+            (message_id,),
+        ).fetchone()
+        if not row or int(row["sender_id"]) != me:
+            raise HTTPException(status_code=404, detail="Xabar topilmadi yoki sizga tegishli emas.")
+        if row["body"].startswith("__KADIRAGRAM_MEDIA__:") or row["deleted_for_everyone"]:
+            raise HTTPException(status_code=400, detail="Media yoki o'chirilgan xabarni tahrirlab bo'lmaydi.")
+        edited_at = utc_now_iso()
+        conn.execute("UPDATE direct_messages SET body = ?, edited_at = ? WHERE id = ?", (body, edited_at, message_id))
+        message = {**dict(row), "body": body, "edited_at": edited_at}
+    recipient_id = int(message["recipient_id"])
+    await ws_manager.send_to_user(recipient_id, {"type": "dm_message_changed", "message_id": message_id, "other_user_id": me})
+    await ws_manager.send_to_user(me, {"type": "dm_message_changed", "message_id": message_id, "other_user_id": recipient_id})
+    return {"message": message}
+
+
+@app.post("/api/messages/{message_id}/delete")
+async def delete_direct_message(
+    message_id: int,
+    payload: DeleteMessageRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    me = current_user["id"]
+    scope = (payload.scope or "me").strip().lower()
+    if scope not in {"me", "everyone"}:
+        raise HTTPException(status_code=400, detail="O'chirish turi noto'g'ri.")
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT id, sender_id, recipient_id, deleted_for_everyone FROM direct_messages WHERE id = ?",
+            (message_id,),
+        ).fetchone()
+        if not row or me not in (int(row["sender_id"]), int(row["recipient_id"])):
+            raise HTTPException(status_code=404, detail="Xabar topilmadi.")
+        sender_id, recipient_id = int(row["sender_id"]), int(row["recipient_id"])
+        if scope == "everyone":
+            if sender_id != me:
+                raise HTTPException(status_code=403, detail="Xabarni hammadan faqat yuborgan odam o'chira oladi.")
+            if row["deleted_for_everyone"]:
+                return {"success": True, "already_deleted": True}
+            conn.execute(
+                "UPDATE direct_messages SET body = ?, deleted_for_everyone = 1 WHERE id = ?",
+                ("__KADIRAGRAM_DELETED__", message_id),
+            )
+        elif sender_id == me:
+            conn.execute("UPDATE direct_messages SET deleted_for_sender = 1 WHERE id = ?", (message_id,))
+        else:
+            conn.execute("UPDATE direct_messages SET deleted_for_recipient = 1 WHERE id = ?", (message_id,))
+    if scope == "everyone":
+        await ws_manager.send_to_user(sender_id, {"type": "dm_message_deleted", "message_id": message_id, "other_user_id": recipient_id})
+        await ws_manager.send_to_user(recipient_id, {"type": "dm_message_deleted", "message_id": message_id, "other_user_id": sender_id})
+    else:
+        await ws_manager.send_to_user(me, {"type": "dm_message_hidden", "message_id": message_id, "other_user_id": recipient_id if sender_id == me else sender_id})
+    return {"success": True, "scope": scope}
 
 
 @app.post("/api/messages/{other_user_id}", status_code=status.HTTP_201_CREATED)
@@ -918,6 +1034,10 @@ async def send_message(
             (me, other_user_id, body, created_at),
         )
         msg_id = cur.lastrowid
+        conn.execute(
+            "DELETE FROM chat_hidden WHERE (user_id = ? AND other_user_id = ?) OR (user_id = ? AND other_user_id = ?)",
+            (me, other_user_id, other_user_id, me),
+        )
 
     msg_data = {
         "id": msg_id,
@@ -980,6 +1100,10 @@ async def send_message_media(
             (me, other_user_id, body, created_at),
         )
         msg_id = cur.lastrowid
+        conn.execute(
+            "DELETE FROM chat_hidden WHERE (user_id = ? AND other_user_id = ?) OR (user_id = ? AND other_user_id = ?)",
+            (me, other_user_id, other_user_id, me),
+        )
 
     msg_data = {
         "id": msg_id, "sender_id": me, "recipient_id": other_user_id,
