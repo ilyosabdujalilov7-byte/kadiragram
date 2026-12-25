@@ -2284,7 +2284,10 @@
     const video = $("#create-preview-video");
     if (preview) preview.style.filter = effect.filter;
     if (video && !video.classList.contains("hidden")) video.style.filter = effect.filter;
-    $("#camera-effect-strip [data-camera-effect]").forEach((button) => button.classList.toggle("active", button.dataset.cameraEffect === effect.key));
+    const effectButtons = $("#camera-effect-strip [data-camera-effect]");
+    effectButtons.forEach((button) => {
+      button.classList.toggle("active", button.dataset.cameraEffect === effect.key);
+    });
   }
 
   function startCameraRecording() {
