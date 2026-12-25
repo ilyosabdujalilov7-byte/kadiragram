@@ -681,7 +681,7 @@
             <img class="avatar sm" src="${media}" alt="" />
             <span class="follow-request-user">
               <strong>@${esc(item.owner_username || "")}</strong>
-              <small class="activity-user-content">${esc(detail)}</small>
+              <small${isLikes ? "" : ' class="activity-user-content"'}>${esc(detail)}</small>
               <small>${esc(timeAgo(item.activity_at))}</small>
             </span>
           </button>
