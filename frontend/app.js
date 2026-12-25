@@ -1634,8 +1634,8 @@
     $("#share-modal-title").textContent = isReel ? "Reelni yuborish" : "Postni yuborish";
     $("#share-modal-preview").innerHTML = `
       <span class="share-preview-type">${isReel ? "REELS" : "POST"}</span>
-      <span class="share-preview-details"><strong>${isReel ? "Videoni ulashing" : "Postni ulashing"}</strong><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a></span>
-      <button type="button" class="btn btn-secondary btn-sm" data-action="copy-share-link">Nusxalash</button>
+      <span class="share-preview-details"><strong>${isReel ? "Videoni ulashing" : "Postni ulashing"}</strong><a class="share-link-box" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="share-link-text">${esc(url)}</span><span class="share-link-open">Ochish ↗</span></a></span>
+      <button type="button" class="btn btn-primary btn-sm share-copy-btn" data-action="copy-share-link"><span aria-hidden="true">⧉</span> Nusxalash</button>
     `;
     $("#share-user-search").value = "";
     $("#share-modal").classList.remove("hidden");
