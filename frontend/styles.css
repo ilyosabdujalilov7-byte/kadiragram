@@ -5339,7 +5339,7 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
 /* Story camera: slightly wider framing and camera-flip control at the bottom corner. */
 #camera-capture-panel.is-live .camera-live-preview {
   object-fit:contain;
-  transform:scale(.88);
+  transform:scaleX(-1) scale(.88);
   border-radius:18px;
   background:#080808;
 }
