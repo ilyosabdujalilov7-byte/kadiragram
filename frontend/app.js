@@ -2460,7 +2460,7 @@
           if (state.cameraRecorder?.state === "recording") state.cameraRecorder.stop();
         }, 2000);
       }
-    }, 190);
+    }, 260);
   }
 
   function endCameraHold() {
