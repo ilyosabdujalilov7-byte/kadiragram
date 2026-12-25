@@ -3664,57 +3664,6 @@
   }
 
   function bindEvents() {
-    // Resolve the actual clicked control from the event path. Do not use
-    // target.closest() here: malformed/nested markup can otherwise route a
-    // click on one button to an unrelated ancestor button.
-    document.addEventListener("click", (event) => {
-      const path = typeof event.composedPath === "function"
-        ? event.composedPath()
-        : [event.target];
-      const control = path.find((node) =>
-        node instanceof Element &&
-        node.matches("button, a, [role='button'], [data-action], [data-story-action], [data-nav], [data-quick-create]")
-      );
-      if (!control) return;
-
-      if (control.matches("button[data-action='share-post']")) {
-        event.preventDefault(); event.stopImmediatePropagation();
-        openShareModal("post", Number(control.getAttribute("data-post-id")));
-        return;
-      }
-      if (control.matches("button[data-action='share-reel']")) {
-        event.preventDefault(); event.stopImmediatePropagation();
-        openShareModal("reel", Number(control.getAttribute("data-reel-id")));
-        return;
-      }
-      if (control.matches("button[data-action='reel-comments']")) {
-        event.preventDefault(); event.stopImmediatePropagation();
-        openReelComments(Number(control.getAttribute("data-reel-id")));
-        return;
-      }
-      if (control.matches("#add-reel-btn, #empty-add-reel-btn, button[data-action='open-create-reel'], [data-quick-create='reel']")) {
-        event.preventDefault(); event.stopImmediatePropagation();
-        openCreateModal("reel");
-        return;
-      }
-      if (control.matches("button[data-action='open-post']")) {
-        event.preventDefault(); event.stopImmediatePropagation();
-        openPostModal(Number(control.getAttribute("data-post-id")));
-        return;
-      }
-      if (control.matches("[data-story-action]")) {
-        const action = control.getAttribute("data-story-action") || "";
-        event.preventDefault(); event.stopImmediatePropagation();
-        if (action === "add") openCreateModal("story");
-        else if (action.startsWith("open:")) openStoryViewer(Number(action.split(":")[1]));
-        return;
-      }
-      if (control.matches("#open-edit-profile-btn, button[data-action='open-edit-profile'], button[data-action='settings-edit-profile']")) {
-        event.preventDefault(); event.stopImmediatePropagation();
-        openEditProfileModal();
-      }
-    }, true);
-
     // Stable profile and comment handlers are registered before optional feature bindings.
     document.addEventListener("click", async (event) => {
       const target = event.target instanceof Element ? event.target : event.target?.parentElement;
