@@ -2550,6 +2550,7 @@
       <span class="share-preview-type">${isReel ? "REELS" : "POST"}</span>
       <span class="share-preview-details"><strong>${isReel ? "Videoni ulashing" : "Postni ulashing"}</strong><a class="share-link-box" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="share-link-text">${esc(url)}</span><span class="share-link-open">Ochish ↗</span></a></span>
       <button type="button" class="btn btn-primary btn-sm share-copy-btn" data-action="copy-share-link"><span aria-hidden="true">⧉</span> Nusxalash</button>
+      ${isReel && reel?.media_type === "video" ? '<button type="button" class="btn btn-secondary btn-sm share-copy-btn share-direct-link-btn" data-action="copy-reel-media-link"><span aria-hidden="true">⬇</span> Tarona bot uchun video linki</button>' : ""}
     `;
     $("#share-user-search").value = "";
     $("#share-modal").classList.remove("hidden");
@@ -4727,6 +4728,20 @@
             showToast("Havola nusxalandi", "check");
           } catch (_) {
             showToast("Havolani nusxalash imkoni bo'lmadi", "alert");
+          }
+        }
+      } else if (action === "copy-reel-media-link") {
+        const mediaPath = String(state.shareContent?.mediaUrl || "").split("?")[0];
+        if (!mediaPath || !/\.(mp4|webm|mov|m4v)$/i.test(mediaPath)) {
+          showToast("Video uchun to'g'ridan-to'g'ri havola topilmadi", "alert");
+        } else {
+          try {
+            const directVideoUrl = new URL(mediaPath, location.origin).href;
+            await navigator.clipboard.writeText(directVideoUrl);
+            triggerSeasonalSnow();
+            showToast("Video yuklab olish havolasi nusxalandi", "check");
+          } catch (_) {
+            showToast("Video havolasini nusxalash imkoni bo'lmadi", "alert");
           }
         }
       } else if (action === "share-sheet-send") {
