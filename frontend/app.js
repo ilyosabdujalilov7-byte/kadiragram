@@ -284,7 +284,7 @@
     createMode: "post",
     createFile: null,
     createPreviewUrl: null,
-    createFilter: "normal",
+    createFilter: "sparkle",
     cameraStream: null,
     cameraRecorder: null,
     cameraChunks: [],
