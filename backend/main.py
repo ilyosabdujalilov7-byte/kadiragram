@@ -1557,11 +1557,17 @@ def record_story_view(story_id: int, current_user: dict = Depends(get_current_us
             "INSERT OR IGNORE INTO story_views (user_id, story_id, viewed_at) VALUES (?, ?, ?)",
             (me, story_id, datetime.now(timezone.utc).isoformat()),
         )
-        views_count = conn.execute(
-            "SELECT COUNT(*) AS total FROM story_views WHERE story_id = ?",
-            (story_id,),
-        ).fetchone()["total"]
-    return {"views_count": views_count}
+        # Only the story owner may receive the aggregate view count.
+        views_count = None
+        if int(story["user_id"]) == int(me):
+            views_count = conn.execute(
+                "SELECT COUNT(*) AS total FROM story_views WHERE story_id = ?",
+                (story_id,),
+            ).fetchone()["total"]
+    response = {"is_viewed": True}
+    if views_count is not None:
+        response["views_count"] = views_count
+    return response
 
 
 @app.get("/api/stories/{story_id}/viewers")
