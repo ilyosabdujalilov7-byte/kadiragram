@@ -5259,3 +5259,7 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
   #camera-capture-panel.is-live .camera-record-btn { width:104px; height:104px; }
   #camera-capture-panel.is-live .camera-record-btn span { width:86px; height:86px; }
 }
+
+#camera-capture-panel:not(.is-live) .camera-studio-header,
+#camera-capture-panel:not(.is-live) .camera-side-modes,
+#camera-capture-panel:not(.is-live) .camera-studio-bottom { display:none !important; }
