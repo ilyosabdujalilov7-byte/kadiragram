@@ -2517,12 +2517,12 @@
     if (String(body || "") === "__KADIRAGRAM_DELETED__") {
       return '<span class="chat-message-deleted">Bu xabar hammadan o‘chirildi</span>';
     }
-    const sharedReel = String(body || "").match(/^__KADIRAGRAM_REEL__:(\\d+):(.+)$/s);
+    const sharedReel = String(body || "").match(/^__KADIRAGRAM_REEL__:(\d+):(.+)$/s);
     if (sharedReel) {
       const reelId = Number(sharedReel[1]);
       const mediaUrl = safeUrl(sharedReel[2]);
       if (!mediaUrl || !Number.isInteger(reelId) || reelId <= 0) return '<span class="chat-message-deleted">Reels havolasi yaroqsiz</span>';
-      const mediaType = /\\.(jpg|jpeg|png|webp|gif)(?:[?#]|$)/i.test(mediaUrl) ? "image" : "video";
+      const mediaType = /\.(jpg|jpeg|png|webp|gif)(?:[?#]|$)/i.test(mediaUrl) ? "image" : "video";
       const preview = mediaType === "image"
         ? `<img class="chat-reel-preview-media" src="${esc(mediaUrl)}" alt="Reels rasmi" loading="lazy" />`
         : `<video class="chat-reel-preview-media" src="${esc(mediaUrl)}" controls playsinline preload="metadata"></video>`;
