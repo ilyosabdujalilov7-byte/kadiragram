@@ -3233,6 +3233,144 @@
         <button type="button" class="chat-media-send-selected" data-chat-media-send>Tanlanganlarni yuborish</button>`;
     };
     $("#chat-media-btn")?.addEventListener("click", () => $("#chat-media-input")?.click());
+
+    // Record a live video message directly from the device camera.
+    let chatCameraStream = null;
+    let chatCameraRecorder = null;
+    let chatCameraChunks = [];
+    let chatCameraFile = null;
+    let chatCameraFacing = "user";
+    let chatCameraStartedAt = 0;
+    let chatCameraTimer = null;
+    const chatCameraModal = $("#chat-camera-modal");
+    const chatCameraPreview = $("#chat-camera-preview");
+    const chatCameraPlayback = $("#chat-camera-playback");
+    const chatCameraRecordBtn = $("#chat-camera-record");
+    const chatCameraSwitchBtn = $("#chat-camera-switch");
+    const chatCameraSendBtn = $("#chat-camera-send");
+    const chatCameraRetakeBtn = $("#chat-camera-retake");
+    const chatCameraTime = $("#chat-camera-countdown");
+
+    function stopChatCameraStream() {
+      chatCameraStream?.getTracks().forEach((track) => track.stop());
+      chatCameraStream = null;
+      if (chatCameraPreview) chatCameraPreview.srcObject = null;
+    }
+
+    function closeChatCamera() {
+      if (chatCameraRecorder?.state === "recording") chatCameraRecorder.stop();
+      stopChatCameraStream();
+      clearInterval(chatCameraTimer);
+      chatCameraTimer = null;
+      chatCameraFile = null;
+      chatCameraChunks = [];
+      chatCameraModal?.classList.add("hidden");
+      chatCameraPlayback?.pause();
+      if (chatCameraPlayback) {
+        chatCameraPlayback.removeAttribute("src");
+        chatCameraPlayback.classList.add("hidden");
+      }
+      chatCameraPreview?.classList.remove("hidden");
+      chatCameraRecordBtn?.classList.remove("is-recording", "hidden");
+      chatCameraSwitchBtn?.classList.remove("hidden");
+      chatCameraSendBtn?.classList.add("hidden");
+      chatCameraRetakeBtn?.classList.add("hidden");
+      chatCameraTime?.classList.add("hidden");
+      if (chatCameraTime) chatCameraTime.textContent = "00:00";
+    }
+
+    async function startChatCamera() {
+      if (!state.activeChatUserId) return showToast("Avval suhbatni tanlang.", "alert");
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        return showToast("Bu brauzerda kamera orqali video yozish qo'llab-quvvatlanmaydi.", "alert");
+      }
+      stopChatCameraStream();
+      try {
+        chatCameraStream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: { facingMode: { ideal: chatCameraFacing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        });
+        chatCameraPreview.srcObject = chatCameraStream;
+        await chatCameraPreview.play();
+        chatCameraModal?.classList.remove("hidden");
+        chatCameraPreview.classList.remove("hidden");
+        chatCameraPlayback.classList.add("hidden");
+        chatCameraRecordBtn.classList.remove("hidden", "is-recording");
+        chatCameraSwitchBtn.classList.remove("hidden");
+        chatCameraSendBtn.classList.add("hidden");
+        chatCameraRetakeBtn.classList.add("hidden");
+        chatCameraSwitchBtn.querySelector("span").textContent = chatCameraFacing === "user" ? "Old kamera" : "Orqa kamera";
+      } catch (err) {
+        stopChatCameraStream();
+        showToast(err.name === "NotAllowedError" ? "Kamera va mikrofonga ruxsat bering." : "Kamerani ishga tushirib bo'lmadi.", "alert");
+      }
+    }
+
+    $("#chat-camera-open")?.addEventListener("click", startChatCamera);
+    $("#chat-camera-close")?.addEventListener("click", closeChatCamera);
+    $("#chat-camera-switch")?.addEventListener("click", async () => {
+      if (chatCameraRecorder?.state === "recording") return;
+      chatCameraFacing = chatCameraFacing === "user" ? "environment" : "user";
+      await startChatCamera();
+    });
+    $("#chat-camera-record")?.addEventListener("click", () => {
+      if (!chatCameraStream || !chatCameraRecorder) {
+        if (!chatCameraStream) return showToast("Kamera ulanmagan.", "alert");
+      }
+      if (chatCameraRecorder?.state === "recording") {
+        chatCameraRecorder.stop();
+        return;
+      }
+      const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"]
+        .find((type) => MediaRecorder.isTypeSupported?.(type));
+      try {
+        chatCameraChunks = [];
+        chatCameraRecorder = new MediaRecorder(chatCameraStream, mimeType ? { mimeType } : undefined);
+        chatCameraRecorder.addEventListener("dataavailable", (event) => {
+          if (event.data?.size) chatCameraChunks.push(event.data);
+        });
+        chatCameraRecorder.addEventListener("stop", () => {
+          clearInterval(chatCameraTimer);
+          chatCameraTimer = null;
+          chatCameraRecordBtn.classList.remove("is-recording");
+          chatCameraSwitchBtn.classList.add("hidden");
+          stopChatCameraStream();
+          if (!chatCameraChunks.length) return;
+          const type = chatCameraRecorder.mimeType || "video/webm";
+          const ext = type.includes("mp4") ? "mp4" : "webm";
+          chatCameraFile = new File([new Blob(chatCameraChunks, { type })], `live-video-${Date.now()}.${ext}`, { type });
+          const playbackUrl = URL.createObjectURL(chatCameraFile);
+          chatCameraPlayback.src = playbackUrl;
+          chatCameraPlayback.classList.remove("hidden");
+          chatCameraPreview.classList.add("hidden");
+          chatCameraSendBtn.classList.remove("hidden");
+          chatCameraRetakeBtn.classList.remove("hidden");
+          chatCameraRecordBtn.classList.add("hidden");
+          chatCameraTime.classList.add("hidden");
+        });
+        chatCameraRecorder.start(250);
+        chatCameraStartedAt = Date.now();
+        chatCameraTime.classList.remove("hidden");
+        chatCameraRecordBtn.classList.add("is-recording");
+        chatCameraTimer = setInterval(() => {
+          const seconds = Math.floor((Date.now() - chatCameraStartedAt) / 1000);
+          chatCameraTime.textContent = `00:${String(seconds % 60).padStart(2, "0")}`;
+        }, 250);
+      } catch (err) {
+        showToast("Video yozishni boshlab bo'lmadi.", "alert");
+      }
+    });
+    $("#chat-camera-retake")?.addEventListener("click", () => {
+      if (chatCameraPlayback?.src) URL.revokeObjectURL(chatCameraPlayback.src);
+      chatCameraFile = null;
+      startChatCamera();
+    });
+    $("#chat-camera-send")?.addEventListener("click", async () => {
+      if (!chatCameraFile) return;
+      const file = chatCameraFile;
+      closeChatCamera();
+      await sendChatMedia(file);
+    });
     $("#chat-media-input")?.addEventListener("change", (e) => {
       const files = Array.from(e.target.files || []);
       selectedChatMediaFiles = [...selectedChatMediaFiles, ...files.filter((file) => file.type.startsWith("image/") || file.type.startsWith("video/"))];
