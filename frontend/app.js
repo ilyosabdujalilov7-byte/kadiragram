@@ -1928,10 +1928,15 @@
   }
 
   function initSeasonalSnow() {
-    const month = new Date().getMonth();
-    if (![11, 0, 1].includes(month) || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-
+    const isWinter = [11, 0, 1].includes(new Date().getMonth());
+    document.documentElement.classList.toggle("seasonal-winter", isWinter);
     let layer = document.getElementById("seasonal-snow-layer");
+
+    // Remove winter effects immediately outside December, January and February.
+    if (!isWinter || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      layer?.remove();
+      return;
+    }
     if (layer) return;
     layer = document.createElement("div");
     layer.id = "seasonal-snow-layer";
@@ -3659,10 +3664,20 @@
     document.addEventListener("click", (event) => {
       const actionButton = event.target instanceof Element
         ? event.target.closest(
-            'button[data-action="share-post"], button[data-action="share-reel"], button[data-action="reel-comments"]'
+            'button[data-action="share-post"], button[data-action="share-reel"], button[data-action="reel-comments"], button[data-story-action]'
           )
         : null;
       if (!actionButton) return;
+
+      const storyAction = actionButton.getAttribute("data-story-action");
+      if (storyAction !== null) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        if (storyAction === "add") openCreateModal("story");
+        else if (storyAction.startsWith("open:")) openStoryViewer(Number(storyAction.slice(5)));
+        return;
+      }
 
       const action = actionButton.getAttribute("data-action");
       event.preventDefault();
@@ -5127,6 +5142,7 @@
         if (state.shareContent?.url) {
           try {
             await navigator.clipboard.writeText(state.shareContent.url);
+            initSeasonalSnow();
             showToast("Havola nusxalandi", "check");
           } catch (_) {
             showToast("Havolani nusxalash imkoni bo'lmadi", "alert");
@@ -5138,7 +5154,7 @@
           try { await navigator.share({ title: "Kadiragram", text: "Mana shu videoni ko‘ring!", url: shared.url }); }
           catch (err) { if (err?.name !== "AbortError") showToast("Ulashib bo‘lmadi", "alert"); }
         } else if (shared?.url) {
-          try { await navigator.clipboard.writeText(shared.url); showToast("Havola nusxalandi", "check"); }
+          try { await navigator.clipboard.writeText(shared.url); initSeasonalSnow(); showToast("Havola nusxalandi", "check"); }
           catch (_) { showToast("Havolani nusxalash imkoni bo‘lmadi", "alert"); }
         }
       } else if (action === "share-sheet-meta") {
@@ -5372,7 +5388,7 @@
       } finally {
         btn.disabled = false;
       }
-    });
+    }, true);
   }
 
   async function init() {
