@@ -1000,7 +1000,10 @@
     call.pc = pc;
     pc.onicecandidate = (event) => {
       if (event.candidate && state.activeCall === call) {
-        sendCallSignal({ kind: "ice", candidate: event.candidate.toJSON() });
+        const candidateSignal = { kind: "ice", candidate: event.candidate.toJSON() };
+        // Queue initial candidates until the offer has reached the remote peer.
+        if (call.isInitiator && !call.offerSent) call.localIceQueue.push(candidateSignal);
+        else sendCallSignal(candidateSignal);
       }
     };
     pc.ontrack = (event) => {
@@ -1030,6 +1033,31 @@
     return pc;
   }
 
+  async function waitForCallSocket(timeoutMs = 8000) {
+    const ws = state.ws;
+    if (ws?.readyState === WebSocket.OPEN) return true;
+    if (!ws || ws.readyState !== WebSocket.CONNECTING) return false;
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        ws.removeEventListener("open", onOpen);
+        ws.removeEventListener("close", onClose);
+        ws.removeEventListener("error", onError);
+        resolve(value && state.ws === ws && ws.readyState === WebSocket.OPEN);
+      };
+      const onOpen = () => finish(true);
+      const onClose = () => finish(false);
+      const onError = () => finish(false);
+      const timer = window.setTimeout(() => finish(false), timeoutMs);
+      ws.addEventListener("open", onOpen, { once: true });
+      ws.addEventListener("close", onClose, { once: true });
+      ws.addEventListener("error", onError, { once: true });
+    });
+  }
+
   async function startCall(mode) {
     const peerId = Number(state.activeChatUserId);
     if (!Number.isInteger(peerId) || peerId <= 0 || peerId === Number(state.user?.id)) {
@@ -1040,8 +1068,12 @@
       showToast("Avval joriy qo‘ng‘iroqni yakunlang.", "info");
       return;
     }
-    if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
-      showToast("Server bilan aloqa yo‘q. Bir ozdan keyin qayta urinib ko‘ring.", "alert");
+    if (!await waitForCallSocket()) {
+      showToast("Server bilan aloqa yo‘q. Chatni qayta ochib, yana urinib ko‘ring.", "alert");
+      return;
+    }
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      showToast("Qo‘ng‘iroq uchun sayt HTTPS orqali ochilishi va brauzerda mikrofon/kamera ruxsati mavjud bo‘lishi kerak.", "alert");
       return;
     }
     const call = {
@@ -1057,11 +1089,17 @@
       pendingIce: [],
       muted: false,
       cameraOff: false,
+      isInitiator: true,
+      offerSent: false,
+      localIceQueue: [],
     };
     state.activeCall = call;
     showCallOverlay();
     updateCallStatus("Mikrofon va kamera ruxsati kutilmoqda…");
     try {
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Qo‘ng‘iroq uchun sayt HTTPS orqali ochilishi va brauzerda mikrofon/kamera mavjud bo‘lishi kerak.");
+      }
       call.localStream = await navigator.mediaDevices.getUserMedia({
         audio: true,
         video: call.mode === "video",
@@ -1083,6 +1121,8 @@
       if (!sendCallSignal({ kind: "offer", sdp: plainSessionDescription(pc.localDescription) })) {
         throw new Error("Qo‘ng‘iroq signalini yuborib bo‘lmadi.");
       }
+      call.offerSent = true;
+      for (const queuedCandidate of call.localIceQueue.splice(0)) sendCallSignal(queuedCandidate);
       updateCallStatus("Chaqirilmoqda…");
       startCallTone("outgoing");
     } catch (error) {
@@ -1100,6 +1140,9 @@
     try {
       updateCallStatus("Mikrofon va kamera ruxsati kutilmoqda…");
       if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
+        throw new Error("Qo‘ng‘iroq uchun sayt HTTPS orqali ochilishi va brauzerda mikrofon/kamera mavjud bo‘lishi kerak.");
+      }
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
         throw new Error("Qo‘ng‘iroq uchun sayt HTTPS orqali ochilishi va brauzerda mikrofon/kamera mavjud bo‘lishi kerak.");
       }
       call.localStream = await navigator.mediaDevices.getUserMedia({
@@ -1171,6 +1214,9 @@
         pendingIce: [],
         muted: false,
         cameraOff: false,
+        isInitiator: false,
+        offerSent: false,
+        localIceQueue: [],
       };
       showCallOverlay();
       updateCallStatus("Kiruvchi qo‘ng‘iroq…");
