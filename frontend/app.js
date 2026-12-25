@@ -1029,6 +1029,7 @@
     };
     pc.ontrack = (event) => {
       if (state.activeCall !== call) return;
+      if (!call.connectedAt) call.connectedAt = Date.now();
       if (!call.remoteStream) call.remoteStream = new MediaStream();
       if (!call.remoteStream.getTracks().some((track) => track.id === event.track.id)) {
         call.remoteStream.addTrack(event.track);
@@ -1043,7 +1044,10 @@
     };
     pc.onconnectionstatechange = () => {
       if (state.activeCall !== call) return;
-      if (pc.connectionState === "connected") updateCallStatus("Ulandi");
+      if (pc.connectionState === "connected") {
+        if (!call.connectedAt) call.connectedAt = Date.now();
+        updateCallStatus("Ulandi");
+      }
       if (pc.connectionState === "failed") {
         updateCallStatus(callTurnEnabled
           ? "Tarmoq ulanishi muvaffaqiyatsiz. Qayta qo‘ng‘iroq qiling."
@@ -1342,12 +1346,42 @@
     }
   }
 
+  async function saveCallHistory(call) {
+    if (!call || call.historyLogged || !call.peerId || !state.token) return;
+    call.historyLogged = true;
+    const durationSeconds = call.connectedAt
+      ? Math.max(0, Math.floor((Date.now() - call.connectedAt) / 1000))
+      : 0;
+    const event = {
+      id: String(call.id || ""),
+      mode: call.mode === "video" ? "video" : "audio",
+      duration_seconds: durationSeconds,
+      status: durationSeconds > 0 ? "ended" : "missed",
+    };
+    try {
+      const result = await api(`/api/messages/${Number(call.peerId)}`, {
+        method: "POST",
+        body: { body: `__KADIRAGRAM_CALL__:${JSON.stringify(event)}` },
+      });
+      if (Number(state.activeChatUserId) === Number(call.peerId) && result.message) {
+        appendChatMessage(result.message);
+      }
+      loadChatConversations();
+    } catch (error) {
+      call.historyLogged = false;
+      console.warn("[Kadiragram] Call history could not be saved:", error);
+    }
+  }
+
   function finishCall(notifyPeer = true, signalKind = "end", reason = null) {
     const call = state.activeCall;
     if (!call) return;
     stopCallTone();
     if (notifyPeer && !call.incoming) sendCallSignal({ kind: signalKind });
     else if (notifyPeer && call.incoming) sendCallSignal({ kind: "reject", ...(reason ? { reason } : {}) });
+    if (notifyPeer && !String(reason || "").startsWith("accept_failed:")) {
+      void saveCallHistory(call);
+    }
     call.pc?.close();
     call.localStream?.getTracks().forEach((track) => track.stop());
     call.remoteStream?.getTracks().forEach((track) => track.stop());
@@ -2410,7 +2444,28 @@
     }
   }
 
-  function renderChatMessageBody(body, isRead = true) {
+  function renderChatMessageBody(body, isRead = true, mine = false) {
+    const callMatch = String(body || "").match(/^__KADIRAGRAM_CALL__:(.+)$/);
+    if (callMatch) {
+      let event = {};
+      try { event = JSON.parse(callMatch[1]); } catch (_) {}
+      const video = event.mode === "video";
+      const action = video ? "videoqo‘ng‘iroq" : "telefon";
+      const heading = mine ? `Siz ${action} qildingiz` : `Sizga ${action} qildi`;
+      const duration = Math.max(0, Number(event.duration_seconds) || 0);
+      const durationLabel = `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, "0")}`;
+      const detail = event.status === "missed"
+        ? "Javobsiz qo‘ng‘iroq"
+        : duration > 0 ? `Davomiyligi ${durationLabel}` : "Qo‘ng‘iroq yakunlandi";
+      const callIcon = video
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3z"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a15 15 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 6a2 2 0 0 1 2-2Z"/></svg>';
+      return `<div class="chat-call-event-card">
+        <span class="chat-call-event-logo" aria-hidden="true">K</span>
+        <span class="chat-call-event-copy"><strong>Kadiragram</strong><span>${esc(heading)}</span><small>${esc(detail)}</small></span>
+        <span class="chat-call-event-type ${video ? "video" : "audio"}" aria-hidden="true">${callIcon}</span>
+      </div>`;
+    }
     if (String(body || "") === "__KADIRAGRAM_DELETED__") {
       return '<span class="chat-message-deleted">Bu xabar hammadan o‘chirildi</span>';
     }
@@ -2573,6 +2628,7 @@
   function renderChatMessage(message) {
     const mine = Number(message.sender_id) === Number(state.user?.id);
     const mediaMessage = String(message.body || "").startsWith("__KADIRAGRAM_MEDIA__:");
+    const callMessage = String(message.body || "").startsWith("__KADIRAGRAM_CALL__:");
     const deleted = Boolean(message.deleted_for_everyone) || message.body === "__KADIRAGRAM_DELETED__";
     const edited = Boolean(message.edited_at);
     const reactions = Array.isArray(message.reactions) ? message.reactions : [];
@@ -2580,9 +2636,9 @@
       `<button type="button" class="chat-reaction-chip ${item.reacted_by_me ? "selected" : ""}" data-reaction-emoji="${esc(item.emoji)}" aria-label="Reaksiya ${esc(item.emoji)}">${esc(item.emoji)}<small>${Number(item.count) > 1 ? Number(item.count) : ""}</small></button>`
     ).join("")}</div>` : "";
     return `
-      <div class="chat-message-row ${mine ? "mine" : "theirs"}" data-message-id="${message.id}" data-created-at="${esc(message.created_at)}" data-message-body="${esc(message.body || "")}" data-message-media="${mediaMessage ? "1" : "0"}" data-message-deleted="${deleted ? "1" : "0"}">
+      <div class="chat-message-row ${mine ? "mine" : "theirs"}" data-message-id="${message.id}" data-created-at="${esc(message.created_at)}" data-message-body="${esc(message.body || "")}" data-message-media="${mediaMessage ? "1" : "0"}" data-message-call="${callMessage ? "1" : "0"}" data-message-deleted="${deleted ? "1" : "0"}">
         <div class="chat-message-bubble">
-          <div class="chat-message-text">${renderChatMessageBody(message.body, Boolean(message.is_read))}</div>
+          <div class="chat-message-text">${renderChatMessageBody(message.body, Boolean(message.is_read), mine)}</div>
           <div class="chat-message-meta">${timeAgo(message.created_at)}${edited ? " · tahrirlangan" : ""}${mine && message.is_read ? ` · ${esc(readReceiptLabel(message.read_at))} · ${esc(formatReadAt(message.read_at))}` : ""}</div>
           ${reactionHtml}
         </div>
