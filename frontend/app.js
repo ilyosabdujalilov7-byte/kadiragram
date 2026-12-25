@@ -1635,7 +1635,7 @@
     if (media) {
       const kind = media[1];
       const url = esc(media[2]);
-      if (kind === "image") return `<a class="chat-media-image-link" href="${url}" target="_blank" rel="noopener noreferrer"><img class="chat-media-image" src="${url}" alt="Yuborilgan rasm" loading="lazy" /></a>`;
+      if (kind === "image") return `<button class="chat-media-image-link" type="button" data-chat-image="${url}" aria-label="Rasmni kattalashtirish"><img class="chat-media-image" src="${url}" alt="Yuborilgan rasm" loading="lazy" /></button>`;
       if (kind === "video") return `<video class="chat-media-video" src="${url}" controls playsinline preload="metadata"></video>`;
       return `<div class="chat-audio-wrap ${isRead ? "" : "is-unread"}"><button class="chat-audio-play" type="button" aria-label="Ovozni tinglash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.8c0-.8.9-1.3 1.6-.9l9.1 5.2a1 1 0 0 1 0 1.8l-9.1 5.2a1 1 0 0 1-1.6-.9V5.8Z"/></svg></button><div class="chat-audio-main"><div class="chat-audio-wave" style="--audio-progress:0%"><span class="chat-wave-bar" data-wave-index="0" style="--bar-height:8px"></span><span class="chat-wave-bar" data-wave-index="1" style="--bar-height:13px"></span><span class="chat-wave-bar" data-wave-index="2" style="--bar-height:19px"></span><span class="chat-wave-bar" data-wave-index="3" style="--bar-height:11px"></span><span class="chat-wave-bar" data-wave-index="4" style="--bar-height:24px"></span><span class="chat-wave-bar" data-wave-index="5" style="--bar-height:16px"></span><span class="chat-wave-bar" data-wave-index="6" style="--bar-height:9px"></span><span class="chat-wave-bar" data-wave-index="7" style="--bar-height:20px"></span><span class="chat-wave-bar" data-wave-index="8" style="--bar-height:27px"></span><span class="chat-wave-bar" data-wave-index="9" style="--bar-height:14px"></span><span class="chat-wave-bar" data-wave-index="10" style="--bar-height:8px"></span><span class="chat-wave-bar" data-wave-index="11" style="--bar-height:18px"></span><span class="chat-wave-bar" data-wave-index="12" style="--bar-height:25px"></span><span class="chat-wave-bar" data-wave-index="13" style="--bar-height:12px"></span><span class="chat-wave-bar" data-wave-index="14" style="--bar-height:21px"></span><span class="chat-wave-bar" data-wave-index="15" style="--bar-height:29px"></span><span class="chat-wave-bar" data-wave-index="16" style="--bar-height:15px"></span><span class="chat-wave-bar" data-wave-index="17" style="--bar-height:9px"></span><span class="chat-wave-bar" data-wave-index="18" style="--bar-height:23px"></span><span class="chat-wave-bar" data-wave-index="19" style="--bar-height:17px"></span><span class="chat-wave-bar" data-wave-index="20" style="--bar-height:27px"></span><span class="chat-wave-bar" data-wave-index="21" style="--bar-height:12px"></span><span class="chat-wave-bar" data-wave-index="22" style="--bar-height:20px"></span><span class="chat-wave-bar" data-wave-index="23" style="--bar-height:30px"></span><span class="chat-wave-bar" data-wave-index="24" style="--bar-height:14px"></span><span class="chat-wave-bar" data-wave-index="25" style="--bar-height:8px"></span><span class="chat-wave-bar" data-wave-index="26" style="--bar-height:22px"></span><span class="chat-wave-bar" data-wave-index="27" style="--bar-height:17px"></span><span class="chat-wave-bar" data-wave-index="28" style="--bar-height:26px"></span><span class="chat-wave-bar" data-wave-index="29" style="--bar-height:11px"></span><span class="chat-wave-bar" data-wave-index="30" style="--bar-height:19px"></span><span class="chat-wave-bar" data-wave-index="31" style="--bar-height:28px"></span><span class="chat-wave-bar" data-wave-index="32" style="--bar-height:13px"></span><span class="chat-wave-bar" data-wave-index="33" style="--bar-height:8px"></span><span class="chat-wave-bar" data-wave-index="34" style="--bar-height:21px"></span><span class="chat-wave-bar" data-wave-index="35" style="--bar-height:16px"></span><span class="chat-wave-bar" data-wave-index="36" style="--bar-height:25px"></span><span class="chat-wave-bar" data-wave-index="37" style="--bar-height:12px"></span><span class="chat-wave-bar" data-wave-index="38" style="--bar-height:18px"></span><span class="chat-wave-bar" data-wave-index="39" style="--bar-height:9px"></span><span class="chat-wave-bar" data-wave-index="40" style="--bar-height:22px"></span><span class="chat-wave-bar" data-wave-index="41" style="--bar-height:14px"></span></div><div class="chat-audio-details"><span class="chat-audio-duration">0:00</span><span class="chat-audio-size"></span></div></div><audio class="chat-media-audio" src="${url}" preload="metadata"></audio></div>`;
     }
@@ -2881,6 +2881,7 @@
       const query = e.target.value;
       state.shareSearchTimer = setTimeout(() => loadSharePeople(query), 220);
     });
+    $("#chat-page-back-btn")?.addEventListener("click", () => navigate("home"));
     $("#chat-back-btn")?.addEventListener("click", () => {
       state.activeChatUserId = null;
       state.activeChatUser = null;
@@ -2891,6 +2892,25 @@
       $("#chat-people-results").classList.add("hidden");
       $("#chat-conversations-list").classList.remove("hidden");
       renderChatConversations();
+    });
+
+    $("#chat-messages")?.addEventListener("click", (event) => {
+      const imageButton = event.target.closest("[data-chat-image]");
+      if (!imageButton) return;
+      const src = imageButton.getAttribute("data-chat-image");
+      if (!src) return;
+      let viewer = $("#chat-image-viewer");
+      if (!viewer) {
+        viewer = document.createElement("div");
+        viewer.id = "chat-image-viewer";
+        viewer.className = "chat-image-viewer hidden";
+        viewer.innerHTML = '<button type="button" class="chat-image-viewer-back" aria-label="Orqaga"><span class="nav-svg" data-icon="arrowLeft"></span></button><img alt="Rasm" />';
+        document.body.appendChild(viewer);
+        viewer.querySelector(".chat-image-viewer-back").addEventListener("click", () => viewer.classList.add("hidden"));
+        viewer.addEventListener("click", (e) => { if (e.target === viewer) viewer.classList.add("hidden"); });
+      }
+      viewer.querySelector("img").src = src;
+      viewer.classList.remove("hidden");
     });
     $("#chat-message-input")?.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
