@@ -3953,6 +3953,7 @@
     function closeMessageFocus() {
       document.querySelector(".chat-message-focus-layer")?.remove();
       document.querySelectorAll(".chat-message-row.is-focused").forEach((node) => node.classList.remove("is-focused"));
+      document.body.classList.remove("chat-message-focus-open");
       focusedMessageRow = null;
     }
     async function reactToChatMessage(row, emoji) {
@@ -3974,6 +3975,7 @@
       closeChatContextMenu();
       focusedMessageRow = row;
       suppressChatOpenUntil = Date.now() + 900;
+      document.body.classList.add("chat-message-focus-open");
       row.classList.add("is-focused");
       const layer = document.createElement("div");
       layer.className = "chat-message-focus-layer";
