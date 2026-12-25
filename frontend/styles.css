@@ -4336,6 +4336,31 @@ button, input, textarea, select { min-width: 0; }
   background: var(--surface-soft);
   min-width: 0;
 }
+.share-preview-details {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  overflow: hidden;
+}
+.share-preview-details a {
+  display: block;
+  max-width: 100%;
+  color: var(--primary);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-decoration: none;
+}
+.share-preview-details a:hover {
+  text-decoration: underline;
+}
+.share-modal-preview > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .share-preview-type {
   display: grid;
   place-items: center;
