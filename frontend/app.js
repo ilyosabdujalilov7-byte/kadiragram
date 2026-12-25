@@ -3246,7 +3246,8 @@
     const chatCameraPreview = $("#chat-camera-preview");
     const chatCameraPlayback = $("#chat-camera-playback");
     const chatCameraRecordBtn = $("#chat-camera-record");
-    const chatCameraSwitchBtn = $("#chat-camera-switch");
+    const chatCameraFrontBtn = $("#chat-camera-front");
+    const chatCameraBackBtn = $("#chat-camera-back");
     const chatCameraSendBtn = $("#chat-camera-send");
     const chatCameraRetakeBtn = $("#chat-camera-retake");
     const chatCameraTime = $("#chat-camera-countdown");
@@ -3272,7 +3273,8 @@
       }
       chatCameraPreview?.classList.remove("hidden");
       chatCameraRecordBtn?.classList.remove("is-recording", "hidden");
-      chatCameraSwitchBtn?.classList.remove("hidden");
+      chatCameraFrontBtn?.classList.remove("hidden");
+      chatCameraBackBtn?.classList.remove("hidden");
       chatCameraSendBtn?.classList.add("hidden");
       chatCameraRetakeBtn?.classList.add("hidden");
       chatCameraTime?.classList.add("hidden");
@@ -3296,10 +3298,12 @@
         chatCameraPreview.classList.remove("hidden");
         chatCameraPlayback.classList.add("hidden");
         chatCameraRecordBtn.classList.remove("hidden", "is-recording");
-        chatCameraSwitchBtn.classList.remove("hidden");
+        chatCameraFrontBtn.classList.remove("hidden");
+        chatCameraBackBtn.classList.remove("hidden");
         chatCameraSendBtn.classList.add("hidden");
         chatCameraRetakeBtn.classList.add("hidden");
-        chatCameraSwitchBtn.querySelector("span").textContent = chatCameraFacing === "user" ? "Old kamera" : "Orqa kamera";
+        chatCameraFrontBtn.classList.toggle("active", chatCameraFacing === "user");
+        chatCameraBackBtn.classList.toggle("active", chatCameraFacing === "environment");
       } catch (err) {
         stopChatCameraStream();
         showToast(err.name === "NotAllowedError" ? "Kamera va mikrofonga ruxsat bering." : "Kamerani ishga tushirib bo'lmadi.", "alert");
@@ -3308,9 +3312,14 @@
 
     $("#chat-camera-open")?.addEventListener("click", startChatCamera);
     $("#chat-camera-close")?.addEventListener("click", closeChatCamera);
-    $("#chat-camera-switch")?.addEventListener("click", async () => {
-      if (chatCameraRecorder?.state === "recording") return;
-      chatCameraFacing = chatCameraFacing === "user" ? "environment" : "user";
+    chatCameraFrontBtn?.addEventListener("click", async () => {
+      if (chatCameraRecorder?.state === "recording" || chatCameraFacing === "user") return;
+      chatCameraFacing = "user";
+      await startChatCamera();
+    });
+    chatCameraBackBtn?.addEventListener("click", async () => {
+      if (chatCameraRecorder?.state === "recording" || chatCameraFacing === "environment") return;
+      chatCameraFacing = "environment";
       await startChatCamera();
     });
     $("#chat-camera-record")?.addEventListener("click", () => {
@@ -3333,7 +3342,8 @@
           clearInterval(chatCameraTimer);
           chatCameraTimer = null;
           chatCameraRecordBtn.classList.remove("is-recording");
-          chatCameraSwitchBtn.classList.add("hidden");
+          chatCameraFrontBtn.classList.add("hidden");
+          chatCameraBackBtn.classList.add("hidden");
           stopChatCameraStream();
           if (!chatCameraChunks.length) return;
           const type = chatCameraRecorder.mimeType || "video/webm";
