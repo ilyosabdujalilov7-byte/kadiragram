@@ -3330,20 +3330,19 @@
     $("#story-viewers-list").textContent = "Yuklanmoqda...";
 
     try {
-      const { viewers, likers = [] } = await api(`/api/stories/${story.id}/viewers`);
+      const { viewers = [] } = await api(`/api/stories/${story.id}/viewers`);
       if (!sv.viewersOpen || state.storyGroups[sv.groupIndex]?.stories[sv.storyIndex]?.id !== story.id) return;
-      const renderPeople = (people, dateKey, emptyText) => people.length ? people.map((person) => `
+      $("#story-viewers-list").innerHTML = viewers.length ? viewers.map((person) => `
         <div class="story-viewer-row">
           <img class="avatar sm" src="${esc(avatarUrl(person))}" alt="" />
           <div class="story-viewer-details">
             <strong>${esc(person.username)}${verifiedHtml(person.is_verified)}</strong>
             ${person.full_name ? `<span>${esc(person.full_name)}</span>` : ""}
           </div>
-          <span class="story-viewed-at">${esc(timeAgo(person[dateKey]))}</span>
+          <span class="story-viewed-at">${esc(timeAgo(person.viewed_at))}</span>
+          ${person.is_liked ? `<span class="story-viewer-like" title="Like bosgan">${ICONS.heartFilled}</span>` : ""}
         </div>
-      `).join("") : `<div class="story-activity-empty">${emptyText}</div>`;
-      $("#story-viewers-list").innerHTML = renderPeople(viewers, "viewed_at", "Hali hech kim ko'rmadi");
-      $("#story-likers-list").innerHTML = renderPeople(likers, "liked_at", "Hali like yo'q");
+      `).join("") : `<div class="story-activity-empty">Hali hech kim ko'rmadi</div>`;
     } catch (err) {
       if (sv.viewersOpen && state.storyGroups[sv.groupIndex]?.stories[sv.storyIndex]?.id === story.id) {
         $("#story-viewers-list").textContent = err.message;
