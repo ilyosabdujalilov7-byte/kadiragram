@@ -291,6 +291,12 @@
     cameraCanvasFrame: 0,
     cameraRecording: false,
     cameraFacingMode: "user",
+    cameraFaceLandmarker: null,
+    cameraFaceLandmarkerPromise: null,
+    cameraFaceResults: null,
+    cameraFaceOverlay: null,
+    cameraFaceOverlayFrame: 0,
+    cameraFaceLastDetectAt: 0,
     cameraTorchEnabled: false,
     cameraMode: "normal",
     cameraTextOverlay: "",
@@ -2452,33 +2458,21 @@
     }, 1900);
   }
 
-  // TikTok-trend-inspired color looks; these are original Kadiragram presets.
+  // Face-tracked story effects: these follow the user's face instead of acting as color filters only.
   const CAMERA_EFFECTS = [
-    { key: "sparkle", label: "Zarrin", icon: "✨", filter: "brightness(1.10) saturate(1.18)", glitter: true },
-    { key: "normal", label: "Natural", icon: "✦", filter: "none" },
-    { key: "puppy", label: "Kuchukcha", icon: "🐶", sticker: "🐶", filter: "brightness(1.08) contrast(.94) saturate(1.12)" },
-    { key: "kitty", label: "Mushukcha", icon: "🐱", sticker: "🐱", filter: "brightness(1.10) contrast(.92) saturate(1.08)" },
-    { key: "bunny", label: "Quyoncha", icon: "🐰", sticker: "🐰", filter: "brightness(1.12) contrast(.92) saturate(1.12)" },
-    { key: "angel", label: "Angel", icon: "😇", sticker: "✨", filter: "brightness(1.16) contrast(.88) saturate(1.08)" },
-    { key: "soft", label: "Soft Glow", icon: "♡", filter: "brightness(1.10) contrast(.91) saturate(1.10) blur(.25px)" },
-    { key: "clean", label: "Clean Girl", icon: "🫧", filter: "brightness(1.12) contrast(.94) saturate(.92) sepia(.04)" },
-    { key: "kbeauty", label: "K-Beauty", icon: "💗", filter: "brightness(1.13) contrast(.90) saturate(1.12) sepia(.07) blur(.2px)" },
-    { key: "pink", label: "Pink Bloom", icon: "🌷", filter: "brightness(1.10) contrast(.93) saturate(1.25) sepia(.10) hue-rotate(330deg)" },
-    { key: "rose", label: "Rose", icon: "🌸", filter: "brightness(1.06) contrast(.96) saturate(1.22) sepia(.12) hue-rotate(325deg)" },
-    { key: "peach", label: "Peach", icon: "🍑", filter: "brightness(1.10) saturate(1.22) sepia(.18) hue-rotate(345deg)" },
-    { key: "blush", label: "Blush", icon: "🎀", filter: "brightness(1.08) contrast(.94) saturate(1.18) sepia(.13) hue-rotate(340deg)" },
-    { key: "doll", label: "Doll Glow", icon: "🩷", filter: "brightness(1.16) contrast(.88) saturate(1.16) blur(.35px)" },
-    { key: "glow", label: "Golden", icon: "☀", filter: "brightness(1.12) contrast(.92) saturate(1.28) sepia(.2)" },
-    { key: "sun", label: "Sun Kiss", icon: "🌞", filter: "brightness(1.10) contrast(.98) saturate(1.22) sepia(.24)" },
-    { key: "milk", label: "Milk Tea", icon: "🧋", filter: "brightness(1.08) contrast(.90) saturate(.82) sepia(.28)" },
-    { key: "cherry", label: "Cherry", icon: "🍒", filter: "brightness(1.04) contrast(1.04) saturate(1.35) hue-rotate(345deg)" },
-    { key: "dream", label: "Dream", icon: "🦋", filter: "brightness(1.12) contrast(.88) saturate(1.16) hue-rotate(12deg)" },
-    { key: "fairy", label: "Fairy", icon: "🧚", filter: "brightness(1.15) contrast(.86) saturate(1.12) hue-rotate(24deg) blur(.3px)" },
-    { key: "cool", label: "Lavender", icon: "☾", filter: "brightness(1.05) saturate(1.16) hue-rotate(24deg)" },
-    { key: "y2k", label: "Y2K", icon: "💿", filter: "contrast(1.16) saturate(1.42) brightness(1.04) hue-rotate(350deg)" },
-    { key: "vintage", label: "Vintage", icon: "📷", filter: "contrast(.92) saturate(.78) sepia(.24) brightness(1.04)" },
-    { key: "cinema", label: "Cinema", icon: "🎬", filter: "contrast(1.18) saturate(1.12) brightness(.96)" },
-    { key: "bw", label: "Mono", icon: "◐", filter: "grayscale(1) contrast(1.08)" },
+    { key: "sparkle", label: "Zarrin", icon: "✨", filter: "brightness(1.08) saturate(1.08)", faceEffect: "sparkle", glitter: true },
+    { key: "lashes", label: "Kiprik", icon: "💗", filter: "brightness(1.09) contrast(.96) saturate(1.08)", faceEffect: "lashes" },
+    { key: "cat", label: "Cat Eye", icon: "🐱", filter: "brightness(1.07) contrast(1.03) saturate(1.1)", faceEffect: "cat" },
+    { key: "rose", label: "Rose Glow", icon: "🌹", filter: "brightness(1.1) contrast(.94) saturate(1.12)", faceEffect: "rose" },
+    { key: "doll", label: "Doll Face", icon: "🎀", filter: "brightness(1.13) contrast(.9) saturate(1.13)", faceEffect: "doll" },
+    { key: "bunny", label: "Bunny", icon: "🐰", filter: "brightness(1.1) contrast(.94) saturate(1.08)", faceEffect: "bunny" },
+    { key: "puppy", label: "Puppy", icon: "🐶", filter: "brightness(1.08) contrast(.95) saturate(1.1)", faceEffect: "puppy" },
+    { key: "angel", label: "Angel", icon: "😇", filter: "brightness(1.13) contrast(.91) saturate(1.06)", faceEffect: "angel" },
+    { key: "butterfly", label: "Butterfly", icon: "🦋", filter: "brightness(1.1) saturate(1.13)", faceEffect: "butterfly" },
+    { key: "pearl", label: "Pearl", icon: "🫧", filter: "brightness(1.12) contrast(.92) saturate(.96)", faceEffect: "pearl" },
+    { key: "pink", label: "Pink Bloom", icon: "🌷", filter: "brightness(1.1) contrast(.94) saturate(1.18) sepia(.06)", faceEffect: "pink" },
+    { key: "soft", label: "Soft Glow", icon: "✨", filter: "brightness(1.12) contrast(.91) saturate(1.08) blur(.12px)", faceEffect: "soft" },
+    { key: "natural", label: "Natural", icon: "✦", filter: "none", faceEffect: "none" },
   ];
 
   function selectedCameraEffect() {
@@ -2514,6 +2508,11 @@
     state.cameraAutoStopTimer = null;
     state.cameraHoldStarted = false;
     if (state.cameraCanvasFrame) cancelAnimationFrame(state.cameraCanvasFrame);
+    if (state.cameraFaceOverlayFrame) cancelAnimationFrame(state.cameraFaceOverlayFrame);
+    state.cameraFaceOverlayFrame = 0;
+    state.cameraFaceResults = null;
+    state.cameraFaceOverlay?.remove();
+    state.cameraFaceOverlay = null;
     state.cameraCanvasFrame = 0;
     if (state.cameraStream) state.cameraStream.getTracks().forEach((track) => track.stop());
     state.cameraStream = null;
@@ -2573,6 +2572,12 @@
       $("#camera-live-tools").textContent = "Bir marta bosing — rasm  •  Bosib turing — video";
       await preview.play();
       applyCameraEffect();
+      startFaceOverlayLoop(preview);
+      ensureCameraFaceLandmarker().then(() => {
+        if (state.cameraStream && state.cameraFaceOverlay) {
+          state.cameraFaceLastDetectAt = 0;
+        }
+      });
     } catch (error) {
       stopCameraStream();
       showToast(error.name === "NotAllowedError" ? "Kamera va mikrofonga ruxsat bering." : "Kamera yoki mikrofonni ochib bo'lmadi: " + error.message, "alert");
@@ -2590,6 +2595,267 @@
     });
   }
 
+  async function ensureCameraFaceLandmarker() {
+    if (state.cameraFaceLandmarker) return state.cameraFaceLandmarker;
+    if (state.cameraFaceLandmarkerPromise) return state.cameraFaceLandmarkerPromise;
+    state.cameraFaceLandmarkerPromise = (async () => {
+      const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm");
+      const wasm = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+      const fileset = await vision.FilesetResolver.forVisionTasks(wasm);
+      const options = {
+        baseOptions: {
+          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+          delegate: "GPU",
+        },
+        runningMode: "VIDEO",
+        numFaces: 1,
+        outputFaceBlendshapes: false,
+        outputFacialTransformationMatrixes: false,
+      };
+      try {
+        state.cameraFaceLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, options);
+      } catch (_) {
+        options.baseOptions.delegate = "CPU";
+        state.cameraFaceLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, options);
+      }
+      return state.cameraFaceLandmarker;
+    })().catch((error) => {
+      state.cameraFaceLandmarkerPromise = null;
+      console.warn("Kadiragram face effects could not load:", error);
+      showToast("Yuz effektlari yuklanmadi. Internetni tekshirib qayta urinib ko'ring.", "alert");
+      return null;
+    });
+    return state.cameraFaceLandmarkerPromise;
+  }
+
+  function facePoint(landmarks, index, width, height, preview) {
+    const point = landmarks?.[index];
+    if (!point) return null;
+    const videoWidth = preview.videoWidth || width;
+    const videoHeight = preview.videoHeight || height;
+    const scale = Math.max(width / videoWidth, height / videoHeight);
+    const cropX = (videoWidth * scale - width) / 2;
+    const cropY = (videoHeight * scale - height) / 2;
+    let x = point.x * videoWidth * scale - cropX;
+    const y = point.y * videoHeight * scale - cropY;
+    if (state.cameraFacingMode === "user") x = width - x;
+    return { x, y };
+  }
+
+  function drawFaceSparkle(context, x, y, size, color = "#ffe6a0", alpha = 1) {
+    context.save();
+    context.globalAlpha = alpha;
+    context.fillStyle = color;
+    context.shadowColor = color;
+    context.shadowBlur = size * 2.2;
+    context.beginPath();
+    context.moveTo(x, y - size);
+    context.quadraticCurveTo(x + size * .16, y - size * .16, x + size, y);
+    context.quadraticCurveTo(x + size * .16, y + size * .16, x, y + size);
+    context.quadraticCurveTo(x - size * .16, y + size * .16, x - size, y);
+    context.quadraticCurveTo(x - size * .16, y - size * .16, x, y - size);
+    context.fill();
+    context.restore();
+  }
+
+  function drawEyeLashes(context, landmarks, preview, width, height, dramatic = false) {
+    const eyes = [
+      [33, 160, 158, 133, 153, 144],
+      [362, 387, 385, 263, 380, 373],
+    ];
+    eyes.forEach((ids) => {
+      const points = ids.map((id) => facePoint(landmarks, id, width, height, preview));
+      if (points.some((p) => !p)) return;
+      const [outer, upper1, upper2, inner, lower1, lower2] = points;
+      const dx = inner.x - outer.x, dy = inner.y - outer.y;
+      const length = Math.hypot(dx, dy);
+      const lashCount = dramatic ? 11 : 8;
+      context.save();
+      context.lineCap = "round";
+      context.strokeStyle = "#20101d";
+      context.lineWidth = Math.max(1.5, width * .0019);
+      context.shadowColor = "rgba(25,8,22,.38)";
+      context.shadowBlur = width * .002;
+      context.beginPath();
+      context.moveTo(outer.x, outer.y);
+      context.quadraticCurveTo(upper1.x, upper1.y - (dramatic ? 2 : 0), inner.x, inner.y);
+      context.stroke();
+      for (let i = 0; i <= lashCount; i++) {
+        const t = i / lashCount;
+        const bx = outer.x + dx * t;
+        const by = outer.y + dy * t - Math.sin(t * Math.PI) * length * .13;
+        const lift = (dramatic ? .12 : .075) * length * (0.65 + Math.sin(t * Math.PI) * .55);
+        const fan = (t - .5) * length * .12;
+        context.lineWidth = Math.max(1, width * .00135 * (1 - Math.abs(t - .5) * .35));
+        context.beginPath();
+        context.moveTo(bx, by);
+        context.quadraticCurveTo(bx + fan * .25, by - lift * .65, bx + fan, by - lift);
+        context.stroke();
+      }
+      if (dramatic) {
+        context.strokeStyle = "#5a233e";
+        context.lineWidth = Math.max(2, width * .0025);
+        context.beginPath();
+        context.moveTo(outer.x, outer.y);
+        context.lineTo(outer.x - dx * .12, outer.y - Math.abs(dy) - length * .12);
+        context.stroke();
+      }
+      context.restore();
+    });
+  }
+
+  function drawTrackedFaceEffect(context, canvas, preview) {
+    const landmarks = state.cameraFaceResults?.[0];
+    const effect = selectedCameraEffect().faceEffect;
+    if (!landmarks || !effect || effect === "none") return;
+    const width = canvas.width, height = canvas.height;
+    const p = (index) => facePoint(landmarks, index, width, height, preview);
+    const forehead = p(10), left = p(234), right = p(454), chin = p(152);
+    if (!forehead || !left || !right || !chin) return;
+    const faceWidth = Math.hypot(right.x - left.x, right.y - left.y);
+    const unit = Math.max(5, faceWidth * .018);
+    const now = performance.now() / 1000;
+
+    if (["lashes", "cat", "doll", "pink", "rose"].includes(effect)) {
+      drawEyeLashes(context, landmarks, preview, width, height, effect === "lashes" || effect === "cat" || effect === "doll");
+    }
+    if (effect === "cat") {
+      const nose = p(1);
+      if (nose) {
+        [33, 263].forEach((id) => {
+          const eye = p(id);
+          if (!eye) return;
+          const direction = eye.x < nose.x ? -1 : 1;
+          context.save();
+          context.strokeStyle = "#24101f";
+          context.lineWidth = Math.max(2, unit * .22);
+          context.lineCap = "round";
+          context.beginPath();
+          context.moveTo(eye.x, eye.y);
+          context.quadraticCurveTo(eye.x + direction * unit * 1.7, eye.y - unit * .15, eye.x + direction * unit * 2.7, eye.y - unit * .95);
+          context.stroke();
+          context.restore();
+        });
+      }
+    }
+    if (["rose", "doll", "pink"].includes(effect)) {
+      [p(50), p(280)].forEach((cheek) => {
+        if (!cheek) return;
+        const radius = faceWidth * .075;
+        const gradient = context.createRadialGradient(cheek.x, cheek.y, 1, cheek.x, cheek.y, radius);
+        gradient.addColorStop(0, effect === "rose" ? "rgba(255,105,145,.42)" : "rgba(255,135,175,.34)");
+        gradient.addColorStop(1, "rgba(255,135,175,0)");
+        context.fillStyle = gradient;
+        context.beginPath();
+        context.ellipse(cheek.x, cheek.y, radius, radius * .58, 0, 0, Math.PI * 2);
+        context.fill();
+      });
+    }
+    if (effect === "sparkle" || effect === "pearl" || effect === "butterfly") {
+      const spots = [forehead, p(234), p(454), p(127), p(356), p(50), p(280), chin].filter(Boolean);
+      spots.forEach((spot, i) => {
+        const phase = now * 2.4 + i * 1.7;
+        const size = unit * (effect === "sparkle" ? .75 : .52);
+        drawFaceSparkle(context, spot.x + Math.sin(phase) * unit * .3, spot.y + Math.cos(phase) * unit * .3, size * (.65 + Math.abs(Math.sin(phase)) * .6), effect === "pearl" ? "#e6f7ff" : "#ffe5a0", .55 + Math.abs(Math.sin(phase)) * .45);
+      });
+      if (effect === "butterfly") {
+        [p(127), p(356)].filter(Boolean).forEach((spot, i) => {
+          context.font = `${Math.round(faceWidth * .14)}px serif`;
+          context.textAlign = "center";
+          context.fillText("🦋", spot.x + (i ? 1 : -1) * unit * 1.5, spot.y - unit * 1.8);
+        });
+      }
+    }
+    if (effect === "bunny" || effect === "puppy") {
+      const earY = forehead.y - faceWidth * .42;
+      const earW = faceWidth * .17, earH = faceWidth * (effect === "bunny" ? .42 : .28);
+      [-1, 1].forEach((side) => {
+        const ex = forehead.x + side * faceWidth * .22;
+        context.save();
+        context.translate(ex, earY);
+        context.rotate(side * (effect === "bunny" ? -.16 : .28));
+        context.fillStyle = effect === "bunny" ? "rgba(255,224,238,.94)" : "rgba(120,72,58,.9)";
+        context.strokeStyle = "rgba(255,255,255,.88)";
+        context.lineWidth = Math.max(2, unit * .18);
+        context.beginPath();
+        context.ellipse(0, 0, earW * .5, earH * .5, 0, 0, Math.PI * 2);
+        context.fill(); context.stroke();
+        context.fillStyle = effect === "bunny" ? "rgba(245,145,180,.8)" : "rgba(225,165,145,.85)";
+        context.beginPath();
+        context.ellipse(0, 0, earW * .23, earH * .38, 0, 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+      });
+      const nose = p(1);
+      if (nose) {
+        context.font = `${Math.round(faceWidth * .085)}px serif`;
+        context.textAlign = "center";
+        context.fillText(effect === "bunny" ? "♡" : "♥", nose.x, nose.y + unit * 2);
+      }
+    }
+    if (effect === "angel") {
+      context.save();
+      context.strokeStyle = "rgba(255,232,160,.96)";
+      context.shadowColor = "#ffe8a0";
+      context.shadowBlur = unit * 2;
+      context.lineWidth = Math.max(3, unit * .45);
+      context.beginPath();
+      context.ellipse(forehead.x, forehead.y - faceWidth * .38, faceWidth * .22, faceWidth * .065, 0, 0, Math.PI * 2);
+      context.stroke();
+      context.restore();
+      drawEyeLashes(context, landmarks, preview, width, height, false);
+    }
+    if (effect === "soft") {
+      [p(50), p(280), forehead].filter(Boolean).forEach((spot) => drawFaceSparkle(context, spot.x, spot.y, unit * .45, "#fff4fa", .7));
+    }
+  }
+
+  function ensureFaceOverlayCanvas() {
+    const panel = $("#camera-capture-panel");
+    if (!panel) return null;
+    let canvas = $("#camera-face-overlay");
+    if (!canvas) {
+      canvas = document.createElement("canvas");
+      canvas.id = "camera-face-overlay";
+      canvas.className = "camera-face-overlay";
+      canvas.setAttribute("aria-hidden", "true");
+      panel.appendChild(canvas);
+    }
+    state.cameraFaceOverlay = canvas;
+    return canvas;
+  }
+
+  function startFaceOverlayLoop(preview) {
+    const canvas = ensureFaceOverlayCanvas();
+    if (!canvas) return;
+    const context = canvas.getContext("2d");
+    const tick = () => {
+      if (!state.cameraStream || !canvas.isConnected) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const targetW = Math.max(1, Math.round(rect.width * dpr));
+      const targetH = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      if (state.cameraFaceLandmarker && preview.readyState >= 2 && performance.now() - state.cameraFaceLastDetectAt > 55) {
+        try {
+          const result = state.cameraFaceLandmarker.detectForVideo(preview, performance.now());
+          state.cameraFaceResults = result.faceLandmarks || null;
+          state.cameraFaceLastDetectAt = performance.now();
+        } catch (error) {
+          console.debug("Face tracking frame skipped:", error);
+        }
+      }
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      drawTrackedFaceEffect(context, canvas, preview);
+      state.cameraFaceOverlayFrame = requestAnimationFrame(tick);
+    };
+    if (state.cameraFaceOverlayFrame) cancelAnimationFrame(state.cameraFaceOverlayFrame);
+    state.cameraFaceOverlayFrame = requestAnimationFrame(tick);
+  }
+
   function drawCameraFrame(context, canvas, preview) {
     const width = canvas.width;
     const height = canvas.height;
@@ -2602,6 +2868,7 @@
     context.drawImage(preview, 0, 0, width, height);
     context.restore();
     context.filter = "none";
+    drawTrackedFaceEffect(context, canvas, preview);
     if (selectedCameraEffect().glitter) {
       const now = performance.now() / 1000;
       const points = [[.16,.18],[.78,.16],[.88,.38],[.12,.55],[.72,.68],[.34,.82],[.52,.28],[.91,.78],[.25,.36]];
