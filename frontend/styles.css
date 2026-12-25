@@ -6418,3 +6418,14 @@ button[aria-label*="orqaga" i]:hover {
   color:#1f2937;
   box-shadow:0 7px 20px rgba(30,64,175,.12),inset 0 1px 0 #fff;
 }
+
+
+/* Heart shown beside viewers who liked the story */
+#story-viewers-panel .story-viewer-like {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; flex: 0 0 24px; color: #ff4268;
+}
+#story-viewers-panel .story-viewer-like svg {
+  width: 19px; height: 19px; fill: currentColor;
+  filter: drop-shadow(0 1px 3px rgba(255,66,104,.25));
+}
