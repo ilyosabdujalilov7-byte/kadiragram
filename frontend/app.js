@@ -2904,7 +2904,7 @@
         viewer = document.createElement("div");
         viewer.id = "chat-image-viewer";
         viewer.className = "chat-image-viewer hidden";
-        viewer.innerHTML = '<button type="button" class="chat-image-viewer-back" aria-label="Orqaga"><span class="nav-svg" data-icon="arrowLeft"></span></button><img alt="Rasm" />';
+        viewer.innerHTML = '<button type="button" class="chat-image-viewer-back" aria-label="Orqaga"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6M9 12h12"/></svg></button><img alt="Rasm" />';
         document.body.appendChild(viewer);
         viewer.querySelector(".chat-image-viewer-back").addEventListener("click", () => viewer.classList.add("hidden"));
         viewer.addEventListener("click", (e) => { if (e.target === viewer) viewer.classList.add("hidden"); });
