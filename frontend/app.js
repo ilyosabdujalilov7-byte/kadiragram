@@ -1130,10 +1130,27 @@
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
         throw new Error("Qo‘ng‘iroq uchun sayt HTTPS orqali ochilishi va brauzerda mikrofon/kamera mavjud bo‘lishi kerak.");
       }
-      call.localStream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: call.mode === "video",
-      });
+      // Request the microphone first so a missing/blocked camera does not
+      // prevent an otherwise valid voice call from being accepted.
+      if (call.mode === "video") {
+        try {
+          call.localStream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+            video: { facingMode: { ideal: "user" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          });
+        } catch (videoError) {
+          console.warn("[Kadiragram] Video permission/device unavailable; retrying as audio:", videoError);
+          try {
+            call.localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            call.mode = "audio";
+            updateCallStatus("Kamera mavjud emas yoki ruxsat berilmadi. Ovozli qo‘ng‘iroq davom etmoqda…");
+          } catch (audioError) {
+            throw audioError;
+          }
+        }
+      } else {
+        call.localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
       if (state.activeCall !== call) {
         call.localStream.getTracks().forEach((track) => track.stop());
         return;
@@ -1210,7 +1227,18 @@
       updateCallStatus("Ulanmoqda…");
     } catch (error) {
       console.error("[Kadiragram] Accept call failed:", error);
-      showToast(error?.message || "Qo‘ng‘iroqqa ulanib bo‘lmadi. Ruxsatlarni tekshiring.", "alert");
+      const name = String(error?.name || "");
+      let message = error?.message || "Qo‘ng‘iroqqa ulanib bo‘lmadi.";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+        message = "Mikrofonga ruxsat berilmadi. Brauzer sozlamalarida Kadiragram uchun Mikrofon → Разрешить ni yoqing, keyin sahifani yangilang.";
+      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        message = "Mikrofon topilmadi. Qurilmaga mikrofon ulanganini tekshiring.";
+      } else if (name === "NotReadableError" || name === "TrackStartError") {
+        message = "Mikrofon boshqa ilovada band. Boshqa ilovani yoping va qayta urinib ko‘ring.";
+      } else if (name === "OverconstrainedError") {
+        message = "Kamera yoki mikrofon sozlamasi qurilmaga mos kelmadi. Qayta urinib ko‘ring.";
+      }
+      showToast(message, "alert");
       finishCall(true, "reject", "accept_failed");
     }
   }
