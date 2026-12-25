@@ -1174,6 +1174,7 @@
       }
       call.offerSent = true;
       for (const queuedCandidate of call.localIceQueue.splice(0)) sendCallSignal(queuedCandidate);
+      void createCallHistoryMessage(call);
       updateCallStatus("Chaqirilmoqda…");
       startCallTone("outgoing");
     } catch (error) {
@@ -1346,25 +1347,50 @@
     }
   }
 
-  async function saveCallHistory(call) {
-    if (!call || call.historyLogged || !call.peerId || !state.token) return;
-    call.historyLogged = true;
+  function callHistoryBody(call, status) {
     const durationSeconds = call.connectedAt
       ? Math.max(0, Math.floor((Date.now() - call.connectedAt) / 1000))
       : 0;
-    const event = {
+    return `__KADIRAGRAM_CALL__:${JSON.stringify({
       id: String(call.id || ""),
       mode: call.mode === "video" ? "video" : "audio",
       duration_seconds: durationSeconds,
-      status: durationSeconds > 0 ? "ended" : "missed",
-    };
+      status: status || (durationSeconds > 0 ? "ended" : "missed"),
+    })}`;
+  }
+
+  async function createCallHistoryMessage(call) {
+    if (!call || !call.isInitiator || call.historyMessageId || !call.offerSent || !call.peerId || !state.token) return;
     try {
       const result = await api(`/api/messages/${Number(call.peerId)}`, {
         method: "POST",
-        body: { body: `__KADIRAGRAM_CALL__:${JSON.stringify(event)}` },
+        body: { body: callHistoryBody(call, "calling") },
       });
+      call.historyMessageId = Number(result.message?.id) || null;
       if (Number(state.activeChatUserId) === Number(call.peerId) && result.message) {
         appendChatMessage(result.message);
+      }
+      loadChatConversations();
+    } catch (error) {
+      console.warn("[Kadiragram] Incoming call message could not be sent:", error);
+    }
+  }
+
+  async function saveCallHistory(call) {
+    if (!call || !call.isInitiator || call.historyLogged || !call.peerId || !state.token) return;
+    call.historyLogged = true;
+    try {
+      const body = { body: callHistoryBody(call) };
+      let result;
+      if (call.historyMessageId) {
+        result = await api(`/api/messages/${call.historyMessageId}`, { method: "PUT", body });
+      } else if (call.offerSent) {
+        result = await api(`/api/messages/${Number(call.peerId)}`, { method: "POST", body });
+      }
+      if (Number(state.activeChatUserId) === Number(call.peerId) && result?.message) {
+        appendChatMessage(result.message);
+      } else if (call.historyMessageId && Number(state.activeChatUserId) === Number(call.peerId)) {
+        loadChatThread(Number(call.peerId));
       }
       loadChatConversations();
     } catch (error) {
@@ -1379,7 +1405,7 @@
     stopCallTone();
     if (notifyPeer && !call.incoming) sendCallSignal({ kind: signalKind });
     else if (notifyPeer && call.incoming) sendCallSignal({ kind: "reject", ...(reason ? { reason } : {}) });
-    if (notifyPeer && !String(reason || "").startsWith("accept_failed:")) {
+    if (call.isInitiator && !String(reason || "").startsWith("accept_failed:")) {
       void saveCallHistory(call);
     }
     call.pc?.close();
@@ -2454,9 +2480,11 @@
       const heading = mine ? `Siz ${action} qildingiz` : `Sizga ${action} qildi`;
       const duration = Math.max(0, Number(event.duration_seconds) || 0);
       const durationLabel = `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, "0")}`;
-      const detail = event.status === "missed"
-        ? "Javobsiz qo‘ng‘iroq"
-        : duration > 0 ? `Davomiyligi ${durationLabel}` : "Qo‘ng‘iroq yakunlandi";
+      const detail = event.status === "calling"
+        ? "Chaqirilmoqda…"
+        : event.status === "missed"
+          ? "Javobsiz qo‘ng‘iroq"
+          : duration > 0 ? `Davomiyligi ${durationLabel}` : "Qo‘ng‘iroq yakunlandi";
       const callIcon = video
         ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3z"/></svg>'
         : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a15 15 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 6a2 2 0 0 1 2-2Z"/></svg>';
@@ -3862,6 +3890,8 @@
 
     if (isVideo) {
       img.classList.add("hidden");
+      vid.pause();
+      vid.preload = "metadata";
       vid.src = state.createPreviewUrl;
       vid.classList.remove("hidden");
       $("#filter-strip").classList.add("hidden");
