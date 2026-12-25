@@ -5799,3 +5799,100 @@ button:active, .btn:active, .chat-tool-btn:active, .chat-send-btn:active { trans
   border-color: rgba(255,255,255,.9);
   box-shadow: 0 0 0 3px rgba(232,121,169,.25), 0 6px 22px rgba(232,121,169,.35);
 }
+
+
+/* iOS 26 liquid-glass treatment for navigation, back, close and arrow controls. */
+.icon-btn,
+.camera-top-btn,
+.camera-bottom-switch-btn,
+.chat-image-viewer-back,
+.chat-mobile-header button,
+.chat-camera-top button,
+.modal-float-close,
+.preview-clear-btn,
+#story-viewers-close,
+.drawer-header-actions button,
+.story-nav-btn,
+.story-prev,
+.story-next,
+.carousel-arrow,
+.slider-arrow,
+button[aria-label*="back" i],
+button[aria-label*="close" i],
+button[aria-label*="previous" i],
+button[aria-label*="next" i],
+button[aria-label*="orqaga" i],
+button[aria-label*="yopish" i] {
+  border: 1px solid rgba(255,255,255,.34);
+  background: linear-gradient(145deg, rgba(255,255,255,.30), rgba(255,255,255,.10));
+  color: inherit;
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow:
+    0 8px 24px rgba(0,0,0,.12),
+    inset 0 1px 0 rgba(255,255,255,.48),
+    inset 0 -1px 0 rgba(255,255,255,.10);
+  transition: transform .24s cubic-bezier(.2,.8,.2,1),
+    background .24s ease, border-color .24s ease, box-shadow .24s ease;
+}
+.icon-btn:hover,
+.camera-top-btn:hover,
+.camera-bottom-switch-btn:hover,
+.chat-image-viewer-back:hover,
+.chat-mobile-header button:hover,
+.chat-camera-top button:hover,
+.modal-float-close:hover,
+.preview-clear-btn:hover,
+#story-viewers-close:hover,
+.drawer-header-actions button:hover,
+.story-nav-btn:hover,
+.story-prev:hover,
+.story-next:hover,
+.carousel-arrow:hover,
+.slider-arrow:hover,
+button[aria-label*="back" i]:hover,
+button[aria-label*="close" i]:hover,
+button[aria-label*="previous" i]:hover,
+button[aria-label*="next" i]:hover,
+button[aria-label*="orqaga" i]:hover,
+button[aria-label*="yopish" i]:hover {
+  background: linear-gradient(145deg, rgba(255,255,255,.44), rgba(255,255,255,.17));
+  border-color: rgba(255,255,255,.56);
+  box-shadow: 0 10px 28px rgba(0,0,0,.17), inset 0 1px 0 rgba(255,255,255,.62);
+}
+.icon-btn:active,
+.camera-top-btn:active,
+.camera-bottom-switch-btn:active,
+.chat-image-viewer-back:active,
+.chat-mobile-header button:active,
+.chat-camera-top button:active,
+.modal-float-close:active,
+.preview-clear-btn:active,
+#story-viewers-close:active,
+.drawer-header-actions button:active,
+.story-nav-btn:active,
+.story-prev:active,
+.story-next:active,
+.carousel-arrow:active,
+.slider-arrow:active {
+  transform: scale(.91);
+}
+[data-theme="dark"] .icon-btn,
+[data-theme="dark"] .camera-top-btn,
+[data-theme="dark"] .camera-bottom-switch-btn,
+[data-theme="dark"] .chat-image-viewer-back,
+[data-theme="dark"] .chat-mobile-header button,
+[data-theme="dark"] .chat-camera-top button,
+[data-theme="dark"] .modal-float-close,
+[data-theme="dark"] .preview-clear-btn,
+[data-theme="dark"] #story-viewers-close,
+[data-theme="dark"] .drawer-header-actions button,
+[data-theme="dark"] .story-nav-btn,
+[data-theme="dark"] .story-prev,
+[data-theme="dark"] .story-next,
+[data-theme="dark"] .carousel-arrow,
+[data-theme="dark"] .slider-arrow {
+  border-color: rgba(255,255,255,.20);
+  background: linear-gradient(145deg, rgba(255,255,255,.20), rgba(255,255,255,.055));
+  box-shadow: 0 8px 24px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.24);
+}
