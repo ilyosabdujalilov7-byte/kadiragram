@@ -6813,3 +6813,14 @@ button[aria-label*="orqaga" i]:hover {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+
+/* Clean icon-only share actions: remove the old button borders and circles. */
+.share-sheet-actions{border-top:0 !important}
+.share-sheet-actions button,.share-sheet-actions button:focus,.share-sheet-actions button:hover,.share-sheet-actions button:active{border:0 !important;outline:0;box-shadow:none !important;background:transparent !important}
+.share-sheet-actions .share-sheet-icon{width:auto;height:auto;min-width:0;min-height:0;padding:0;border:0 !important;border-radius:0;background:transparent !important;box-shadow:none !important;color:inherit;font-size:32px;line-height:1}
+.share-sheet-actions .share-sheet-icon.meta{background:transparent !important;color:inherit;font-size:36px}
+.share-sheet-actions .share-brand-glyph{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#3b82f6,#7c3aed) !important;color:#fff;font-size:23px;font-weight:800}
+.share-sheet-actions button:focus-visible .share-sheet-icon{filter:drop-shadow(0 0 5px rgba(120,170,255,.65))}
+.brand-logo.desktop-brand-logo{border:0;padding:0;cursor:pointer;font:inherit}
+.brand-logo.desktop-brand-logo:focus-visible{outline:2px solid var(--primary);outline-offset:4px}
