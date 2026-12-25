@@ -4119,7 +4119,10 @@
     const isOwnStory = Number(group.user.id) === Number(state.user?.id);
     const viewsButton = $("#story-views");
     viewsButton.disabled = !isOwnStory;
-    viewsButton.innerHTML = `<span class="inline-icon">${ICONS.eye}</span>${story.views_count} marta ko'rildi${isOwnStory ? ` · <span class="inline-icon">${ICONS.arrowUp}</span> Yuqoriga suring` : ""}`;
+    viewsButton.classList.toggle("hidden", !isOwnStory);
+    viewsButton.innerHTML = isOwnStory
+      ? `<span class="inline-icon">${ICONS.eye}</span>${Number(story.views_count || 0)} marta ko'rildi · <span class="inline-icon">${ICONS.arrowUp}</span> Yuqoriga suring`
+      : "";
     const storyLikeButton = $("#story-like-btn");
     storyLikeButton.classList.toggle("hidden", isOwnStory);
     storyLikeButton.classList.toggle("liked", Boolean(story.is_liked));
@@ -4132,7 +4135,10 @@
         story.views_count = res.views_count;
         group.has_unseen = group.stories.some((s) => !s.is_viewed);
         if (state.storyGroups[sv.groupIndex]?.stories[sv.storyIndex]?.id === story.id) {
-          viewsButton.innerHTML = `<span class="inline-icon">${ICONS.eye}</span>${res.views_count} marta ko'rildi${isOwnStory ? ` · <span class="inline-icon">${ICONS.arrowUp}</span> Yuqoriga suring` : ""}`;
+          if (isOwnStory && Number.isFinite(Number(res.views_count))) {
+            story.views_count = Number(res.views_count);
+            viewsButton.innerHTML = `<span class="inline-icon">${ICONS.eye}</span>${story.views_count} marta ko'rildi · <span class="inline-icon">${ICONS.arrowUp}</span> Yuqoriga suring`;
+          }
           renderStoriesBar();
         }
       })
