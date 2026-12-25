@@ -2517,6 +2517,17 @@
     if (String(body || "") === "__KADIRAGRAM_DELETED__") {
       return '<span class="chat-message-deleted">Bu xabar hammadan o‘chirildi</span>';
     }
+    const sharedReel = String(body || "").match(/^__KADIRAGRAM_REEL__:(\\d+):(.+)$/s);
+    if (sharedReel) {
+      const reelId = Number(sharedReel[1]);
+      const mediaUrl = safeUrl(sharedReel[2]);
+      if (!mediaUrl || !Number.isInteger(reelId) || reelId <= 0) return '<span class="chat-message-deleted">Reels havolasi yaroqsiz</span>';
+      const mediaType = /\\.(jpg|jpeg|png|webp|gif)(?:[?#]|$)/i.test(mediaUrl) ? "image" : "video";
+      const preview = mediaType === "image"
+        ? `<img class="chat-reel-preview-media" src="${esc(mediaUrl)}" alt="Reels rasmi" loading="lazy" />`
+        : `<video class="chat-reel-preview-media" src="${esc(mediaUrl)}" controls playsinline preload="metadata"></video>`;
+      return `<a class="chat-reel-preview" href="/?reel=${reelId}" aria-label="Reelsni Kadiragramda ochish">${preview}<span class="chat-reel-preview-caption"><strong>Kadiragram Reels</strong><span>Reelsni ko‘rish ↗</span></span></a>`;
+    }
     const media = String(body || "").match(/^__KADIRAGRAM_MEDIA__:(image|video|audio):(.+)$/);
     if (media) {
       const kind = media[1];
@@ -2644,11 +2655,13 @@
     button.disabled = true;
     const originalText = button.textContent;
     button.textContent = "Yuborilmoqda...";
-    const label = shared.type === "reel" ? "🎬 Reelni ko‘ring:" : "🖼️ Postni ko‘ring:";
+    const messageBody = shared.type === "reel"
+      ? `__KADIRAGRAM_REEL__:${shared.id}:${shared.mediaUrl}`
+      : `🖼️ Postni ko‘ring: ${shared.url}`;
     try {
       await api(`/api/messages/${recipientId}`, {
         method: "POST",
-        body: { body: `${label} ${shared.url}` },
+        body: { body: messageBody },
       });
       button.textContent = "Yuborildi";
       button.classList.add("is-sent");
@@ -2667,13 +2680,15 @@
     const original = button.textContent;
     button.textContent = "Yuborilmoqda...";
     const shared = state.shareContent;
-    const label = shared.type === "reel" ? "🎬 Reelni ko‘ring:" : "🖼️ Postni ko‘ring:";
+    const messageBody = shared.type === "reel"
+      ? `__KADIRAGRAM_REEL__:${shared.id}:${shared.mediaUrl}`
+      : `🖼️ Postni ko‘ring: ${shared.url}`;
     const failures = [];
     for (const recipientId of ids) {
       try {
         await api(`/api/messages/${recipientId}`, {
           method: "POST",
-          body: { body: `${label} ${shared.url}` },
+          body: { body: messageBody },
         });
       } catch (error) {
         failures.push(error?.message || String(recipientId));
@@ -4812,12 +4827,14 @@
           }
         }
       } else if (action === "copy-reel-media-link") {
-        const mediaPath = String(state.shareContent?.mediaUrl || "").split("?")[0];
-        if (!mediaPath || !/\.(mp4|webm|mov|m4v)$/i.test(mediaPath)) {
+        const mediaPath = String(state.shareContent?.mediaUrl || "").trim();
+        const cleanMediaUrl = safeUrl(mediaPath);
+        if (!cleanMediaUrl || !/\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(cleanMediaUrl)) {
           showToast("Video uchun to'g'ridan-to'g'ri havola topilmadi", "alert");
         } else {
           try {
-            const directVideoUrl = new URL(mediaPath, location.origin).href;
+            // Keep signed media_token query parameters required for private reel access.
+            const directVideoUrl = new URL(cleanMediaUrl, location.origin).href;
             await navigator.clipboard.writeText(directVideoUrl);
             triggerSeasonalSnow();
             showToast("Video yuklab olish havolasi nusxalandi", "check");
