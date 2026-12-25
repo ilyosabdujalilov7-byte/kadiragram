@@ -1174,7 +1174,7 @@
       }
       call.offerSent = true;
       for (const queuedCandidate of call.localIceQueue.splice(0)) sendCallSignal(queuedCandidate);
-      void createCallHistoryMessage(call);
+      call.historyCreatePromise = createCallHistoryMessage(call);
       updateCallStatus("Chaqirilmoqda…");
       startCallTone("outgoing");
     } catch (error) {
@@ -1380,6 +1380,8 @@
     if (!call || !call.isInitiator || call.historyLogged || !call.peerId || !state.token) return;
     call.historyLogged = true;
     try {
+      if (call.historyCreatePromise) await call.historyCreatePromise;
+      const hadHistoryMessage = Boolean(call.historyMessageId);
       const body = { body: callHistoryBody(call) };
       let result;
       if (call.historyMessageId) {
@@ -1387,10 +1389,9 @@
       } else if (call.offerSent) {
         result = await api(`/api/messages/${Number(call.peerId)}`, { method: "POST", body });
       }
-      if (Number(state.activeChatUserId) === Number(call.peerId) && result?.message) {
-        appendChatMessage(result.message);
-      } else if (call.historyMessageId && Number(state.activeChatUserId) === Number(call.peerId)) {
-        loadChatThread(Number(call.peerId));
+      if (Number(state.activeChatUserId) === Number(call.peerId)) {
+        if (hadHistoryMessage) loadChatThread(Number(call.peerId));
+        else if (result?.message) appendChatMessage(result.message);
       }
       loadChatConversations();
     } catch (error) {
