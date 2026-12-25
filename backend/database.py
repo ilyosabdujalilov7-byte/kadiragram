@@ -345,6 +345,16 @@ SCHEMA = """
                 CHECK (user_id <> other_user_id)
             );
 
+            CREATE TABLE IF NOT EXISTS message_reactions (
+                message_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                emoji TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (message_id, user_id),
+                FOREIGN KEY (message_id) REFERENCES direct_messages(id) ON DELETE CASCADE,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
             CREATE TABLE IF NOT EXISTS app_migrations (
                 version TEXT PRIMARY KEY,
                 applied_at TEXT NOT NULL
@@ -393,6 +403,7 @@ def _init_postgres() -> None:
         pg.execute("ALTER TABLE direct_messages ADD COLUMN IF NOT EXISTS deleted_for_everyone INTEGER NOT NULL DEFAULT 0")
         pg.execute("CREATE TABLE IF NOT EXISTS chat_hidden (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, other_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, hidden_after_message_id INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, PRIMARY KEY (user_id, other_user_id), CHECK (user_id <> other_user_id))")
         pg.execute("CREATE INDEX IF NOT EXISTS idx_chat_hidden_user ON chat_hidden(user_id, other_user_id, hidden_after_message_id)")
+        pg.execute("CREATE TABLE IF NOT EXISTS message_reactions (message_id INTEGER NOT NULL REFERENCES direct_messages(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, emoji TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (message_id, user_id))")
         pg.execute("ALTER TABLE reel_views ADD COLUMN IF NOT EXISTS watch_count INTEGER NOT NULL DEFAULT 1")
         pg.execute("CREATE TABLE IF NOT EXISTS blocked_users (blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at TEXT NOT NULL, PRIMARY KEY (blocker_id, blocked_id), CHECK (blocker_id <> blocked_id))")
 
@@ -422,6 +433,7 @@ def _init_sqlite() -> None:
             conn.execute("ALTER TABLE direct_messages ADD COLUMN deleted_for_everyone INTEGER NOT NULL DEFAULT 0")
         conn.execute("CREATE TABLE IF NOT EXISTS chat_hidden (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, other_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, hidden_after_message_id INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, PRIMARY KEY (user_id, other_user_id), CHECK (user_id <> other_user_id))")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_chat_hidden_user ON chat_hidden(user_id, other_user_id, hidden_after_message_id)")
+        conn.execute("CREATE TABLE IF NOT EXISTS message_reactions (message_id INTEGER NOT NULL REFERENCES direct_messages(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, emoji TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (message_id, user_id))")
         view_columns = {row["name"] for row in conn.execute("PRAGMA table_info(reel_views)")}
         if "watch_count" not in view_columns:
             conn.execute("ALTER TABLE reel_views ADD COLUMN watch_count INTEGER NOT NULL DEFAULT 1")
