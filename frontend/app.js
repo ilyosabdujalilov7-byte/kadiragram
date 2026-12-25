@@ -1954,7 +1954,9 @@
   function openShareModal(type, contentId) {
     const isReel = type === "reel";
     const url = `${location.origin}/?${isReel ? "reel" : "post"}=${encodeURIComponent(contentId)}`;
-    state.shareContent = { type: isReel ? "reel" : "post", id: Number(contentId), url };
+    const reel = isReel ? state.reels.find((item) => Number(item.id) === Number(contentId)) : null;
+    state.shareContent = { type: isReel ? "reel" : "post", id: Number(contentId), url, mediaUrl: reel?.media_url || "", mediaType: reel?.media_type || "video" };
+    $("#share-modal").classList.toggle("share-reel-mode", isReel);
     $("#share-modal-title").textContent = isReel ? "Reelni yuborish" : "Postni yuborish";
     $("#share-modal-preview").innerHTML = `
       <span class="share-preview-type">${isReel ? "REELS" : "POST"}</span>
@@ -5024,6 +5026,40 @@
             showToast("Havolani nusxalash imkoni bo'lmadi", "alert");
           }
         }
+      } else if (action === "share-sheet-send") {
+        const shared = state.shareContent;
+        if (shared && navigator.share) {
+          try { await navigator.share({ title: "Kadiragram", text: "Mana shu videoni ko‘ring!", url: shared.url }); }
+          catch (err) { if (err?.name !== "AbortError") showToast("Ulashib bo‘lmadi", "alert"); }
+        } else if (shared?.url) {
+          try { await navigator.clipboard.writeText(shared.url); showToast("Havola nusxalandi", "check"); }
+          catch (_) { showToast("Havolani nusxalash imkoni bo‘lmadi", "alert"); }
+        }
+      } else if (action === "share-sheet-meta") {
+        window.open("https://www.meta.ai/", "_blank", "noopener,noreferrer");
+      } else if (action === "share-sheet-download") {
+        const shared = state.shareContent;
+        if (!shared?.mediaUrl) { showToast("Video topilmadi", "alert"); return; }
+        try {
+          const response = await fetch(safeUrl(shared.mediaUrl));
+          if (!response.ok) throw new Error("Videoni yuklab bo‘lmadi");
+          const blob = await response.blob(); const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement("a"); link.href = objectUrl; link.download = "kadiragram-reel-" + shared.id + ".mp4";
+          document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+          showToast("Yuklash boshlandi", "check");
+        } catch (err) { showToast(err.message || "Yuklab bo‘lmadi", "alert"); }
+      } else if (action === "share-sheet-story") {
+        const shared = state.shareContent;
+        if (!shared?.mediaUrl || shared.type !== "reel") { showToast("Bu videoni hikoyaga qo‘shib bo‘lmadi", "alert"); return; }
+        try {
+          const response = await fetch(safeUrl(shared.mediaUrl)); if (!response.ok) throw new Error("Videoni olish imkoni bo‘lmadi");
+          const blob = await response.blob(); if (blob.size > 45 * 1024 * 1024) throw new Error("Video 45 MB dan katta. Uni alohida yuklang.");
+          const file = new File([blob], "kadiragram-reel-" + shared.id + ".mp4", { type: blob.type || "video/mp4" });
+          closeModal("share-modal"); openCreateModal("story");
+          const transfer = new DataTransfer(); transfer.items.add(file); $("#create-file-input").files = transfer.files;
+          $("#create-file-input").dispatchEvent(new Event("change", { bubbles: true }));
+          showToast("Video hikoya sifatida tayyor. Joylash tugmasini bosing.", "check");
+        } catch (err) { showToast(err.message || "Hikoyaga qo‘shib bo‘lmadi", "alert"); }
       } else if (action === "share-to-user") {
         await sendSharedContent(actionEl.getAttribute("data-user-id"), actionEl);
       } else if (action === "delete-post") {
