@@ -3664,15 +3664,52 @@
   }
 
   function bindEvents() {
-    // Critical profile and comment controls are registered first in capture phase.
-    // This keeps them working even if a later optional feature binding fails.
+    // Route high-priority controls by their own nearest action before any
+    // ancestor action can accidentally consume the click (nested/overlapping DOM).
     document.addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target : event.target?.parentElement;
-      const editButton = target?.closest("#open-edit-profile-btn, [data-action='open-edit-profile'], [data-action='settings-edit-profile']");
-      if (!editButton) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      openEditProfileModal();
+      if (!target) return;
+
+      const sharePost = target.closest("button[data-action='share-post']");
+      if (sharePost) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        openShareModal("post", Number(sharePost.getAttribute("data-post-id")));
+        return;
+      }
+
+      const shareReel = target.closest("button[data-action='share-reel']");
+      if (shareReel) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        openShareModal("reel", Number(shareReel.getAttribute("data-reel-id")));
+        return;
+      }
+
+      const reelComments = target.closest("button[data-action='reel-comments']");
+      if (reelComments) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        openReelComments(Number(reelComments.getAttribute("data-reel-id")));
+        return;
+      }
+
+      const createReel = target.closest("#add-reel-btn, #empty-add-reel-btn, button[data-action='open-create-reel'], [data-quick-create='reel']");
+      if (createReel) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        openCreateModal("reel");
+        return;
+      }
+
+      const openPost = target.closest("button[data-action='open-post']");
+      if (openPost) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        openPostModal(Number(openPost.getAttribute("data-post-id")));
+        return;
+      }
+
+      const editButton = target.closest("#open-edit-profile-btn, button[data-action='open-edit-profile'], button[data-action='settings-edit-profile']");
+      if (editButton) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        openEditProfileModal();
+      }
     }, true);
 
     // Stable profile and comment handlers are registered before optional feature bindings.
