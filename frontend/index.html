@@ -586,7 +586,7 @@
     </header>
 
     <aside class="sidebar">
-      <div class="sidebar-brand"><button type="button" class="brand-logo desktop-brand-logo" data-action="snow-logo" aria-label="Kadiragram — qor effektini yoqish">K<span class="santa-hat" aria-hidden="true">🎅</span></button><span class="sidebar-brand-text">Kadiragram</span></div>
+      <div class="sidebar-brand"><span class="brand-logo desktop-brand-logo" aria-hidden="true">K<span class="santa-hat" aria-hidden="true">🎅</span></span><span class="sidebar-brand-text">Kadiragram</span></div>
       <nav class="sidebar-nav">
         <button type="button" class="nav-item active" data-nav="home"><span class="nav-svg" data-icon="home"></span><span class="nav-label">Asosiy</span></button>
         <button type="button" class="nav-item" data-nav="search"><span class="nav-svg" data-icon="search"></span><span class="nav-label">Qidiruv</span></button>
@@ -836,7 +836,6 @@
       <div class="share-search-wrap"><input id="share-user-search" type="search" placeholder="Odamlarni qidirish..." autocomplete="off" /></div>
       <div id="share-user-list" class="share-user-list"><div class="drawer-empty">Foydalanuvchilar yuklanmoqda...</div></div>      <div class="share-sheet-actions">
         <button type="button" data-action="copy-share-link" aria-label="Video havolasini nusxalash" title="Video havolasini nusxalash"><span class="share-sheet-icon copy-link-glyph" aria-hidden="true">⧉</span><span>Nusxalash</span></button>
-        <button type="button" data-action="snow-logo" aria-label="Kadiragram qor effekti" title="Kadiragram"><span class="share-sheet-icon share-brand-glyph" aria-hidden="true">K</span><span>Kadiragram</span></button>
         <button type="button" data-action="share-sheet-story"><span class="share-sheet-icon">＋</span><span>Hikoyaga qo‘shish</span></button>
         <button type="button" data-action="share-sheet-meta"><span class="share-sheet-icon meta">✿</span><span>Meta AI</span></button>
         <button type="button" data-action="share-sheet-send"><span class="share-sheet-icon">↥</span><span>Ulashish</span></button>
@@ -847,7 +846,7 @@
     </div>
   <div id="story-modal" class="story-modal hidden"><div id="story-frame" class="story-frame"><div id="story-progress" class="story-progress"></div><header class="story-header"><div id="story-author-info" class="story-author-info"></div><div class="story-controls"><button id="story-pause-btn" type="button" class="story-icon-btn" aria-label="Pauza"></button><button id="story-mute-btn" type="button" class="story-icon-btn hidden" aria-label="Ovoz"></button><button id="story-delete-btn" type="button" class="story-icon-btn hidden" aria-label="O'chirish"><span class="nav-svg" data-icon="trash"></span></button><button id="story-close-btn" type="button" class="story-icon-btn" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div></header><button id="story-prev" type="button" class="story-nav-zone prev" aria-label="Oldingi hikoya"></button><button id="story-next" type="button" class="story-nav-zone next" aria-label="Keyingi hikoya"></button><img id="story-img" class="story-img hidden" alt="Hikoya" /><video id="story-video" class="story-video hidden" playsinline></video><div id="story-text-overlay" class="story-text-overlay hidden"></div><div id="story-caption" class="story-caption hidden"></div><footer class="story-footer"><button id="story-views" type="button" class="story-views-btn"></button><button id="story-like-btn" type="button" class="story-like-btn hidden" aria-label="Hikoyaga like"></button></footer><div id="story-viewers-panel" class="story-viewers-panel hidden"><div class="story-viewers-header"><strong>Hikoya faolligi</strong><button id="story-viewers-close" type="button" class="icon-btn" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div><div class="story-activity-section"><strong>Ko'rganlar</strong><div id="story-viewers-list" class="story-viewers-list"></div></div></div></div></div>
 
-  <script src="app.js?v=20261226-34"></script>
+  <script src="app.js?v=20261226-35"></script>
   <script>
   (() => {
     const API = /^55\d\d$/.test(location.port) ? "https://kadiragram.onrender.com" : location.origin;
