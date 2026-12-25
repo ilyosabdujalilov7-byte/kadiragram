@@ -863,10 +863,16 @@ async def get_messages(other_user_id: int, current_user: dict = Depends(get_curr
             (other_user_id, me),
         ).fetchall()
         unread_ids = [int(row["id"]) for row in unread_rows]
-        conn.execute("UPDATE direct_messages SET is_read = 1 WHERE sender_id = ? AND recipient_id = ?", (other_user_id, me))
+        read_at = utc_now_iso() if unread_ids else None
+        if unread_ids:
+            placeholders = ",".join("?" for _ in unread_ids)
+            conn.execute(
+                f"UPDATE direct_messages SET is_read = 1, read_at = ? WHERE id IN ({placeholders})",
+                (read_at, *unread_ids),
+            )
         rows = conn.execute(
             """
-            SELECT id, sender_id, recipient_id, body, created_at, is_read
+            SELECT id, sender_id, recipient_id, body, created_at, is_read, read_at
             FROM direct_messages
             WHERE (sender_id = ? AND recipient_id = ?)
                OR (sender_id = ? AND recipient_id = ?)
@@ -875,7 +881,7 @@ async def get_messages(other_user_id: int, current_user: dict = Depends(get_curr
             (me, other_user_id, other_user_id, me),
         ).fetchall()
     if unread_ids:
-        await ws_manager.send_to_user(other_user_id, {"type": "dm_read", "reader_id": me, "message_ids": unread_ids})
+        await ws_manager.send_to_user(other_user_id, {"type": "dm_read", "reader_id": me, "message_ids": unread_ids, "read_at": read_at})
     user = dict(user_row)
     user["is_verified"] = bool(user.get("is_verified"))
     user["is_online"] = int(user["id"]) in ws_manager.online_user_ids()
