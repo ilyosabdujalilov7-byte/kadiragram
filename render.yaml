@@ -22,7 +22,5 @@ services:
 
 databases:
   - name: kadiragram-db
-    databaseName: kadiragram
-    user: kadiragram
     plan: 0.1c-256mb
     diskSizeGB: 5
