@@ -1628,7 +1628,7 @@
       const url = esc(media[2]);
       if (kind === "image") return `<a class="chat-media-image-link" href="${url}" target="_blank" rel="noopener noreferrer"><img class="chat-media-image" src="${url}" alt="Yuborilgan rasm" loading="lazy" /></a>`;
       if (kind === "video") return `<video class="chat-media-video" src="${url}" controls playsinline preload="metadata"></video>`;
-      return `<div class="chat-audio-wrap"><div class="chat-audio-duration">0:00</div><audio class="chat-media-audio" src="${url}" controls preload="metadata"></audio></div>`;
+      return `<div class="chat-audio-wrap"><span class="chat-audio-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4M22 11v2"/></svg></span><div class="chat-audio-player"><span class="chat-audio-label">Ovozli xabar</span><audio class="chat-media-audio" src="${url}" controls preload="metadata"></audio><span class="chat-audio-duration">0:00</span></div></div>`;
     }
     return esc(body).replace(/(https?:\/\/[^\s<]+)/g, (url) =>
       `<a class="chat-share-link" href="${url}" rel="noopener noreferrer">${url}</a>`,
