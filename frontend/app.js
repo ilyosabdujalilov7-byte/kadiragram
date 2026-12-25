@@ -2899,6 +2899,7 @@
     let chatRecorder = null;
     let chatRecorderStream = null;
     let chatAudioChunks = [];
+    let chatCancelRecording = false;
     $("#chat-voice-btn")?.addEventListener("click", async () => {
       if (chatRecorder && chatRecorder.state === "recording") {
         chatRecorder.stop();
@@ -2920,6 +2921,7 @@
           chatRecorderStream = null;
           $("#chat-recording-status")?.classList.add("hidden");
           $("#chat-voice-btn")?.classList.remove("recording");
+          if (chatCancelRecording) { chatCancelRecording = false; chatAudioChunks = []; return; }
           if (!chatAudioChunks.length) return;
           const mime = chatRecorder?.mimeType || "audio/webm";
           const ext = mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "m4a" : "webm";
@@ -2939,13 +2941,7 @@
     });
     $("#chat-record-cancel")?.addEventListener("click", () => {
       if (chatRecorder?.state === "recording") {
-        chatRecorder.onstop = () => {
-          chatRecorderStream?.getTracks().forEach((track) => track.stop());
-          chatRecorderStream = null;
-          chatAudioChunks = [];
-          $("#chat-recording-status")?.classList.add("hidden");
-          $("#chat-voice-btn")?.classList.remove("recording");
-        };
+        chatCancelRecording = true;
         chatRecorder.stop();
       }
     });
