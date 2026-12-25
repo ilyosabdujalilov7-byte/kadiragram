@@ -1371,7 +1371,7 @@ def list_reels(
     with get_db() as conn:
         history = conn.execute(
             """
-            SELECT r.caption, r.audio_name, 1 AS weight, rv.viewed_at AS happened_at
+            SELECT r.caption, r.audio_name, rv.watch_count AS weight, rv.viewed_at AS happened_at
             FROM reel_views rv JOIN reels r ON r.id = rv.reel_id
             WHERE rv.user_id = ?
             UNION ALL
@@ -1623,6 +1623,29 @@ def record_reel_view(reel_id: int, current_user: dict = Depends(get_current_user
             "SELECT views_count FROM reels WHERE id = ?", (reel_id,)
         ).fetchone()["views_count"]
     return {"views_count": views_count}
+
+@app.post("/api/reels/{reel_id}/watch")
+def record_reel_watch(reel_id: int, current_user: dict = Depends(get_current_user)):
+    """Count a meaningful playback session after the client has watched for several seconds."""
+    me = current_user["id"]
+    with get_db() as conn:
+        reel = conn.execute("SELECT id, user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
+        if not reel:
+            raise HTTPException(status_code=404, detail="Reel topilmadi.")
+        _require_user_content_access(conn, reel["user_id"], me)
+        conn.execute(
+            """INSERT INTO reel_views (user_id, reel_id, viewed_at, watch_count)
+               VALUES (?, ?, ?, 1)
+               ON CONFLICT(user_id, reel_id)
+               DO UPDATE SET viewed_at = excluded.viewed_at,
+                             watch_count = reel_views.watch_count + 1""",
+            (me, reel_id, utc_now_iso()),
+        )
+        count = conn.execute(
+            "SELECT watch_count FROM reel_views WHERE user_id = ? AND reel_id = ?",
+            (me, reel_id),
+        ).fetchone()["watch_count"]
+    return {"watch_count": count}
 
 
 @app.post("/api/reels/{reel_id}/like")
