@@ -6246,3 +6246,36 @@ button[aria-label="Kamerani yopish"]:active {
 body.seasonal-story-camera .seasonal-snow-layer {
   display: none !important;
 }
+
+
+/* Restore the original native Reels action-button appearance. */
+#app-view.reels-active #view-reels .reel-action-btn { width:auto; min-height:0; padding:4px; border:0; border-radius:0; background:transparent; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; color:#fff; font-size:.76rem; line-height:normal; text-shadow:0 1px 4px #000; gap:4px; }
+#app-view.reels-active #view-reels .reel-action-icon,#app-view.reels-active #view-reels .reel-action-icon svg { width:28px; height:28px; }
+#app-view.reels-active #view-reels .reel-action-btn.liked { color:#ff4268; border:0; background:transparent; }
+#app-view.reels-active #view-reels .reel-action-btn:active { transform:scale(.96); background:transparent; }
+
+/* Compact share sheet controls. */
+#share-modal.share-reel-mode .share-modal-card { height:min(560px,78vh); max-height:82vh; }
+#share-modal.share-reel-mode .share-person-row { flex-basis:72px; min-width:72px; gap:6px; }
+#share-modal.share-reel-mode .share-person-row .avatar { width:52px; height:52px; }
+#share-modal.share-reel-mode .share-person-info,#share-modal.share-reel-mode .share-person-info strong { max-width:72px; }
+#share-modal.share-reel-mode .share-send-btn { min-width:64px; min-height:28px; padding:4px 9px; font-size:.7rem; }
+#share-modal.share-reel-mode .share-sheet-actions { gap:7px; padding:10px 12px 4px; }
+#share-modal.share-reel-mode .share-sheet-actions button { flex-basis:68px; min-width:68px; gap:5px; font-size:.68rem; }
+#share-modal.share-reel-mode .share-sheet-icon { width:48px; height:48px; font-size:25px; }
+#share-modal.share-reel-mode .share-sheet-icon.meta { font-size:30px; }
+
+/* Instagram-style Story text overlay editor and viewer. */
+.story-text-preview,.story-text-overlay { position:absolute; z-index:6; left:50%; top:50%; max-width:86%; transform:translate(-50%,-50%); padding:5px 10px; color:#fff; font-weight:800; line-height:1.15; text-align:center; overflow-wrap:anywhere; pointer-events:none; text-shadow:0 2px 8px rgba(0,0,0,.75); }
+.story-text-preview[data-style="neon"],.story-text-overlay.story-text-neon { text-shadow:0 0 5px currentColor,0 0 13px currentColor,0 0 25px currentColor; }
+.story-text-preview[data-style="gradient"],.story-text-overlay.story-text-gradient { background:linear-gradient(90deg,#ff79b0,#ffd36b,#8fdcff); color:transparent !important; background-clip:text; -webkit-background-clip:text; filter:drop-shadow(0 2px 5px rgba(0,0,0,.65)); }
+.story-text-preview[data-style="bubble"],.story-text-overlay.story-text-bubble { padding:9px 16px; border-radius:16px; background:rgba(255,255,255,.9); color:#171717 !important; text-shadow:none; }
+.story-text-preview[data-style="type"],.story-text-overlay.story-text-type { font-family:Georgia,serif; font-weight:700; letter-spacing:.04em; }
+.story-text-editor { display:flex; flex-direction:column; gap:9px; padding:12px; border:1px solid var(--border); border-radius:14px; background:var(--surface-soft); }
+.story-text-editor input[type="text"] { width:100%; min-height:42px; padding:0 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font:inherit; }
+.story-text-options { display:flex; align-items:center; gap:10px; }
+.story-text-options select { flex:1; min-height:38px; padding:0 10px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); }
+.story-text-options input[type="color"] { width:42px; height:38px; padding:3px; border:1px solid var(--border); border-radius:9px; background:var(--surface); }
+.story-text-size-label { display:flex; justify-content:space-between; color:var(--text-muted); font-size:.82rem; }
+.story-text-editor input[type="range"] { width:100%; accent-color:var(--primary); }
+#story-frame { position:relative; }
