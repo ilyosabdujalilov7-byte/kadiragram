@@ -654,9 +654,26 @@
                 <button id="chat-send-btn" type="submit" class="chat-tool-btn chat-send-btn" aria-label="Xabar yuborish" title="Xabar yuborish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5.5 16-3.1-6.4L4 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m11.4 13.6 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
                 <button id="chat-voice-btn" type="button" class="chat-tool-btn" aria-label="Ovozli xabar yozish" title="Ovozli xabar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
                 <button id="chat-media-btn" type="button" class="chat-tool-btn" aria-label="Rasm yoki video yuborish" title="Rasm yoki video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="9" r="1.5" fill="currentColor"/><path d="m4.5 17 5-5 3.5 3 2.5-2 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <button id="chat-camera-open" type="button" class="chat-tool-btn" aria-label="Jonli video yozish" title="Jonli video yozish"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 10 5-3v10l-5-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
               </form>
               <div id="chat-media-selection" class="chat-media-selection hidden"></div>
               <div id="chat-recording-status" class="chat-recording-status hidden">● Ovoz yozilmoqda… <button id="chat-record-stop" type="button">Yuborish</button><button id="chat-record-cancel" type="button" aria-label="Bekor qilish">Bekor</button></div>
+              <div id="chat-camera-modal" class="chat-camera-modal hidden" role="dialog" aria-modal="true" aria-label="Jonli video yozish">
+                <div class="chat-camera-card">
+                  <div class="chat-camera-top"><strong>Jonli video</strong><button id="chat-camera-close" type="button" aria-label="Yopish">×</button></div>
+                  <div class="chat-camera-preview-wrap">
+                    <video id="chat-camera-preview" autoplay muted playsinline></video>
+                    <video id="chat-camera-playback" class="hidden" controls playsinline></video>
+                    <span id="chat-camera-countdown" class="chat-camera-countdown hidden">00:00</span>
+                  </div>
+                  <div class="chat-camera-controls">
+                    <button id="chat-camera-switch" type="button" class="chat-camera-side-btn" aria-label="Old kamera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3v12H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 3 4 6m0-3v3h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Old kamera</span></button>
+                    <button id="chat-camera-record" type="button" class="chat-camera-record-btn" aria-label="Video yozishni boshlash"><span></span></button>
+                    <button id="chat-camera-send" type="button" class="chat-camera-side-btn hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Yuborish</span></button>
+                    <button id="chat-camera-retake" type="button" class="chat-camera-side-btn hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.5M4 4v4.5h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Qayta olish</span></button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
