@@ -3783,6 +3783,14 @@
 
   function setCreateMode(mode) {
     state.createMode = mode;
+    const submitDock = $("#create-modal .create-submit-dock");
+    const submitButton = $("#create-submit-btn");
+    submitDock?.classList.remove("hidden");
+    if (submitButton) {
+      submitButton.hidden = false;
+      submitButton.disabled = false;
+      submitButton.style.removeProperty("display");
+    }
     document.body.classList.toggle("seasonal-story-camera", mode === "story");
     $$(".create-mode-tab").forEach((t) => t.classList.toggle("active", t.getAttribute("data-create-mode") === mode));
     const fileInput = $("#create-file-input");
@@ -3816,7 +3824,7 @@
       $("#location-field").classList.remove("hidden");
       $("#audio-field").classList.add("hidden");
       $("#caption-label").textContent = "Izoh";
-      $("#create-submit-btn").textContent = "Ulashish";
+      $("#create-submit-btn").textContent = "Post joylash";
     }
     $("#story-text-editor")?.classList.toggle("hidden", mode !== "story");
     $("#story-text-preview")?.classList.toggle("hidden", mode !== "story" || !state.createFile || !$("#story-text-input")?.value.trim());
