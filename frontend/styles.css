@@ -5310,3 +5310,24 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
   #camera-capture-panel.is-live .camera-shutter-row { min-height:112px; }
   #camera-capture-panel.is-live .camera-live-tools { bottom:226px; }
 }
+
+
+/* Live video camera for direct messages. */
+.chat-camera-modal { position:fixed; inset:0; z-index:150; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.94); }
+.chat-camera-modal.hidden { display:none !important; }
+.chat-camera-card { width:min(100%,520px); display:flex; flex-direction:column; gap:14px; color:#fff; }
+.chat-camera-top { display:flex; align-items:center; justify-content:space-between; padding:0 4px; font-size:1rem; }
+.chat-camera-top button { width:38px; height:38px; border:1px solid rgba(255,255,255,.18); border-radius:50%; background:rgba(255,255,255,.1); color:#fff; font-size:1.5rem; cursor:pointer; }
+.chat-camera-preview-wrap { position:relative; width:100%; aspect-ratio:3/4; max-height:70dvh; overflow:hidden; border-radius:22px; background:#08090d; }
+.chat-camera-preview-wrap video { width:100%; height:100%; object-fit:cover; }
+.chat-camera-preview-wrap video.hidden { display:none !important; }
+.chat-camera-countdown { position:absolute; top:14px; left:50%; transform:translateX(-50%); padding:6px 12px; border-radius:999px; background:rgba(0,0,0,.58); color:#fff; font-variant-numeric:tabular-nums; font-weight:700; }
+.chat-camera-controls { display:flex; align-items:center; justify-content:space-around; gap:14px; min-height:68px; }
+.chat-camera-side-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-width:76px; border:0; background:transparent; color:#fff; font:inherit; font-size:.75rem; cursor:pointer; }
+.chat-camera-side-btn svg { width:25px; height:25px; }
+.chat-camera-side-btn.hidden { display:none !important; }
+.chat-camera-record-btn { display:grid; place-items:center; width:62px; height:62px; border:3px solid #fff; border-radius:50%; background:transparent; cursor:pointer; }
+.chat-camera-record-btn span { width:44px; height:44px; border-radius:50%; background:#ef4444; transition:border-radius .15s ease, transform .15s ease; }
+.chat-camera-record-btn.is-recording span { border-radius:9px; transform:scale(.72); }
+.chat-camera-record-btn.hidden { display:none !important; }
+@media(max-width:520px) { .chat-camera-modal { padding:env(safe-area-inset-top) 12px calc(12px + env(safe-area-inset-bottom)); } .chat-camera-preview-wrap { aspect-ratio:3/4; max-height:calc(100dvh - 150px); } }
