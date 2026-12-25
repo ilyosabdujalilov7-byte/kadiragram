@@ -997,6 +997,12 @@
       }
       return;
     }
+    if (msg.type === "dm_reaction_changed") {
+      if (state.currentView === "chat" && Number(state.activeChatUserId) === Number(msg.other_user_id)) {
+        loadChatThread(Number(msg.other_user_id));
+      }
+      return;
+    }
     if (["dm_message_changed", "dm_message_deleted", "dm_message_hidden", "dm_chat_hidden"].includes(msg.type)) {
       const otherId = Number(msg.other_user_id);
       if (state.currentView === "chat" && Number(state.activeChatUserId) === otherId) {
@@ -2023,11 +2029,16 @@
     const mediaMessage = String(message.body || "").startsWith("__KADIRAGRAM_MEDIA__:");
     const deleted = Boolean(message.deleted_for_everyone) || message.body === "__KADIRAGRAM_DELETED__";
     const edited = Boolean(message.edited_at);
+    const reactions = Array.isArray(message.reactions) ? message.reactions : [];
+    const reactionHtml = reactions.length ? `<div class="chat-message-reactions">${reactions.map((item) =>
+      `<button type="button" class="chat-reaction-chip ${item.reacted_by_me ? "selected" : ""}" data-reaction-emoji="${esc(item.emoji)}" aria-label="Reaksiya ${esc(item.emoji)}">${esc(item.emoji)}<small>${Number(item.count) > 1 ? Number(item.count) : ""}</small></button>`
+    ).join("")}</div>` : "";
     return `
       <div class="chat-message-row ${mine ? "mine" : "theirs"}" data-message-id="${message.id}" data-created-at="${esc(message.created_at)}" data-message-body="${esc(message.body || "")}" data-message-media="${mediaMessage ? "1" : "0"}" data-message-deleted="${deleted ? "1" : "0"}">
         <div class="chat-message-bubble">
           <div class="chat-message-text">${renderChatMessageBody(message.body, Boolean(message.is_read))}</div>
           <div class="chat-message-meta">${timeAgo(message.created_at)}${edited ? " · tahrirlangan" : ""}${mine && message.is_read ? ` · ${esc(readReceiptLabel(message.read_at))} · ${esc(formatReadAt(message.read_at))}` : ""}</div>
+          ${reactionHtml}
         </div>
       </div>
     `;
@@ -3669,21 +3680,89 @@
       ], x, y);
     }
 
+    const QUICK_REACTIONS = ["❤️", "😂", "😮", "😢", "🔥", "👍"];
+    const ALL_REACTIONS = ["❤️", "😂", "😮", "😢", "🔥", "👍", "👎", "🥰", "🎉", "🙏", "😍", "👏"];
+    let focusedMessageRow = null;
+    function closeMessageFocus() {
+      document.querySelector(".chat-message-focus-layer")?.remove();
+      document.querySelectorAll(".chat-message-row.is-focused").forEach((node) => node.classList.remove("is-focused"));
+      focusedMessageRow = null;
+    }
+    async function reactToChatMessage(row, emoji) {
+      if (!row || row.dataset.messageDeleted === "1") return;
+      try {
+        await api(`/api/messages/${row.dataset.messageId}/reaction`, { method: "POST", body: { emoji } });
+        const data = await api(`/api/messages/${state.activeChatUserId}`);
+        const message = (data.messages || []).find((item) => Number(item.id) === Number(row.dataset.messageId));
+        if (message) {
+          const fresh = document.createElement("div");
+          fresh.innerHTML = renderChatMessage(message);
+          row.replaceWith(fresh.firstElementChild);
+        }
+      } catch (err) { showToast(err.message, "alert"); }
+    }
     function openMessageMenu(row, x, y) {
-      if (!row || !row.classList.contains("mine")) return;
+      if (!row) return;
+      closeMessageFocus();
+      closeChatContextMenu();
+      focusedMessageRow = row;
       suppressChatOpenUntil = Date.now() + 900;
-      const items = [];
-      if (row.dataset.messageMedia !== "1" && row.dataset.messageDeleted !== "1") {
-        items.push({ label: "Tahrirlash", icon: editMenuIcon, run: () => editChatMessage(row) });
+      row.classList.add("is-focused");
+      const layer = document.createElement("div");
+      layer.className = "chat-message-focus-layer";
+      const reactionBar = document.createElement("div");
+      reactionBar.className = "chat-focus-reactions";
+      reactionBar.innerHTML = QUICK_REACTIONS.map((emoji) => `<button type="button" data-focus-emoji="${emoji}" aria-label="${emoji}">${emoji}</button>`).join("") +
+        '<button type="button" class="chat-focus-more" data-focus-more aria-label="Boshqa reaksiyalar">+</button>';
+      const actionBar = document.createElement("div");
+      actionBar.className = "chat-focus-actions";
+      const mine = row.classList.contains("mine");
+      const actions = [];
+      if (mine && row.dataset.messageMedia !== "1" && row.dataset.messageDeleted !== "1") {
+        actions.push(`<button type="button" data-focus-action="edit">${editMenuIcon}<span>Tahrirlash</span></button>`);
       }
-      items.push({
-        label: "O'chirish", icon: trashMenuIcon, danger: true,
-        run: () => showChatContextMenu([
-          { label: "Faqat mendan o'chirish", icon: trashMenuIcon, danger: true, run: () => deleteChatMessage(row, "me") },
-          { label: "Hammadan o'chirish", icon: trashMenuIcon, danger: true, run: () => deleteChatMessage(row, "everyone") },
-        ], x, y),
+      actions.push(`<button type="button" class="danger" data-focus-action="delete-me">${trashMenuIcon}<span>Faqat mendan o'chirish</span></button>`);
+      if (mine) actions.push(`<button type="button" class="danger" data-focus-action="delete-all">${trashMenuIcon}<span>Hammadan o'chirish</span></button>`);
+      actionBar.innerHTML = actions.join("");
+      layer.append(reactionBar, actionBar);
+      document.body.appendChild(layer);
+      const rect = row.getBoundingClientRect();
+      reactionBar.style.left = `${Math.max(10, Math.min(rect.left, window.innerWidth - reactionBar.offsetWidth - 10))}px`;
+      reactionBar.style.top = `${Math.max(10, rect.top - reactionBar.offsetHeight - 12)}px`;
+      actionBar.style.left = `${Math.max(10, Math.min(rect.left, window.innerWidth - actionBar.offsetWidth - 10))}px`;
+      actionBar.style.top = `${Math.min(window.innerHeight - actionBar.offsetHeight - 10, rect.bottom + 12)}px`;
+      reactionBar.addEventListener("click", async (event) => {
+        const button = event.target.closest("[data-focus-emoji],[data-focus-more]");
+        if (!button) return;
+        if (button.hasAttribute("data-focus-more")) {
+          reactionBar.classList.add("expanded");
+          reactionBar.innerHTML = ALL_REACTIONS.map((emoji) => `<button type="button" data-focus-emoji="${emoji}" aria-label="${emoji}">${emoji}</button>`).join("") +
+            '<button type="button" class="chat-focus-more" data-focus-close aria-label="Yopish">×</button>';
+          return;
+        }
+        const emoji = button.dataset.focusEmoji;
+        closeMessageFocus();
+        await reactToChatMessage(row, emoji);
       });
-      showChatContextMenu(items, x, y);
+      actionBar.addEventListener("click", async (event) => {
+        const button = event.target.closest("[data-focus-action]");
+        if (!button) return;
+        const action = button.dataset.focusAction;
+        closeMessageFocus();
+        if (action === "edit") await editChatMessage(row);
+        if (action === "delete-me") await deleteChatMessage(row, "me");
+        if (action === "delete-all") await deleteChatMessage(row, "everyone");
+      });
+      layer.addEventListener("click", (event) => {
+        if (event.target === layer || event.target.closest("[data-focus-close]")) closeMessageFocus();
+      });
+      layer.addEventListener("pointerdown", (event) => {
+        if (event.target === layer) closeMessageFocus();
+      });
+      const closeOnEscape = (event) => {
+        if (event.key === "Escape") { closeMessageFocus(); document.removeEventListener("keydown", closeOnEscape); }
+      };
+      document.addEventListener("keydown", closeOnEscape);
     }
 
     const conversationList = $("#chat-conversations-list");
@@ -3702,11 +3781,27 @@
     });
 
     const chatMessageList = $("#chat-messages");
+    let lastMessageTap = { id: null, at: 0 };
     chatMessageList?.addEventListener("pointerdown", (event) => {
-      const row = event.target.closest(".chat-message-row.mine");
-      if (!row || (event.pointerType === "mouse" && event.button !== 0)) return;
+      const row = event.target.closest(".chat-message-row");
+      if (!row || event.target.closest("button,a,video,audio")) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
       clearTimeout(chatHoldTimer);
       chatHoldTimer = setTimeout(() => openMessageMenu(row, event.clientX || 24, event.clientY || 24), 520);
+    });
+    chatMessageList?.addEventListener("click", async (event) => {
+      const row = event.target.closest(".chat-message-row");
+      if (!row || event.target.closest("button,a,video,audio")) return;
+      const now = Date.now(), id = row.dataset.messageId;
+      if (lastMessageTap.id === id && now - lastMessageTap.at < 330) {
+        lastMessageTap = { id: null, at: 0 };
+        const heart = document.createElement("span");
+        heart.className = "chat-double-heart";
+        heart.textContent = "❤️";
+        row.appendChild(heart);
+        setTimeout(() => heart.remove(), 850);
+        await reactToChatMessage(row, "❤️");
+      } else lastMessageTap = { id, at: now };
     });
     ["pointerup", "pointercancel", "pointerleave"].forEach((type) => chatMessageList?.addEventListener(type, () => clearTimeout(chatHoldTimer)));
     chatMessageList?.addEventListener("contextmenu", (event) => {
@@ -3717,6 +3812,8 @@
     });
     document.addEventListener("pointerdown", (event) => {
       if (chatContextMenu && !event.target.closest(".chat-context-menu")) closeChatContextMenu();
+      if (focusedMessageRow && !event.target.closest(".chat-message-focus-layer") &&
+          !event.target.closest(".chat-message-row.is-focused")) closeMessageFocus();
     });
 
     $("#chat-messages")?.addEventListener("click", (event) => {
