@@ -914,7 +914,8 @@
     $("#call-accept-btn").classList.toggle("hidden", !call?.incoming);
     $("#call-reject-btn").classList.toggle("hidden", !call?.incoming);
     $("#call-end-btn").classList.toggle("hidden", Boolean(call?.incoming));
-    $("#call-toggle-camera-btn").classList.toggle("hidden", call?.mode !== "video");
+    $("#call-toggle-camera-btn").classList.toggle("hidden", call?.mode !== "video" || Boolean(call?.incoming));
+    $("#call-mute-btn").classList.toggle("hidden", Boolean(call?.incoming));
     $("#call-local-video").classList.toggle("hidden", call?.mode !== "video");
     $("#call-remote-video").classList.toggle("hidden", call?.mode !== "video");
     $("#call-remote-audio").classList.toggle("hidden", call?.mode === "video");
@@ -1053,6 +1054,8 @@
       $("#call-accept-btn").classList.add("hidden");
       $("#call-reject-btn").classList.add("hidden");
       $("#call-end-btn").classList.remove("hidden");
+      $("#call-mute-btn").classList.remove("hidden");
+      $("#call-toggle-camera-btn").classList.toggle("hidden", call.mode !== "video");
       updateCallStatus("Ulanmoqda…");
     } catch (error) {
       console.error("[Kadiragram] Accept call failed:", error);
