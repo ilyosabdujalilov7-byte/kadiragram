@@ -1425,21 +1425,18 @@ def list_story_viewers(story_id: int, current_user: dict = Depends(get_current_u
             raise HTTPException(status_code=403, detail="Faqat hikoya egasi ko'rganlarni ko'ra oladi.")
         rows = conn.execute(
             """
-            SELECT u.id, u.username, u.full_name, u.avatar_url, u.is_verified, sv.viewed_at
-            FROM story_views sv JOIN users u ON u.id = sv.user_id
-            WHERE sv.story_id = ? ORDER BY sv.viewed_at DESC
+            SELECT u.id, u.username, u.full_name, u.avatar_url, u.is_verified,
+                   sv.viewed_at,
+                   CASE WHEN sl.user_id IS NULL THEN 0 ELSE 1 END AS is_liked
+            FROM story_views sv
+            JOIN users u ON u.id = sv.user_id
+            LEFT JOIN story_likes sl ON sl.story_id = sv.story_id AND sl.user_id = sv.user_id
+            WHERE sv.story_id = ?
+            ORDER BY sv.viewed_at DESC
             """,
             (story_id,),
         ).fetchall()
-        liker_rows = conn.execute(
-            """
-            SELECT u.id, u.username, u.full_name, u.avatar_url, u.is_verified, sl.created_at AS liked_at
-            FROM story_likes sl JOIN users u ON u.id = sl.user_id
-            WHERE sl.story_id = ? ORDER BY sl.created_at DESC
-            """,
-            (story_id,),
-        ).fetchall()
-    return {"viewers": [dict(r) for r in rows], "likers": [dict(r) for r in liker_rows]}
+    return {"viewers": [dict(r) for r in rows]}
 
 
 @app.post("/api/stories/{story_id}/like")
