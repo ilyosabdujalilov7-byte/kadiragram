@@ -3663,7 +3663,10 @@
     }
   }
 
-  function bindEvents() {
+  // Core profile and comment handlers are installed at script load, independently
+  // from the optional UI event bindings. This keeps these actions alive even if
+  // another feature throws while bindEvents() is initializing.
+  function bindCoreActions() {
     // Run critical profile/comment actions at window capture, before any page-level
     // document handler can swallow the event with stopPropagation/stopImmediatePropagation.
     window.addEventListener("click", (event) => {
@@ -3783,9 +3786,11 @@
       } catch (error) { showToast(error.message, "alert"); }
       finally { if (button) { button.disabled = false; button.dataset.busy = "0"; } }
     }, true);
+  }
 
+  bindCoreActions();
 
-
+  function bindEvents() {
     // Central delegated handler for navigation, stories, posts, reels and shared actions.
     document.addEventListener("click", async (e) => {
       // Always dispatch from the nearest real control in the event path.
