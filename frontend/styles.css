@@ -6279,3 +6279,142 @@ body.seasonal-story-camera .seasonal-snow-layer {
 .story-text-size-label { display:flex; justify-content:space-between; color:var(--text-muted); font-size:.82rem; }
 .story-text-editor input[type="range"] { width:100%; accent-color:var(--primary); }
 #story-frame { position:relative; }
+
+
+/* Mobile Reels: keep the translucent bottom navigation visible above the video. */
+@media (max-width: 860px) {
+  #app-view.reels-active .mobile-header { display:none !important; }
+  #app-view.reels-active .bottom-nav {
+    display:flex !important;
+    position:fixed !important;
+    inset:auto 0 0 !important;
+    z-index:90 !important;
+    height:calc(64px + env(safe-area-inset-bottom));
+    min-height:calc(64px + env(safe-area-inset-bottom));
+    padding:7px 12px calc(7px + env(safe-area-inset-bottom));
+    align-items:center;
+    justify-content:space-around;
+    gap:8px;
+    background:rgba(18,20,28,.58) !important;
+    border-top:1px solid rgba(255,255,255,.19) !important;
+    box-shadow:0 -10px 34px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.10);
+    -webkit-backdrop-filter:blur(24px) saturate(1.65);
+    backdrop-filter:blur(24px) saturate(1.65);
+  }
+  #app-view.reels-active .bottom-nav-item {
+    display:grid !important;
+    flex:1 1 0;
+    width:auto;
+    height:46px;
+    min-height:46px;
+    padding:8px;
+    place-items:center;
+    border:1px solid transparent;
+    border-radius:15px;
+    background:transparent;
+    color:rgba(255,255,255,.78);
+  }
+  #app-view.reels-active .bottom-nav-item.active {
+    color:#fff;
+    background:rgba(255,255,255,.16);
+    border-color:rgba(255,255,255,.16);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 14px rgba(0,0,0,.12);
+  }
+  #app-view.reels-active .bottom-nav-item .nav-svg,
+  #app-view.reels-active .bottom-nav-item .nav-svg svg { width:24px; height:24px; }
+  #app-view.reels-active .bottom-nav-item .avatar { width:26px; height:26px; }
+  #app-view.reels-active #view-reels {
+    bottom:calc(64px + env(safe-area-inset-bottom)) !important;
+    height:calc(100dvh - 64px - env(safe-area-inset-bottom)) !important;
+    min-height:0 !important;
+  }
+  #app-view.reels-active #view-reels .reels-feed {
+    height:100% !important;
+    min-height:0 !important;
+    padding:0 !important;
+  }
+  #app-view.reels-active #view-reels .reel-card {
+    height:100% !important;
+    min-height:0 !important;
+    flex-basis:100% !important;
+  }
+  #app-view.reels-active #view-reels .reel-actions {
+    bottom:max(100px,calc(env(safe-area-inset-bottom) + 82px)) !important;
+  }
+  #app-view.reels-active #view-reels .reel-info {
+    bottom:max(14px,calc(env(safe-area-inset-bottom) + 10px)) !important;
+  }
+}
+
+/* Light mode desktop dashboard: remove the always-dark glass override. */
+@media (min-width: 861px) {
+  html[data-theme="light"] #app-view,
+  html[data-theme="light"] #app-view .main-content,
+  html[data-theme="light"] #app-view .page-view {
+    background-color:var(--bg) !important;
+    color:var(--text);
+  }
+  html[data-theme="light"] #app-view .sidebar {
+    background:rgba(255,255,255,.92) !important;
+    border-right-color:var(--border) !important;
+    box-shadow:4px 0 24px rgba(15,23,42,.045) !important;
+    -webkit-backdrop-filter:blur(20px) saturate(1.2);
+    backdrop-filter:blur(20px) saturate(1.2);
+  }
+  html[data-theme="light"] #app-view .sidebar-nav .nav-item,
+  html[data-theme="light"] #app-view .sidebar-footer .nav-item {
+    background:transparent !important;
+    border-color:transparent !important;
+    color:var(--text) !important;
+    box-shadow:none !important;
+  }
+  html[data-theme="light"] #app-view .sidebar-nav .nav-item:hover,
+  html[data-theme="light"] #app-view .sidebar-footer .nav-item:hover {
+    background:rgba(0,149,246,.07) !important;
+    border-color:rgba(0,149,246,.10) !important;
+  }
+  html[data-theme="light"] #app-view .sidebar-nav .nav-item.active {
+    background:rgba(0,149,246,.11) !important;
+    border-color:rgba(0,149,246,.16) !important;
+    color:#087ac2 !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.9) !important;
+  }
+  html[data-theme="light"] #app-view .sidebar-footer {
+    border-top-color:var(--border-subtle);
+  }
+}
+
+/* Softer, more polished glass arrows for story, carousel and slider navigation. */
+.story-prev,.story-next,.story-nav-btn,.carousel-arrow,.slider-arrow,
+button[aria-label*="previous" i],button[aria-label*="next" i],
+button[aria-label*="orqaga" i] {
+  display:inline-grid;
+  place-items:center;
+  border:1px solid rgba(255,255,255,.42) !important;
+  border-radius:50% !important;
+  background:linear-gradient(145deg,rgba(255,255,255,.30),rgba(255,255,255,.10)) !important;
+  color:inherit;
+  -webkit-backdrop-filter:blur(18px) saturate(1.55);
+  backdrop-filter:blur(18px) saturate(1.55);
+  box-shadow:0 7px 20px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.48);
+  transition:transform .2s cubic-bezier(.2,.8,.2,1),background .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+.story-prev:hover,.story-next:hover,.story-nav-btn:hover,.carousel-arrow:hover,.slider-arrow:hover,
+button[aria-label*="previous" i]:hover,button[aria-label*="next" i]:hover,
+button[aria-label*="orqaga" i]:hover {
+  transform:translateY(-2px) scale(1.04);
+  background:linear-gradient(145deg,rgba(255,255,255,.46),rgba(255,255,255,.18)) !important;
+  border-color:rgba(255,255,255,.68) !important;
+  box-shadow:0 11px 26px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.62);
+}
+.story-prev:active,.story-next:active,.story-nav-btn:active,.carousel-arrow:active,.slider-arrow:active {
+  transform:scale(.94);
+}
+[data-theme="light"] .carousel-arrow,[data-theme="light"] .slider-arrow,
+[data-theme="light"] .story-prev,[data-theme="light"] .story-next,
+[data-theme="light"] .story-nav-btn {
+  border-color:rgba(30,64,175,.16) !important;
+  background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(239,246,255,.78)) !important;
+  color:#1f2937;
+  box-shadow:0 7px 20px rgba(30,64,175,.12),inset 0 1px 0 #fff;
+}
