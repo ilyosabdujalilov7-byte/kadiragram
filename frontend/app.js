@@ -2420,14 +2420,19 @@
 
   function openEditProfileModal() {
     if (!state.user) return;
-    $("#edit-username-label").textContent = `@${state.user.username}`;
-    $("#edit-username").value = state.user.username || "";
-    $("#edit-full-name").value = state.user.full_name || "";
-    $("#edit-bio").value = state.user.bio || "";
-    $("#edit-website").value = state.user.website || "";
-    $("#edit-avatar-preview").src = avatarUrl(state.user);
-    $("#edit-profile-error").classList.add("hidden");
-    $("#edit-profile-modal").classList.remove("hidden");
+    const modal = $("#edit-profile-modal");
+    if (!modal) { showToast("Profil tahrirlash oynasi topilmadi.", "alert"); return; }
+    const setText = (selector, value) => { const el = $(selector); if (el) el.textContent = value; };
+    const setValue = (selector, value) => { const el = $(selector); if (el) el.value = value || ""; };
+    setText("#edit-username-label", `@${state.user.username}`);
+    setValue("#edit-username", state.user.username);
+    setValue("#edit-full-name", state.user.full_name);
+    setValue("#edit-bio", state.user.bio);
+    setValue("#edit-website", state.user.website);
+    const avatar = $("#edit-avatar-preview");
+    if (avatar) avatar.src = avatarUrl(state.user);
+    $("#edit-profile-error")?.classList.add("hidden");
+    modal.classList.remove("hidden");
   }
 
   async function shareProfile() {
@@ -3951,6 +3956,114 @@
       }
     });
 
+    // Stable profile and comment handlers are registered before optional feature bindings.
+    document.addEventListener("click", async (event) => {
+      const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+      if (!target) return;
+      const likeButton = target.closest("[data-comment-like]");
+      if (likeButton) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        const id = Number(likeButton.dataset.commentLike);
+        if (!Number.isInteger(id) || id <= 0 || likeButton.dataset.busy === "1") return;
+        likeButton.dataset.busy = "1"; likeButton.disabled = true;
+        try {
+          const result = await api(`/api/comments/${id}/like`, { method: "POST" });
+          likeButton.classList.toggle("liked", result.is_liked);
+          likeButton.innerHTML = `${result.is_liked ? ICONS.heartFilled : ICONS.heart} <span>${result.likes_count}</span>`;
+        } catch (error) { showToast(error.message, "alert"); }
+        finally { likeButton.disabled = false; likeButton.dataset.busy = "0"; }
+        return;
+      }
+      const replyButton = target.closest("[data-comment-reply]");
+      if (replyButton) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        const replyForm = document.querySelector(`[data-reply-form="${replyButton.dataset.commentReply}"]`);
+        replyForm?.classList.toggle("hidden"); replyForm?.querySelector("input")?.focus();
+      }
+    }, true);
+
+    document.addEventListener("submit", async (event) => {
+      const form = event.target instanceof Element ? event.target : null;
+      if (!form) return;
+      if (form.matches("#edit-profile-form")) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        const errorBox = $("#edit-profile-error"); errorBox?.classList.add("hidden");
+        const button = form.querySelector('[type="submit"]');
+        if (button?.dataset.busy === "1") return;
+        if (button) { button.dataset.busy = "1"; button.disabled = true; }
+        try {
+          const res = await api("/api/users/me", { method: "PUT", body: {
+            username: $("#edit-username")?.value || "",
+            full_name: $("#edit-full-name")?.value || "",
+            bio: $("#edit-bio")?.value || "",
+            website: $("#edit-website")?.value || "",
+          }});
+          const oldUsername = state.user?.username || "";
+          const ownProfile = state.currentView === "profile" &&
+            (state.activeProfileUserId === state.user?.id ||
+             state.activeProfileUsername?.toLowerCase() === oldUsername.toLowerCase());
+          state.user = res.user;
+          if (ownProfile) {
+            state.activeProfileUsername = res.user.username;
+            const mobileName = $("#mobile-profile-username");
+            if (mobileName) mobileName.textContent = res.user.username;
+            const url = new URL(location.href);
+            if (url.searchParams.get("profile")?.toLowerCase() === oldUsername.toLowerCase()) {
+              url.searchParams.set("profile", res.user.username);
+              history.replaceState(history.state, "", url.toString());
+            }
+          }
+          syncMyAvatars(); closeModal("edit-profile-modal");
+          showToast("Profil saqlandi!", "check");
+          if (ownProfile) await loadProfile(res.user.username);
+        } catch (error) {
+          if (errorBox) { errorBox.textContent = error.message; errorBox.classList.remove("hidden"); }
+          else showToast(error.message, "alert");
+        } finally { if (button) { button.disabled = false; button.dataset.busy = "0"; } }
+        return;
+      }
+      const replyForm = form.closest("[data-reply-form]");
+      if (replyForm) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        const id = Number(replyForm.dataset.replyForm), input = replyForm.querySelector("input");
+        const body = input?.value.trim() || "", button = replyForm.querySelector('[type="submit"]');
+        if (!body || !id || button?.dataset.busy === "1") return;
+        if (button) { button.disabled = true; button.dataset.busy = "1"; }
+        try {
+          const result = await api(`/api/comments/${id}/replies`, { method: "POST", body: { body } });
+          const row = replyForm.closest(".comment-row, .mini-comment");
+          row?.querySelector(".comment-replies")?.insertAdjacentHTML("beforeend",
+            `<div class="comment-reply"><strong data-open-profile="${esc(result.reply.username)}">${esc(result.reply.username)}</strong> ${esc(result.reply.body)}</div>`);
+          if (input) input.value = ""; replyForm.classList.add("hidden");
+        } catch (error) { showToast(error.message, "alert"); }
+        finally { if (button) { button.disabled = false; button.dataset.busy = "0"; } }
+        return;
+      }
+      const commentForm = form.closest("[data-comment-form]");
+      if (!commentForm) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      const id = Number(commentForm.dataset.commentForm), input = commentForm.querySelector("input");
+      const body = input?.value.trim() || "", button = commentForm.querySelector('[type="submit"]');
+      if (!body || !Number.isInteger(id) || id <= 0 || button?.dataset.busy === "1") return;
+      if (button) { button.disabled = true; button.dataset.busy = "1"; }
+      try {
+        const result = await api(`/api/posts/${id}/comments`, { method: "POST", body: { body } });
+        if (input) input.value = "";
+        const post = state.posts.find((item) => Number(item.id) === id);
+        if (post) {
+          post.comments_count = result.comments_count; post.recent_comments ||= [];
+          if (!post.recent_comments.some((item) => item.id === result.comment.id)) {
+            post.recent_comments.push(result.comment);
+            if (post.recent_comments.length > 2) post.recent_comments = post.recent_comments.slice(-2);
+          }
+          rerenderPostMeta(post);
+        }
+        if (Number(state.activePostId) === id) appendModalComment(result.comment);
+      } catch (error) { showToast(error.message, "alert"); }
+      finally { if (button) { button.disabled = false; button.dataset.busy = "0"; } }
+    }, true);
+
+
 
     $("#login-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -4988,46 +5101,6 @@
       }
     });
 
-    $("#edit-profile-form")?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const errBox = $("#edit-profile-error");
-      errBox.classList.add("hidden");
-      try {
-        const res = await api("/api/users/me", {
-          method: "PUT",
-          body: {
-            username: $("#edit-username").value,
-            full_name: $("#edit-full-name").value,
-            bio: $("#edit-bio").value,
-            website: $("#edit-website").value,
-          },
-        });
-        const previousUsername = state.user.username;
-        const wasViewingOwnProfile =
-          state.currentView === "profile" &&
-          (state.activeProfileUserId === state.user.id ||
-            state.activeProfileUsername?.toLowerCase() === previousUsername.toLowerCase());
-        state.user = res.user;
-        if (wasViewingOwnProfile) {
-          state.activeProfileUsername = res.user.username;
-          $("#mobile-profile-username").textContent = res.user.username;
-          const currentUrl = new URL(location.href);
-          const profileParam = currentUrl.searchParams.get("profile");
-          if (profileParam?.toLowerCase() === previousUsername.toLowerCase()) {
-            currentUrl.searchParams.set("profile", res.user.username);
-            history.replaceState(history.state, "", currentUrl.toString());
-          }
-        }
-        syncMyAvatars();
-        closeModal("edit-profile-modal");
-        showToast("Profil saqlandi!", "check");
-        if (wasViewingOwnProfile) loadProfile(res.user.username);
-      } catch (err) {
-        errBox.textContent = err.message;
-        errBox.classList.remove("hidden");
-      }
-    });
-
     $("#story-close-btn")?.addEventListener("click", closeStoryViewer);
     $("#story-prev")?.addEventListener("click", () => advanceStory(-1));
     $("#story-next")?.addEventListener("click", () => advanceStory(1));
@@ -5260,83 +5333,7 @@
       pendingReelTap = { media, timer };
     });
 
-    document.addEventListener("click", async (e) => {
-      const likeBtn = e.target.closest("[data-comment-like]");
-      if (likeBtn) {
-        const id = Number(likeBtn.dataset.commentLike);
-        likeBtn.disabled = true;
-        try {
-          const result = await api(`/api/comments/${id}/like`, { method: "POST" });
-          likeBtn.classList.toggle("liked", result.is_liked);
-          likeBtn.innerHTML = `${result.is_liked ? ICONS.heartFilled : ICONS.heart} <span>${result.likes_count}</span>`;
-        } catch (err) { showToast(err.message, "alert"); }
-        finally { likeBtn.disabled = false; }
-        return;
-      }
-      const replyBtn = e.target.closest("[data-comment-reply]");
-      if (replyBtn) {
-        const form = document.querySelector(`[data-reply-form="${replyBtn.dataset.commentReply}"]`);
-        form?.classList.toggle("hidden");
-        form?.querySelector("input")?.focus();
-      }
-    });
 
-    document.addEventListener("submit", async (e) => {
-      const replyForm = e.target.closest("[data-reply-form]");
-      if (replyForm) {
-        e.preventDefault();
-        const commentId = Number(replyForm.dataset.replyForm);
-        const input = replyForm.querySelector("input");
-        const body = input.value.trim();
-        if (!body) return;
-        const button = replyForm.querySelector("button");
-        button.disabled = true;
-        try {
-          const result = await api(`/api/comments/${commentId}/replies`, { method: "POST", body: { body } });
-          const reply = result.reply;
-          const row = replyForm.closest(".comment-row, .mini-comment");
-          const replies = row?.querySelector(".comment-replies");
-          replies?.insertAdjacentHTML("beforeend", `<div class="comment-reply"><strong data-open-profile="${esc(reply.username)}">${esc(reply.username)}</strong> ${esc(reply.body)}</div>`);
-          input.value = "";
-          replyForm.classList.add("hidden");
-        } catch (err) { showToast(err.message, "alert"); }
-        finally { button.disabled = false; }
-        return;
-      }
-      const form = e.target.closest("[data-comment-form]");
-      if (!form) return;
-      e.preventDefault();
-      const postId = Number(form.getAttribute("data-comment-form"));
-      const input = form.querySelector("input");
-      const body = input.value.trim();
-      if (!body) return;
-      const btn = form.querySelector("button");
-      btn.disabled = true;
-      try {
-        const res = await api(`/api/posts/${postId}/comments`, {
-          method: "POST",
-          body: { body },
-        });
-        input.value = "";
-        const post = state.posts.find((p) => p.id === postId);
-        if (post) {
-          post.comments_count = res.comments_count;
-          if (!post.recent_comments) post.recent_comments = [];
-          if (!post.recent_comments.some((c) => c.id === res.comment.id)) {
-            post.recent_comments.push(res.comment);
-            if (post.recent_comments.length > 2) post.recent_comments = post.recent_comments.slice(-2);
-          }
-          rerenderPostMeta(post);
-        }
-        if (state.activePostId === postId) {
-          appendModalComment(res.comment);
-        }
-      } catch (err) {
-        showToast(err.message, "alert");
-      } finally {
-        btn.disabled = false;
-      }
-    }, true);
   }
 
   async function init() {
