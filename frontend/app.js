@@ -2182,14 +2182,27 @@
     }, 1900);
   }
 
+  // TikTok-trend-inspired color looks; these are original Kadiragram presets.
   const CAMERA_EFFECTS = [
     { key: "normal", label: "Natural", icon: "✦", filter: "none" },
-    { key: "soft", label: "Soft Glow", icon: "♡", filter: "brightness(1.08) contrast(.94) saturate(1.12) blur(.15px)" },
+    { key: "soft", label: "Soft Glow", icon: "♡", filter: "brightness(1.10) contrast(.91) saturate(1.10) blur(.25px)" },
+    { key: "clean", label: "Clean Girl", icon: "🫧", filter: "brightness(1.12) contrast(.94) saturate(.92) sepia(.04)" },
+    { key: "kbeauty", label: "K-Beauty", icon: "💗", filter: "brightness(1.13) contrast(.90) saturate(1.12) sepia(.07) blur(.2px)" },
+    { key: "pink", label: "Pink Bloom", icon: "🌷", filter: "brightness(1.10) contrast(.93) saturate(1.25) sepia(.10) hue-rotate(330deg)" },
     { key: "rose", label: "Rose", icon: "🌸", filter: "brightness(1.06) contrast(.96) saturate(1.22) sepia(.12) hue-rotate(325deg)" },
-    { key: "peach", label: "Peach", icon: "🍑", filter: "brightness(1.08) saturate(1.18) sepia(.16) hue-rotate(345deg)" },
+    { key: "peach", label: "Peach", icon: "🍑", filter: "brightness(1.10) saturate(1.22) sepia(.18) hue-rotate(345deg)" },
+    { key: "blush", label: "Blush", icon: "🎀", filter: "brightness(1.08) contrast(.94) saturate(1.18) sepia(.13) hue-rotate(340deg)" },
+    { key: "doll", label: "Doll Glow", icon: "🩷", filter: "brightness(1.16) contrast(.88) saturate(1.16) blur(.35px)" },
     { key: "glow", label: "Golden", icon: "☀", filter: "brightness(1.12) contrast(.92) saturate(1.28) sepia(.2)" },
-    { key: "dream", label: "Dream", icon: "✧", filter: "brightness(1.12) contrast(.88) saturate(1.16) hue-rotate(12deg)" },
-    { key: "cool", label: "Lavender", icon: "☾", filter: "brightness(1.04) saturate(1.12) hue-rotate(18deg)" },
+    { key: "sun", label: "Sun Kiss", icon: "🌞", filter: "brightness(1.10) contrast(.98) saturate(1.22) sepia(.24)" },
+    { key: "milk", label: "Milk Tea", icon: "🧋", filter: "brightness(1.08) contrast(.90) saturate(.82) sepia(.28)" },
+    { key: "cherry", label: "Cherry", icon: "🍒", filter: "brightness(1.04) contrast(1.04) saturate(1.35) hue-rotate(345deg)" },
+    { key: "dream", label: "Dream", icon: "🦋", filter: "brightness(1.12) contrast(.88) saturate(1.16) hue-rotate(12deg)" },
+    { key: "fairy", label: "Fairy", icon: "🧚", filter: "brightness(1.15) contrast(.86) saturate(1.12) hue-rotate(24deg) blur(.3px)" },
+    { key: "cool", label: "Lavender", icon: "☾", filter: "brightness(1.05) saturate(1.16) hue-rotate(24deg)" },
+    { key: "y2k", label: "Y2K", icon: "💿", filter: "contrast(1.16) saturate(1.42) brightness(1.04) hue-rotate(350deg)" },
+    { key: "vintage", label: "Vintage", icon: "📷", filter: "contrast(.92) saturate(.78) sepia(.24) brightness(1.04)" },
+    { key: "cinema", label: "Cinema", icon: "🎬", filter: "contrast(1.18) saturate(1.12) brightness(.96)" },
     { key: "bw", label: "Mono", icon: "◐", filter: "grayscale(1) contrast(1.08)" },
   ];
 
