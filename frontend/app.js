@@ -1,296 +1,5 @@
-/* Kadiragram — Frontend SPA (Va    document.addEventListener("click", async (e) => {
-      const clickTarget = e.target instanceof Element ? e.target : e.target?.parentElement;
-      if (!clickTarget) return;
-      const closeModalBtn = clickTarget.closest("[data-close-modal]");
-      if (closeModalBtn) {
-        const modalId = closeModalBtn.getAttribute("data-close-modal");
-        if (modalId === "create-modal") stopCameraStream();
-        closeModal(modalId);
-        return;
-      }
+/* Kadiragram — Frontend SPA (Vanilla JS + REST API + WebSocket) */
 
-      const navBtn = clickTarget.closest("[data-nav]");
-      if (navBtn) {
-        navigate(navBtn.getAttribute("data-nav"), navBtn.getAttribute("data-nav-param"));
-        return;
-      }
-
-      const filterBtn = clickTarget.closest("[data-select-filter]");
-      if (filterBtn) {
-        const flt = filterBtn.getAttribute("data-select-filter");
-        state.createFilter = flt;
-        $$("[data-select-filter]").forEach((b) => b.classList.toggle("active", b === filterBtn));
-        $("#create-preview-img").className = `create-preview-img flt-${flt}`;
-        return;
-      }
-
-      const cameraEffectBtn = clickTarget.closest("[data-camera-effect]");
-      if (cameraEffectBtn) {
-        state.createFilter = cameraEffectBtn.dataset.cameraEffect;
-        renderCameraEffects();
-        updateCameraSticker();
-        applyCameraEffect();
-        return;
-      }
-
-      const storyBtn = clickTarget.closest("[data-story-action]");
-      if (storyBtn) {
-        const act = storyBtn.getAttribute("data-story-action");
-        if (act === "add") openCreateModal("story");
-        else if (act.startsWith("open:")) openStoryViewer(Number(act.split(":")[1]));
-        return;
-      }
-
-      const tagBtn = clickTarget.closest("[data-explore-tag]");
-      if (tagBtn) {
-        state.exploreTag = tagBtn.getAttribute("data-explore-tag");
-        loadExplore();
-        return;
-      }
-
-      const jumpTag = clickTarget.closest("[data-jump-tag]") || clickTarget.closest(".hashtag-link[data-tag]");
-      if (jumpTag) {
-        const tag = jumpTag.getAttribute("data-jump-tag") || jumpTag.getAttribute("data-tag");
-        closeModal("post-modal");
-        navigate("explore", tag);
-        return;
-      }
-
-      const mention = clickTarget.closest(".hashtag-link[data-user]");
-      if (mention) {
-        closeModal("post-modal");
-        navigate("profile", mention.getAttribute("data-user"));
-        return;
-      }
-
-      const openProf = clickTarget.closest("[data-open-profile]");
-      if (openProf) {
-        const closeId = openProf.getAttribute("data-close-first");
-        if (closeId) closeModal(closeId);
-        if (openProf.closest("#story-modal")) closeStoryViewer();
-        navigate("profile", openProf.getAttribute("data-open-profile"));
-        return;
-      }
-
-      const quickCreate = clickTarget.closest("[data-quick-create]");
-      if (quickCreate) {
-        openCreateModal(quickCreate.getAttribute("data-quick-create"));
-        return;
-      }
-
-      if (clickTarget.closest("#empty-add-reel-btn")) {
-        openCreateModal("reel");
-        return;
-      }
-
-      const openList = clickTarget.closest("[data-open-list]");
-      if (openList) {
-        openUsersModal(openList.getAttribute("data-open-list"), openList.getAttribute("data-username"));
-        return;
-      }
-
-      if (clickTarget.closest("#open-edit-profile-btn")) {
-        openEditProfileModal();
-        return;
-      }
-
-      const followBtn = clickTarget.closest("[data-follow-btn]");
-      if (followBtn) {
-        handleFollowToggle(followBtn.getAttribute("data-follow-btn"), followBtn);
-        return;
-      }
-
-      const notifItem = clickTarget.closest(".notif-item");
-      if (notifItem) {
-        const pid = notifItem.getAttribute("data-notif-post");
-        const reelId = notifItem.getAttribute("data-notif-reel");
-        closeAllDrawers();
-        if (reelId) navigate("reels", Number(reelId));
-        else if (pid) openPostModal(Number(pid));
-        else navigate("profile", notifItem.getAttribute("data-notif-user"));
-        return;
-      }
-
-      const actionEl = clickTarget.closest("[data-action]");
-      if (!actionEl) {
-        document.querySelectorAll(".profile-more-menu:not(.hidden)").forEach((menu) => menu.classList.add("hidden"));
-        document.querySelectorAll(".profile-more-btn[aria-expanded=true]").forEach((btn) => btn.setAttribute("aria-expanded", "false"));
-        return;
-      }
-      const action = actionEl.getAttribute("data-action");
-      if (action !== "toggle-profile-menu" && !actionEl.closest(".profile-more-menu")) {
-        document.querySelectorAll(".profile-more-menu:not(.hidden)").forEach((menu) => menu.classList.add("hidden"));
-        document.querySelectorAll(".profile-more-btn[aria-expanded=true]").forEach((btn) => btn.setAttribute("aria-expanded", "false"));
-      }
-      const postId = Number(actionEl.getAttribute("data-post-id"));
-
-      if (action === "toggle-profile-menu") {
-        const menu = actionEl.parentElement.querySelector(".profile-more-menu");
-        const opening = menu?.classList.contains("hidden");
-        menu?.classList.toggle("hidden", !opening);
-        actionEl.setAttribute("aria-expanded", opening ? "true" : "false");
-      }
-      else if (action === "toggle-search") toggleDrawer("search-drawer");
-      else if (action === "toggle-notifications") toggleDrawer("notifications-drawer");
-      else if (action === "close-drawers") closeAllDrawers();
-      else if (action === "open-create") openCreateModal("post");
-      else if (action === "open-create-reel") openCreateModal("reel");
-      else if (action === "open-settings") openSettingsPage();
-      else if (action === "settings-back") navigate("profile", state.settingsReturnUsername || state.user?.username);
-      else if (action === "open-my-activity") openMyActivity(actionEl.getAttribute("data-activity-kind"));
-      else if (action === "settings-activity-back") closeMyActivity();
-      else if (action === "open-activity-content") {
-        const contentId = Number(actionEl.getAttribute("data-content-id"));
-        closeMyActivity();
-        if (actionEl.getAttribute("data-content-kind") === "reel") navigate("reels", contentId);
-        else openPostModal(contentId);
-      }
-      else if (action === "switch-linked-account") await switchLinkedAccount(Number(actionEl.getAttribute("data-account-id")), actionEl);
-      else if (action === "unlink-account") await unlinkAccount(Number(actionEl.getAttribute("data-account-id")));
-      else if (action === "toggle-private") await toggleAccountPrivacy();
-      else if (action === "accept-follow-request") await respondToFollowRequest(Number(actionEl.getAttribute("data-request-id")), true);
-      else if (action === "reject-follow-request") await respondToFollowRequest(Number(actionEl.getAttribute("data-request-id")), false);
-      else if (action === "settings-notifications") toggleDrawer("notifications-drawer");
-      else if (action === "toggle-theme") applyTheme(state.theme === "dark" ? "light" : "dark", true);
-      else if (action === "settings-edit-profile" || action === "open-edit-profile") openEditProfileModal();
-      else if (action === "share-profile") await shareProfile();
-      else if (action === "open-create-story") openCreateModal("story");
-      else if (action === "logout") logout();
-      else if (action === "like") handleLike(postId);
-      else if (action === "bookmark") handleBookmark(postId);
-      else if (action === "open-post") openPostModal(postId);
-      else if (action === "share-post") {
-        openShareModal("post", postId);
-      } else if (action === "share-reel") {
-        openShareModal("reel", Number(actionEl.getAttribute("data-reel-id")));
-      } else if (action === "copy-share-link") {
-        if (state.shareContent?.url) {
-          try {
-            await navigator.clipboard.writeText(state.shareContent.url);
-            initSeasonalSnow();
-            showToast("Havola nusxalandi", "check");
-          } catch (_) {
-            showToast("Havolani nusxalash imkoni bo'lmadi", "alert");
-          }
-        }
-      } else if (action === "share-sheet-send") {
-        const shared = state.shareContent;
-        if (shared && navigator.share) {
-          try { await navigator.share({ title: "Kadiragram", text: "Mana shu videoni ko‘ring!", url: shared.url }); }
-          catch (err) { if (err?.name !== "AbortError") showToast("Ulashib bo‘lmadi", "alert"); }
-        } else if (shared?.url) {
-          try { await navigator.clipboard.writeText(shared.url); initSeasonalSnow(); showToast("Havola nusxalandi", "check"); }
-          catch (_) { showToast("Havolani nusxalash imkoni bo‘lmadi", "alert"); }
-        }
-      } else if (action === "share-sheet-meta") {
-        window.open("https://www.meta.ai/", "_blank", "noopener,noreferrer");
-      } else if (action === "share-sheet-download") {
-        const shared = state.shareContent;
-        if (!shared?.mediaUrl) { showToast("Video topilmadi", "alert"); return; }
-        try {
-          const response = await fetch(safeUrl(shared.mediaUrl));
-          if (!response.ok) throw new Error("Videoni yuklab bo‘lmadi");
-          const blob = await response.blob(); const objectUrl = URL.createObjectURL(blob);
-          const link = document.createElement("a"); link.href = objectUrl; link.download = "kadiragram-reel-" + shared.id + ".mp4";
-          document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
-          showToast("Yuklash boshlandi", "check");
-        } catch (err) { showToast(err.message || "Yuklab bo‘lmadi", "alert"); }
-      } else if (action === "share-sheet-story") {
-        const shared = state.shareContent;
-        if (!shared?.mediaUrl || shared.type !== "reel") { showToast("Bu videoni hikoyaga qo‘shib bo‘lmadi", "alert"); return; }
-        try {
-          const response = await fetch(safeUrl(shared.mediaUrl)); if (!response.ok) throw new Error("Videoni olish imkoni bo‘lmadi");
-          const blob = await response.blob(); if (blob.size > 45 * 1024 * 1024) throw new Error("Video 45 MB dan katta. Uni alohida yuklang.");
-          const file = new File([blob], "kadiragram-reel-" + shared.id + ".mp4", { type: blob.type || "video/mp4" });
-          closeModal("share-modal"); openCreateModal("story");
-          const transfer = new DataTransfer(); transfer.items.add(file); $("#create-file-input").files = transfer.files;
-          $("#create-file-input").dispatchEvent(new Event("change", { bubbles: true }));
-          showToast("Video hikoya sifatida tayyor. Joylash tugmasini bosing.", "check");
-        } catch (err) { showToast(err.message || "Hikoyaga qo‘shib bo‘lmadi", "alert"); }
-      } else if (action === "share-to-user") {
-        await sendSharedContent(actionEl.getAttribute("data-user-id"), actionEl);
-      } else if (action === "delete-post") {
-        if (!confirm("Bu postni rostdan ham o'chirmoqchimisiz?")) return;
-        try {
-          await api(`/api/posts/${postId}`, { method: "DELETE" });
-          showToast("Post o'chirildi", "trash");
-          closeModal("post-modal");
-          state.posts = state.posts.filter((p) => p.id !== postId);
-          document.querySelector(`.post-card[data-post-id="${postId}"]`)?.remove();
-          if (state.currentView === "profile") loadProfile(state.activeProfileUsername);
-          if (state.currentView === "explore") loadExplore();
-        } catch (err) {
-          showToast(err.message, "alert");
-        }
-      } else if (action === "delete-comment") {
-        const cid = Number(actionEl.getAttribute("data-comment-id"));
-        try {
-          await api(`/api/comments/${cid}`, { method: "DELETE" });
-          document.querySelector(`.comment-row[data-comment-id="${cid}"]`)?.remove();
-        } catch (err) {
-          showToast(err.message, "alert");
-        }
-      } else if (action === "toggle-reel-sound") {
-        const card = actionEl.closest(".reel-card");
-        const video = card?.querySelector("video.reel-media");
-        if (video) {
-          const shouldMute = !video.muted;
-          setReelsMuted(shouldMute);
-          if (!shouldMute) {
-            video.volume = 1;
-            video.play().catch(() => showToast("Ovozli videoni ijro etish uchun videoni yana bir marta bosing.", "info"));
-          }
-        }
-      } else if (action === "reel-like") {
-        const rid = Number(actionEl.getAttribute("data-reel-id"));
-        await toggleReelLike(rid);
-      } else if (action === "reel-bookmark") {
-        const rid = Number(actionEl.getAttribute("data-reel-id"));
-        try {
-          const res = await api(`/api/reels/${rid}/bookmark`, { method: "POST" });
-          actionEl.classList.toggle("bookmarked", res.is_bookmarked);
-          const icon = actionEl.querySelector(".reel-action-icon");
-          if (icon) icon.innerHTML = res.is_bookmarked ? ICONS.bookmarkFilled : ICONS.bookmark;
-          const reel = state.reels.find((item) => Number(item.id) === rid);
-          if (reel) reel.is_bookmarked = res.is_bookmarked;
-          showToast(res.is_bookmarked ? "Reel saqlandi" : "Saqlanganlardan olib tashlandi", "bookmark");
-        } catch (err) {
-          showToast(err.message, "alert");
-        }
-      } else if (action === "reel-comments") {
-        openReelComments(Number(actionEl.getAttribute("data-reel-id")));
-      } else if (action === "open-chat-user") {
-        if (Date.now() < suppressChatOpenUntil) return;
-        const userId = Number(actionEl.getAttribute("data-user-id"));
-        if (state.currentView === "chat") openChatThread(userId);
-        else navigate("chat", userId);
-      } else if (action === "block-user") {
-        const username = actionEl.getAttribute("data-username");
-        if (!username || !confirm(`@${username} foydalanuvchisini bloklaysizmi?`)) return;
-        try {
-          await api(`/api/users/${encodeURIComponent(username)}/block`, { method: "POST" });
-          showToast("Foydalanuvchi bloklandi", "check");
-          navigate("home");
-        } catch (err) {
-          showToast(err.message, "alert");
-        }
-      } else if (action === "delete-reel") {
-        const rid = Number(actionEl.getAttribute("data-reel-id"));
-        if (!confirm("Bu reel'ni o'chirasizmi?")) return;
-        try {
-          await api(`/api/reels/${rid}`, { method: "DELETE" });
-          document.querySelector(`.reel-card[data-reel-id="${rid}"]`)?.remove();
-          state.reels = state.reels.filter((item) => Number(item.id) !== rid);
-          if (state.currentView === "profile") loadProfile(state.activeProfileUsername);
-          showToast("Reel o'chirildi", "trash");
-        } catch (err) {
-          showToast(err.message, "alert");
-        }
-      }
-    });
-
-
-nilla JS + REST API + WebSocket) */
 
 (() => {
   "use strict";
@@ -3950,6 +3659,299 @@ nilla JS + REST API + WebSocket) */
   }
 
   function bindEvents() {
+    // Central delegated handler for navigation, stories, posts, reels and shared actions.
+    document.addEventListener("click", async (e) => {
+      const clickTarget = e.target instanceof Element ? e.target : e.target?.parentElement;
+      if (!clickTarget) return;
+      const closeModalBtn = clickTarget.closest("[data-close-modal]");
+      if (closeModalBtn) {
+        const modalId = closeModalBtn.getAttribute("data-close-modal");
+        if (modalId === "create-modal") stopCameraStream();
+        closeModal(modalId);
+        return;
+      }
+
+      const navBtn = clickTarget.closest("[data-nav]");
+      if (navBtn) {
+        navigate(navBtn.getAttribute("data-nav"), navBtn.getAttribute("data-nav-param"));
+        return;
+      }
+
+      const filterBtn = clickTarget.closest("[data-select-filter]");
+      if (filterBtn) {
+        const flt = filterBtn.getAttribute("data-select-filter");
+        state.createFilter = flt;
+        $$("[data-select-filter]").forEach((b) => b.classList.toggle("active", b === filterBtn));
+        $("#create-preview-img").className = `create-preview-img flt-${flt}`;
+        return;
+      }
+
+      const cameraEffectBtn = clickTarget.closest("[data-camera-effect]");
+      if (cameraEffectBtn) {
+        state.createFilter = cameraEffectBtn.dataset.cameraEffect;
+        renderCameraEffects();
+        updateCameraSticker();
+        applyCameraEffect();
+        return;
+      }
+
+      const storyBtn = clickTarget.closest("[data-story-action]");
+      if (storyBtn) {
+        const act = storyBtn.getAttribute("data-story-action");
+        if (act === "add") openCreateModal("story");
+        else if (act.startsWith("open:")) openStoryViewer(Number(act.split(":")[1]));
+        return;
+      }
+
+      const tagBtn = clickTarget.closest("[data-explore-tag]");
+      if (tagBtn) {
+        state.exploreTag = tagBtn.getAttribute("data-explore-tag");
+        loadExplore();
+        return;
+      }
+
+      const jumpTag = clickTarget.closest("[data-jump-tag]") || clickTarget.closest(".hashtag-link[data-tag]");
+      if (jumpTag) {
+        const tag = jumpTag.getAttribute("data-jump-tag") || jumpTag.getAttribute("data-tag");
+        closeModal("post-modal");
+        navigate("explore", tag);
+        return;
+      }
+
+      const mention = clickTarget.closest(".hashtag-link[data-user]");
+      if (mention) {
+        closeModal("post-modal");
+        navigate("profile", mention.getAttribute("data-user"));
+        return;
+      }
+
+      const openProf = clickTarget.closest("[data-open-profile]");
+      if (openProf) {
+        const closeId = openProf.getAttribute("data-close-first");
+        if (closeId) closeModal(closeId);
+        if (openProf.closest("#story-modal")) closeStoryViewer();
+        navigate("profile", openProf.getAttribute("data-open-profile"));
+        return;
+      }
+
+      const quickCreate = clickTarget.closest("[data-quick-create]");
+      if (quickCreate) {
+        openCreateModal(quickCreate.getAttribute("data-quick-create"));
+        return;
+      }
+
+      if (clickTarget.closest("#empty-add-reel-btn")) {
+        openCreateModal("reel");
+        return;
+      }
+
+      const openList = clickTarget.closest("[data-open-list]");
+      if (openList) {
+        openUsersModal(openList.getAttribute("data-open-list"), openList.getAttribute("data-username"));
+        return;
+      }
+
+      if (clickTarget.closest("#open-edit-profile-btn")) {
+        openEditProfileModal();
+        return;
+      }
+
+      const followBtn = clickTarget.closest("[data-follow-btn]");
+      if (followBtn) {
+        handleFollowToggle(followBtn.getAttribute("data-follow-btn"), followBtn);
+        return;
+      }
+
+      const notifItem = clickTarget.closest(".notif-item");
+      if (notifItem) {
+        const pid = notifItem.getAttribute("data-notif-post");
+        const reelId = notifItem.getAttribute("data-notif-reel");
+        closeAllDrawers();
+        if (reelId) navigate("reels", Number(reelId));
+        else if (pid) openPostModal(Number(pid));
+        else navigate("profile", notifItem.getAttribute("data-notif-user"));
+        return;
+      }
+
+      const actionEl = clickTarget.closest("[data-action]");
+      if (!actionEl) {
+        document.querySelectorAll(".profile-more-menu:not(.hidden)").forEach((menu) => menu.classList.add("hidden"));
+        document.querySelectorAll(".profile-more-btn[aria-expanded=true]").forEach((btn) => btn.setAttribute("aria-expanded", "false"));
+        return;
+      }
+      const action = actionEl.getAttribute("data-action");
+      if (action !== "toggle-profile-menu" && !actionEl.closest(".profile-more-menu")) {
+        document.querySelectorAll(".profile-more-menu:not(.hidden)").forEach((menu) => menu.classList.add("hidden"));
+        document.querySelectorAll(".profile-more-btn[aria-expanded=true]").forEach((btn) => btn.setAttribute("aria-expanded", "false"));
+      }
+      const postId = Number(actionEl.getAttribute("data-post-id"));
+
+      if (action === "toggle-profile-menu") {
+        const menu = actionEl.parentElement.querySelector(".profile-more-menu");
+        const opening = menu?.classList.contains("hidden");
+        menu?.classList.toggle("hidden", !opening);
+        actionEl.setAttribute("aria-expanded", opening ? "true" : "false");
+      }
+      else if (action === "toggle-search") toggleDrawer("search-drawer");
+      else if (action === "toggle-notifications") toggleDrawer("notifications-drawer");
+      else if (action === "close-drawers") closeAllDrawers();
+      else if (action === "open-create") openCreateModal("post");
+      else if (action === "open-create-reel") openCreateModal("reel");
+      else if (action === "open-settings") openSettingsPage();
+      else if (action === "settings-back") navigate("profile", state.settingsReturnUsername || state.user?.username);
+      else if (action === "open-my-activity") openMyActivity(actionEl.getAttribute("data-activity-kind"));
+      else if (action === "settings-activity-back") closeMyActivity();
+      else if (action === "open-activity-content") {
+        const contentId = Number(actionEl.getAttribute("data-content-id"));
+        closeMyActivity();
+        if (actionEl.getAttribute("data-content-kind") === "reel") navigate("reels", contentId);
+        else openPostModal(contentId);
+      }
+      else if (action === "switch-linked-account") await switchLinkedAccount(Number(actionEl.getAttribute("data-account-id")), actionEl);
+      else if (action === "unlink-account") await unlinkAccount(Number(actionEl.getAttribute("data-account-id")));
+      else if (action === "toggle-private") await toggleAccountPrivacy();
+      else if (action === "accept-follow-request") await respondToFollowRequest(Number(actionEl.getAttribute("data-request-id")), true);
+      else if (action === "reject-follow-request") await respondToFollowRequest(Number(actionEl.getAttribute("data-request-id")), false);
+      else if (action === "settings-notifications") toggleDrawer("notifications-drawer");
+      else if (action === "toggle-theme") applyTheme(state.theme === "dark" ? "light" : "dark", true);
+      else if (action === "settings-edit-profile" || action === "open-edit-profile") openEditProfileModal();
+      else if (action === "share-profile") await shareProfile();
+      else if (action === "open-create-story") openCreateModal("story");
+      else if (action === "logout") logout();
+      else if (action === "like") handleLike(postId);
+      else if (action === "bookmark") handleBookmark(postId);
+      else if (action === "open-post") openPostModal(postId);
+      else if (action === "share-post") {
+        openShareModal("post", postId);
+      } else if (action === "share-reel") {
+        openShareModal("reel", Number(actionEl.getAttribute("data-reel-id")));
+      } else if (action === "copy-share-link") {
+        if (state.shareContent?.url) {
+          try {
+            await navigator.clipboard.writeText(state.shareContent.url);
+            initSeasonalSnow();
+            showToast("Havola nusxalandi", "check");
+          } catch (_) {
+            showToast("Havolani nusxalash imkoni bo'lmadi", "alert");
+          }
+        }
+      } else if (action === "share-sheet-send") {
+        const shared = state.shareContent;
+        if (shared && navigator.share) {
+          try { await navigator.share({ title: "Kadiragram", text: "Mana shu videoni ko‘ring!", url: shared.url }); }
+          catch (err) { if (err?.name !== "AbortError") showToast("Ulashib bo‘lmadi", "alert"); }
+        } else if (shared?.url) {
+          try { await navigator.clipboard.writeText(shared.url); initSeasonalSnow(); showToast("Havola nusxalandi", "check"); }
+          catch (_) { showToast("Havolani nusxalash imkoni bo‘lmadi", "alert"); }
+        }
+      } else if (action === "share-sheet-meta") {
+        window.open("https://www.meta.ai/", "_blank", "noopener,noreferrer");
+      } else if (action === "share-sheet-download") {
+        const shared = state.shareContent;
+        if (!shared?.mediaUrl) { showToast("Video topilmadi", "alert"); return; }
+        try {
+          const response = await fetch(safeUrl(shared.mediaUrl));
+          if (!response.ok) throw new Error("Videoni yuklab bo‘lmadi");
+          const blob = await response.blob(); const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement("a"); link.href = objectUrl; link.download = "kadiragram-reel-" + shared.id + ".mp4";
+          document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+          showToast("Yuklash boshlandi", "check");
+        } catch (err) { showToast(err.message || "Yuklab bo‘lmadi", "alert"); }
+      } else if (action === "share-sheet-story") {
+        const shared = state.shareContent;
+        if (!shared?.mediaUrl || shared.type !== "reel") { showToast("Bu videoni hikoyaga qo‘shib bo‘lmadi", "alert"); return; }
+        try {
+          const response = await fetch(safeUrl(shared.mediaUrl)); if (!response.ok) throw new Error("Videoni olish imkoni bo‘lmadi");
+          const blob = await response.blob(); if (blob.size > 45 * 1024 * 1024) throw new Error("Video 45 MB dan katta. Uni alohida yuklang.");
+          const file = new File([blob], "kadiragram-reel-" + shared.id + ".mp4", { type: blob.type || "video/mp4" });
+          closeModal("share-modal"); openCreateModal("story");
+          const transfer = new DataTransfer(); transfer.items.add(file); $("#create-file-input").files = transfer.files;
+          $("#create-file-input").dispatchEvent(new Event("change", { bubbles: true }));
+          showToast("Video hikoya sifatida tayyor. Joylash tugmasini bosing.", "check");
+        } catch (err) { showToast(err.message || "Hikoyaga qo‘shib bo‘lmadi", "alert"); }
+      } else if (action === "share-to-user") {
+        await sendSharedContent(actionEl.getAttribute("data-user-id"), actionEl);
+      } else if (action === "delete-post") {
+        if (!confirm("Bu postni rostdan ham o'chirmoqchimisiz?")) return;
+        try {
+          await api(`/api/posts/${postId}`, { method: "DELETE" });
+          showToast("Post o'chirildi", "trash");
+          closeModal("post-modal");
+          state.posts = state.posts.filter((p) => p.id !== postId);
+          document.querySelector(`.post-card[data-post-id="${postId}"]`)?.remove();
+          if (state.currentView === "profile") loadProfile(state.activeProfileUsername);
+          if (state.currentView === "explore") loadExplore();
+        } catch (err) {
+          showToast(err.message, "alert");
+        }
+      } else if (action === "delete-comment") {
+        const cid = Number(actionEl.getAttribute("data-comment-id"));
+        try {
+          await api(`/api/comments/${cid}`, { method: "DELETE" });
+          document.querySelector(`.comment-row[data-comment-id="${cid}"]`)?.remove();
+        } catch (err) {
+          showToast(err.message, "alert");
+        }
+      } else if (action === "toggle-reel-sound") {
+        const card = actionEl.closest(".reel-card");
+        const video = card?.querySelector("video.reel-media");
+        if (video) {
+          const shouldMute = !video.muted;
+          setReelsMuted(shouldMute);
+          if (!shouldMute) {
+            video.volume = 1;
+            video.play().catch(() => showToast("Ovozli videoni ijro etish uchun videoni yana bir marta bosing.", "info"));
+          }
+        }
+      } else if (action === "reel-like") {
+        const rid = Number(actionEl.getAttribute("data-reel-id"));
+        await toggleReelLike(rid);
+      } else if (action === "reel-bookmark") {
+        const rid = Number(actionEl.getAttribute("data-reel-id"));
+        try {
+          const res = await api(`/api/reels/${rid}/bookmark`, { method: "POST" });
+          actionEl.classList.toggle("bookmarked", res.is_bookmarked);
+          const icon = actionEl.querySelector(".reel-action-icon");
+          if (icon) icon.innerHTML = res.is_bookmarked ? ICONS.bookmarkFilled : ICONS.bookmark;
+          const reel = state.reels.find((item) => Number(item.id) === rid);
+          if (reel) reel.is_bookmarked = res.is_bookmarked;
+          showToast(res.is_bookmarked ? "Reel saqlandi" : "Saqlanganlardan olib tashlandi", "bookmark");
+        } catch (err) {
+          showToast(err.message, "alert");
+        }
+      } else if (action === "reel-comments") {
+        openReelComments(Number(actionEl.getAttribute("data-reel-id")));
+      } else if (action === "open-chat-user") {
+        if (Date.now() < suppressChatOpenUntil) return;
+        const userId = Number(actionEl.getAttribute("data-user-id"));
+        if (state.currentView === "chat") openChatThread(userId);
+        else navigate("chat", userId);
+      } else if (action === "block-user") {
+        const username = actionEl.getAttribute("data-username");
+        if (!username || !confirm(`@${username} foydalanuvchisini bloklaysizmi?`)) return;
+        try {
+          await api(`/api/users/${encodeURIComponent(username)}/block`, { method: "POST" });
+          showToast("Foydalanuvchi bloklandi", "check");
+          navigate("home");
+        } catch (err) {
+          showToast(err.message, "alert");
+        }
+      } else if (action === "delete-reel") {
+        const rid = Number(actionEl.getAttribute("data-reel-id"));
+        if (!confirm("Bu reel'ni o'chirasizmi?")) return;
+        try {
+          await api(`/api/reels/${rid}`, { method: "DELETE" });
+          document.querySelector(`.reel-card[data-reel-id="${rid}"]`)?.remove();
+          state.reels = state.reels.filter((item) => Number(item.id) !== rid);
+          if (state.currentView === "profile") loadProfile(state.activeProfileUsername);
+          showToast("Reel o'chirildi", "trash");
+        } catch (err) {
+          showToast(err.message, "alert");
+        }
+      }
+    });
+
+
     $("#login-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const errBox = $("#login-error");
