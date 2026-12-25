@@ -3724,31 +3724,6 @@
       if ($("#edit-profile-modal")?.classList.contains("hidden")) openEditProfileModal();
     }, true);
 
-    // Pointer events are used as a fallback for touchscreens and browsers that
-    // suppress synthetic click events after overlays or gesture handling.
-    window.addEventListener("pointerup", (event) => {
-      if (event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
-      const path = typeof event.composedPath === "function" ? event.composedPath() : [event.target];
-      const profileButton = path.find((node) =>
-        node instanceof Element && node.matches("#open-edit-profile-btn, [data-action='open-edit-profile']")
-      );
-      if (profileButton) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if ($("#edit-profile-modal")?.classList.contains("hidden")) openEditProfileModal();
-        return;
-      }
-      const commentButton = path.find((node) =>
-        node instanceof Element && node.matches(".post-comment-form[data-comment-form] [type='submit']")
-      );
-      if (commentButton) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        const form = commentButton.closest(".post-comment-form[data-comment-form]");
-        if (form) submitPostComment(form);
-      }
-    }, true);
-
     // Stable profile and comment handlers are registered before optional feature bindings.
     window.addEventListener("click", async (event) => {
       const target = event.target instanceof Element ? event.target : event.target?.parentElement;
@@ -3855,6 +3830,7 @@
     // page handlers can swallow the click. Controls with these attributes are
     // owned by this dispatcher; ordinary buttons keep their direct handlers.
     window.addEventListener("click", async (e) => {
+      // Capture delegated actions before document-level listeners can steal or redirect them.
       // Always dispatch from the nearest real control in the event path.
       const eventPath = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
       const dispatcherControl = eventPath.find((node) =>
@@ -5442,7 +5418,7 @@
         pendingReelTap = null;
       }, 280);
       pendingReelTap = { media, timer };
-    });
+    }, true);
 
 
   }
