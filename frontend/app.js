@@ -4254,7 +4254,7 @@
       if (e.key === "Escape") {
         closeAllDrawers();
         stopCameraStream();
-        $$$(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
+        $$(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
         state.activePostId = null;
         closeStoryViewer();
       }
