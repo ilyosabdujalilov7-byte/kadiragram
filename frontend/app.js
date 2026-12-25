@@ -2418,10 +2418,23 @@
     }, 240);
   }
 
-  function openEditProfileModal() {
-    if (!state.user) return;
+  async function openEditProfileModal() {
     const modal = $("#edit-profile-modal");
     if (!modal) { showToast("Profil tahrirlash oynasi topilmadi.", "alert"); return; }
+    // Recover the signed-in user if the profile view rendered before auth state settled.
+    if (!state.user) {
+      try {
+        const me = await api("/api/auth/me");
+        state.user = me.user;
+      } catch (error) {
+        showToast(error?.message || "Profil ma'lumotlarini yuklab bo'lmadi. Qayta kiring.", "alert");
+        return;
+      }
+    }
+    if (!state.user) {
+      showToast("Profil ma'lumotlari topilmadi. Qayta kiring.", "alert");
+      return;
+    }
     const setText = (selector, value) => { const el = $(selector); if (el) el.textContent = value; };
     const setValue = (selector, value) => { const el = $(selector); if (el) el.value = value || ""; };
     setText("#edit-username-label", `@${state.user.username}`);
@@ -3667,6 +3680,35 @@
   // from the optional UI event bindings. This keeps these actions alive even if
   // another feature throws while bindEvents() is initializing.
   function bindCoreActions() {
+    // One shared submit path for both pointer/touch clicks and Enter-key form submits.
+    async function submitPostComment(commentForm) {
+      const id = Number(commentForm?.dataset.commentForm);
+      const input = commentForm?.querySelector("input");
+      const body = input?.value.trim() || "";
+      const button = commentForm?.querySelector('[type="submit"]');
+      if (!body || !Number.isInteger(id) || id <= 0 || button?.dataset.busy === "1") return;
+      if (button) { button.disabled = true; button.dataset.busy = "1"; }
+      try {
+        const result = await api(`/api/posts/${id}/comments`, { method: "POST", body: { body } });
+        if (input) input.value = "";
+        const post = state.posts.find((item) => Number(item.id) === id);
+        if (post) {
+          post.comments_count = result.comments_count;
+          post.recent_comments ||= [];
+          if (!post.recent_comments.some((item) => item.id === result.comment.id)) {
+            post.recent_comments.push(result.comment);
+            if (post.recent_comments.length > 2) post.recent_comments = post.recent_comments.slice(-2);
+          }
+          rerenderPostMeta(post);
+        }
+        if (Number(state.activePostId) === id) appendModalComment(result.comment);
+      } catch (error) {
+        showToast(error?.message || "Izohni yuborib bo'lmadi.", "alert");
+      } finally {
+        if (button) { button.disabled = false; button.dataset.busy = "0"; }
+      }
+    }
+
     // Run critical profile/comment actions at window capture, before any page-level
     // document handler can swallow the event with stopPropagation/stopImmediatePropagation.
     window.addEventListener("click", (event) => {
@@ -3684,6 +3726,14 @@
     window.addEventListener("click", async (event) => {
       const target = event.target instanceof Element ? event.target : event.target?.parentElement;
       if (!target) return;
+      const commentSendButton = target.closest(".post-comment-form[data-comment-form] [type='submit']");
+      if (commentSendButton) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const commentForm = commentSendButton.closest(".post-comment-form[data-comment-form]");
+        if (commentForm) await submitPostComment(commentForm);
+        return;
+      }
       const likeButton = target.closest("[data-comment-like]");
       if (likeButton) {
         event.preventDefault(); event.stopImmediatePropagation();
@@ -3766,25 +3816,7 @@
       const commentForm = form.closest("[data-comment-form]");
       if (!commentForm) return;
       event.preventDefault(); event.stopImmediatePropagation();
-      const id = Number(commentForm.dataset.commentForm), input = commentForm.querySelector("input");
-      const body = input?.value.trim() || "", button = commentForm.querySelector('[type="submit"]');
-      if (!body || !Number.isInteger(id) || id <= 0 || button?.dataset.busy === "1") return;
-      if (button) { button.disabled = true; button.dataset.busy = "1"; }
-      try {
-        const result = await api(`/api/posts/${id}/comments`, { method: "POST", body: { body } });
-        if (input) input.value = "";
-        const post = state.posts.find((item) => Number(item.id) === id);
-        if (post) {
-          post.comments_count = result.comments_count; post.recent_comments ||= [];
-          if (!post.recent_comments.some((item) => item.id === result.comment.id)) {
-            post.recent_comments.push(result.comment);
-            if (post.recent_comments.length > 2) post.recent_comments = post.recent_comments.slice(-2);
-          }
-          rerenderPostMeta(post);
-        }
-        if (Number(state.activePostId) === id) appendModalComment(result.comment);
-      } catch (error) { showToast(error.message, "alert"); }
-      finally { if (button) { button.disabled = false; button.dataset.busy = "0"; } }
+      await submitPostComment(commentForm);
     }, true);
   }
 
