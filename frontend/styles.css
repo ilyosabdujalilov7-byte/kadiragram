@@ -3688,7 +3688,38 @@ button, input, textarea, select { min-width: 0; }
 }
 
 /* Instagram-like mobile profile arrangement */
-.profile-name-stack { display:none; }
+.profile-name-stack {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:5px;
+}
+.profile-name-stack .profile-username { line-height:1.2; }
+.profile-name-stack .profile-bio-name { line-height:1.25; }
+
+/* Seasonal Santa hat on the desktop logo and mobile wordmark. */
+.desktop-brand-logo,
+.mobile-brand-title { position:relative; }
+.santa-hat {
+  position:absolute;
+  z-index:2;
+  top:-17px;
+  right:-9px;
+  display:block;
+  font-family:system-ui,sans-serif;
+  font-size:21px;
+  line-height:1;
+  transform:rotate(18deg);
+  pointer-events:none;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.28));
+}
+.mobile-brand-title .santa-hat {
+  top:-13px;
+  right:-12px;
+  font-size:19px;
+}
 @media (max-width: 860px) {
   #view-profile #profile-header {
     display:grid;
