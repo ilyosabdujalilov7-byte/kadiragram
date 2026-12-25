@@ -2572,13 +2572,15 @@
     }, Math.max(1000, nextMidnight.getTime() - now.getTime()));
     if (!isWinter || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       document.getElementById("seasonal-snow-layer")?.remove();
+    } else {
+      triggerSeasonalSnow();
     }
   }
 
   function triggerSeasonalSnow() {
     if (![11, 0, 1].includes(new Date().getMonth())) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    document.getElementById("seasonal-snow-layer")?.remove();
+    if (document.getElementById("seasonal-snow-layer")) return;
     const layer = document.createElement("div");
     layer.id = "seasonal-snow-layer";
     layer.className = "seasonal-snow-layer";
@@ -2597,7 +2599,6 @@
       layer.appendChild(flake);
     }
     document.body.appendChild(layer);
-    window.setTimeout(() => layer.remove(), 9000);
   }
   function openShareModal(type, contentId) {
     const isReel = type === "reel";
