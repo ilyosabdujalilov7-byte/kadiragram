@@ -5334,3 +5334,40 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
 
 .chat-camera-side-btn.active { color:#93c5fd; }
 .chat-camera-side-btn.active svg { filter:drop-shadow(0 0 5px rgba(59,130,246,.55)); }
+
+
+/* Story camera: slightly wider framing and camera-flip control at the bottom corner. */
+#camera-capture-panel.is-live .camera-live-preview {
+  object-fit:contain;
+  transform:scale(.88);
+  border-radius:18px;
+  background:#080808;
+}
+.camera-bottom-switch-btn {
+  position:absolute;
+  z-index:6;
+  right:22px;
+  bottom:calc(max(18px, env(safe-area-inset-bottom)) + 138px);
+  width:48px;
+  height:48px;
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(255,255,255,.32);
+  border-radius:50%;
+  background:rgba(20,20,24,.58);
+  color:#fff;
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  box-shadow:0 4px 18px rgba(0,0,0,.22);
+  cursor:pointer;
+}
+.camera-bottom-switch-btn svg { width:25px; height:25px; }
+.camera-bottom-switch-btn.hidden { display:none !important; }
+@media(max-width:600px) {
+  .camera-bottom-switch-btn {
+    right:18px;
+    bottom:calc(max(16px, env(safe-area-inset-bottom)) + 136px);
+    width:46px;
+    height:46px;
+  }
+}
