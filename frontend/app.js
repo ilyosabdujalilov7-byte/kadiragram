@@ -1928,17 +1928,33 @@
     }
   }
 
-  function initSeasonalSnow() {
-    const isWinter = [11, 0, 1].includes(new Date().getMonth());
-    document.documentElement.classList.toggle("seasonal-winter", isWinter);
-    let layer = document.getElementById("seasonal-snow-layer");
+  let seasonalSnowRefreshTimer = null;
 
-    // Remove winter effects immediately outside December, January and February.
+  function initSeasonalSnow() {
+    const now = new Date();
+    const isWinter = [11, 0, 1].includes(now.getMonth());
+    document.documentElement.classList.toggle("seasonal-winter", isWinter);
+
+    // Re-check at local midnight so the effect turns on/off when the month changes,
+    // even if the app stays open in the browser.
+    if (seasonalSnowRefreshTimer) window.clearTimeout(seasonalSnowRefreshTimer);
+    const nextMidnight = new Date(now);
+    nextMidnight.setHours(24, 0, 0, 50);
+    seasonalSnowRefreshTimer = window.setTimeout(
+      () => {
+        seasonalSnowRefreshTimer = null;
+        initSeasonalSnow();
+      },
+      Math.max(1000, nextMidnight.getTime() - now.getTime())
+    );
+
+    let layer = document.getElementById("seasonal-snow-layer");
     if (!isWinter || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       layer?.remove();
       return;
     }
     if (layer) return;
+
     layer = document.createElement("div");
     layer.id = "seasonal-snow-layer";
     layer.className = "seasonal-snow-layer";
@@ -1957,7 +1973,6 @@
       flake.style.setProperty("--snow-drift", `${Math.round(Math.random() * 100 - 50)}px`);
       layer.appendChild(flake);
     }
-
     document.body.appendChild(layer);
   }
 
