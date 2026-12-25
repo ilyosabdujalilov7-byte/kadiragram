@@ -3,6 +3,154 @@
 (() => {
   "use strict";
 
+  // Automatically translate interface text into the device's preferred language.
+  // User-generated content (posts, comments, messages, names) is deliberately excluded.
+  const deviceLanguage = (() => {
+    const candidates = [...(navigator.languages || []), navigator.language || "uz"];
+    const preferred = candidates.find((value) => String(value).trim());
+    const code = String(preferred || "uz").toLowerCase().split(/[-_]/)[0];
+    return /^[a-z]{2,3}$/.test(code) ? code : "uz";
+  })();
+  const interfaceLanguage = deviceLanguage || "uz";
+  document.documentElement.lang = interfaceLanguage;
+  const translationCacheKey = `kadiragram_ui_translations_v1_${interfaceLanguage}`;
+  let translationCache = {};
+  try {
+    translationCache = JSON.parse(localStorage.getItem(translationCacheKey) || "{}") || {};
+  } catch (_) {
+    translationCache = {};
+  }
+  const translatedNodes = new WeakSet();
+  const translatingNodes = new WeakSet();
+  const pendingTranslations = new Map();
+  let translationFlushTimer = null;
+  let translationWorkers = 0;
+
+  function isUserContentNode(node) {
+    const parent = node.parentElement;
+    if (!parent) return true;
+    return Boolean(parent.closest(
+      'script,style,noscript,textarea,input,select,option,[contenteditable="true"],' +
+      '.post-caption,.comment-text,.comment-body,.comment-content,.message-text,' +
+      '.message-body,.message-content,.message-bubble,.chat-bubble,.chat-message,' +
+      '.profile-bio,.reel-caption,.story-caption,.username,.user-name,.display-name,' +
+      '.user-handle,.hashtag-link,[data-user-content],[data-no-translate],#chat-messages'
+    ));
+  }
+
+  async function requestUiTranslation(value) {
+    if (interfaceLanguage === "uz" || !value.trim()) return value;
+    if (Object.prototype.hasOwnProperty.call(translationCache, value)) return translationCache[value];
+    const url = new URL("https://translate.googleapis.com/translate_a/single");
+    url.searchParams.set("client", "gtx");
+    url.searchParams.set("sl", "uz");
+    url.searchParams.set("tl", interfaceLanguage);
+    url.searchParams.set("dt", "t");
+    url.searchParams.set("q", value);
+    try {
+      const response = await fetch(url.toString());
+      if (!response.ok) return value;
+      const data = await response.json();
+      const translated = Array.isArray(data?.[0])
+        ? data[0].map((part) => part?.[0] || "").join("")
+        : "";
+      if (!translated) return value;
+      translationCache[value] = translated;
+      return translated;
+    } catch (_) {
+      return value;
+    }
+  }
+
+  function queueUiTranslation(node) {
+    if (interfaceLanguage === "uz" || translatedNodes.has(node) ||
+        translatingNodes.has(node) || isUserContentNode(node)) return;
+    const originalText = node.nodeValue;
+    if (!originalText || !originalText.trim()) return;
+    const cleanText = originalText.trim();
+    if (!/[А-Яа-яЁёЎўҚқҒғҲҳA-Za-z]/.test(cleanText)) return;
+    translatingNodes.add(node);
+    pendingTranslations.set(node, originalText);
+    if (!translationFlushTimer) {
+      translationFlushTimer = setTimeout(flushUiTranslations, 100);
+    }
+  }
+
+  async function flushUiTranslations() {
+    translationFlushTimer = null;
+    const batch = [...pendingTranslations.entries()];
+    pendingTranslations.clear();
+    for (const [node, originalText] of batch) {
+      if (translationWorkers >= 4) {
+        pendingTranslations.set(node, originalText);
+        continue;
+      }
+      translationWorkers += 1;
+      requestUiTranslation(originalText).then((translated) => {
+        if (node.isConnected && node.nodeValue === originalText && translated !== originalText) {
+          translatedNodes.add(node);
+          node.nodeValue = translated;
+        }
+      }).finally(() => {
+        translatingNodes.delete(node);
+        translationWorkers -= 1;
+        if (pendingTranslations.size && !translationFlushTimer) {
+          translationFlushTimer = setTimeout(flushUiTranslations, 100);
+        }
+      });
+    }
+  }
+
+  function translateUiAttributes(root) {
+    if (!(root instanceof Element)) return;
+    const elements = [root, ...root.querySelectorAll(
+      '[placeholder],[title],[aria-label],[data-tooltip]'
+    )];
+    elements.forEach((element) => {
+      if (isUserContentNode(element.firstChild || element)) return;
+      ["placeholder", "title", "aria-label", "data-tooltip"].forEach((attribute) => {
+        const value = element.getAttribute(attribute);
+        if (!value || element.dataset[`i18n${attribute}`]) return;
+        element.dataset[`i18n${attribute}`] = "pending";
+        requestUiTranslation(value).then((translated) => {
+          if (element.isConnected && element.getAttribute(attribute) === value) {
+            element.setAttribute(attribute, translated);
+            element.dataset[`i18n${attribute}`] = "done";
+          }
+        });
+      });
+    });
+  }
+
+  function scanUiForTranslation(root = document.body) {
+    if (!root || interfaceLanguage === "uz") return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) queueUiTranslation(node);
+    if (root instanceof Element) translateUiAttributes(root);
+  }
+
+  if (interfaceLanguage !== "uz") {
+    const startUiTranslation = () => {
+      scanUiForTranslation();
+      const observer = new MutationObserver((records) => {
+        records.forEach((record) => {
+          if (record.type === "characterData") queueUiTranslation(record.target);
+          record.addedNodes?.forEach((added) => {
+            if (added.nodeType === Node.TEXT_NODE) queueUiTranslation(added);
+            else if (added.nodeType === Node.ELEMENT_NODE) scanUiForTranslation(added);
+          });
+        });
+      });
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", startUiTranslation, { once: true });
+    } else {
+      startUiTranslation();
+    }
+  }
+
   // Winter decorations are enabled only in December, January and February.
   const winterMonth = new Date().getMonth();
   document.documentElement.classList.toggle("seasonal-winter", [11, 0, 1].includes(winterMonth));
