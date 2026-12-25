@@ -92,7 +92,7 @@
   const state = {
     token: localStorage.getItem("pixgram_token") || "",
     user: null,
-    theme: localStorage.getItem("pixgram_theme") || "dark",
+    theme: localStorage.getItem("pixgram_theme_choice") === "1" ? (localStorage.getItem("pixgram_theme") || "light") : "light",
     authPhone: "",
     authEmail: "",
     currentView: "home",
@@ -271,10 +271,11 @@
     updateThemeButtons();
   }
 
-  function applyTheme(theme) {
+  function applyTheme(theme, saveChoice = false) {
     state.theme = theme === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", state.theme);
     localStorage.setItem("pixgram_theme", state.theme);
+    if (saveChoice) localStorage.setItem("pixgram_theme_choice", "1");
     updateThemeButtons();
   }
 
@@ -3258,7 +3259,7 @@
     });
 
     ["#desktop-theme-btn", "#mobile-theme-btn"].forEach((id) => {
-      $(id)?.addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
+      $(id)?.addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark", true));
     });
 
     $$("[data-feed-mode]").forEach((btn) => {
@@ -4225,7 +4226,7 @@
       else if (action === "accept-follow-request") await respondToFollowRequest(Number(actionEl.getAttribute("data-request-id")), true);
       else if (action === "reject-follow-request") await respondToFollowRequest(Number(actionEl.getAttribute("data-request-id")), false);
       else if (action === "settings-notifications") toggleDrawer("notifications-drawer");
-      else if (action === "toggle-theme") applyTheme(state.theme === "dark" ? "light" : "dark");
+      else if (action === "toggle-theme") applyTheme(state.theme === "dark" ? "light" : "dark", true);
       else if (action === "settings-edit-profile") openEditProfileModal();
       else if (action === "share-profile") await shareProfile();
       else if (action === "open-create-story") openCreateModal("story");
