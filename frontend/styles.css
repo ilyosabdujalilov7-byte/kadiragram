@@ -6909,3 +6909,33 @@ button.icon-btn:active,
     max-height: calc(100dvh - 20px);
   }
 }
+
+
+/* Explicitly keep the publish footer visible in every creation mode. */
+#create-modal .create-modal-card {
+  display: flex !important;
+  flex-direction: column !important;
+}
+#create-modal .create-submit-dock {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  align-items: center;
+  visibility: visible !important;
+  opacity: 1 !important;
+  position: relative;
+  z-index: 20 !important;
+  width: 100%;
+  min-height: 68px;
+  box-sizing: border-box;
+  background: var(--surface) !important;
+}
+#create-modal .create-submit-dock #create-submit-btn {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+}
