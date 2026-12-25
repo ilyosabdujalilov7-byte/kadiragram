@@ -4598,6 +4598,23 @@ button, input, textarea, select { min-width: 0; }
   padding: 8px 4px;
   border-bottom: 1px solid var(--border-subtle);
 }
+.share-selected-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.share-selected-footer > span {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+.share-selected-footer strong { color: var(--text); }
+.share-selected-footer button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
 .share-person-info {
   display: flex;
   flex: 1;
