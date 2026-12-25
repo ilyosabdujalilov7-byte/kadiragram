@@ -6824,3 +6824,21 @@ button[aria-label*="orqaga" i]:hover {
 .share-sheet-actions button:focus-visible .share-sheet-icon{filter:drop-shadow(0 0 5px rgba(120,170,255,.65))}
 .brand-logo.desktop-brand-logo{border:0;padding:0;cursor:pointer;font:inherit}
 .brand-logo.desktop-brand-logo:focus-visible{outline:2px solid var(--primary);outline-offset:4px}
+
+
+/* Header/menu/message/notification icon controls: keep only the glyph visible. */
+button.icon-btn,
+button.icon-btn:hover,
+button.icon-btn:focus,
+button.icon-btn:focus-visible,
+button.icon-btn:active,
+.mobile-header-actions .icon-btn,
+.mobile-header-actions .icon-btn:hover,
+.mobile-header-actions .icon-btn:active {
+  border: 0 !important;
+  outline-offset: 3px;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
