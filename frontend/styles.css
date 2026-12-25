@@ -5190,3 +5190,32 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
  .camera-effect-option { flex-basis:62px; }
  .camera-effect-icon { width:44px; height:44px; }
 }
+
+
+/* Camera preview uses the full available width and a larger, screen-filling view. */
+#camera-capture-panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  align-self: stretch;
+}
+#camera-live-preview {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: min(72dvh, 900px);
+  max-height: none;
+  aspect-ratio: auto;
+  object-fit: cover;
+  border-radius: 12px;
+}
+@media (max-width: 600px) {
+  #camera-capture-panel { padding: 8px; }
+  #camera-live-preview {
+    width: 100%;
+    height: 72dvh;
+    max-height: none;
+    aspect-ratio: auto;
+    border-radius: 10px;
+  }
+}
