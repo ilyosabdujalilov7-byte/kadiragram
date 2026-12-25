@@ -3176,7 +3176,7 @@
   function encodeStoryCaption(caption) {
     const text = $("#story-text-input")?.value.trim() || "";
     if (!text) return caption;
-    return "__KADIRAGRAM_STORY_TEXT__" + JSON.stringify({text,style:state.storyTextStyle,color:state.storyTextColor,size:state.storyTextSize,caption:caption||""});
+    return "__KADIRAGRAM_STORY_TEXT__" + JSON.stringify({text,style:state.storyTextStyle,color:state.storyTextColor,size:state.storyTextSize,caption:(caption||"").slice(0,100)});
   }
   function decodeStoryCaption(value) {
     const marker = "__KADIRAGRAM_STORY_TEXT__";
@@ -3240,6 +3240,7 @@
         ).join("");
       }
     }
+    updateStoryTextPreview();
     updateReelScaleControl();
   }
 
@@ -3262,6 +3263,7 @@
     $("#camera-effect-strip")?.classList.add("hidden");
     $("#camera-capture-panel")?.classList.toggle("hidden", !(state.createMode === "reel" || state.createMode === "story"));
     $("#dropzone-placeholder").classList.remove("hidden");
+    updateStoryTextPreview();
     updateReelScaleControl();
   }
 
