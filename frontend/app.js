@@ -2967,11 +2967,49 @@
       wrap?.querySelector(".chat-audio-wave")?.style.setProperty("--audio-progress", "0%");
     }, true);
 
+    let selectedChatMediaFiles = [];
+    const renderChatMediaSelection = () => {
+      const tray = $("#chat-media-selection");
+      if (!tray) return;
+      if (!selectedChatMediaFiles.length) {
+        tray.classList.add("hidden");
+        tray.innerHTML = "";
+        return;
+      }
+      tray.classList.remove("hidden");
+      tray.innerHTML = `
+        <div class="chat-media-selection-head"><strong>${selectedChatMediaFiles.length} ta fayl tanlandi</strong><button type="button" class="chat-media-clear" data-chat-media-clear>Tozalash</button></div>
+        <div class="chat-media-selection-list">${selectedChatMediaFiles.map((file, index) => `<div class="chat-media-selection-item"><span>${file.type.startsWith("video/") ? "🎬" : "🖼️"} ${esc(file.name)}</span><button type="button" data-chat-media-remove="${index}" aria-label="O'chirish">×</button></div>`).join("")}</div>
+        <button type="button" class="chat-media-send-selected" data-chat-media-send>Tanlanganlarni yuborish</button>`;
+    };
     $("#chat-media-btn")?.addEventListener("click", () => $("#chat-media-input")?.click());
-    $("#chat-media-input")?.addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      if (file) await sendChatMedia(file);
+    $("#chat-media-input")?.addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []);
+      selectedChatMediaFiles = [...selectedChatMediaFiles, ...files.filter((file) => file.type.startsWith("image/") || file.type.startsWith("video/"))];
       e.target.value = "";
+      renderChatMediaSelection();
+    });
+    $("#chat-media-selection")?.addEventListener("click", async (event) => {
+      if (event.target.closest("[data-chat-media-clear]")) {
+        selectedChatMediaFiles = [];
+        renderChatMediaSelection();
+        return;
+      }
+      const remove = event.target.closest("[data-chat-media-remove]");
+      if (remove) {
+        selectedChatMediaFiles.splice(Number(remove.dataset.chatMediaRemove), 1);
+        renderChatMediaSelection();
+        return;
+      }
+      if (!event.target.closest("[data-chat-media-send]")) return;
+      const button = event.target.closest("[data-chat-media-send]");
+      const files = [...selectedChatMediaFiles];
+      if (!files.length || !state.activeChatUserId) return;
+      button.disabled = true;
+      button.textContent = "Yuborilmoqda...";
+      for (const file of files) await sendChatMedia(file);
+      selectedChatMediaFiles = [];
+      renderChatMediaSelection();
     });
 
     let chatRecorder = null;
