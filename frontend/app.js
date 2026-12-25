@@ -1585,6 +1585,10 @@
           const video = card.querySelector("video.reel-media");
           if (!entry.isIntersecting || entry.intersectionRatio < 0.75) {
             video?.pause();
+            if (video?._recommendationWatchTimer) {
+              clearTimeout(video._recommendationWatchTimer);
+              video._recommendationWatchTimer = null;
+            }
             return;
           }
 
@@ -1600,6 +1604,14 @@
               }
               showToast("Videoni avtomatik ijro etib bo'lmadi.", "alert");
             });
+            if (!video._recommendationWatchTimer) {
+              video._recommendationWatchTimer = setTimeout(() => {
+                video._recommendationWatchTimer = null;
+                if (!video.paused && document.visibilityState === "visible") {
+                  api(`/api/reels/${Number(card.dataset.reelId)}/watch`, { method: "POST" }).catch(() => {});
+                }
+              }, 5000);
+            }
           }
 
           const reelId = Number(card.dataset.reelId);
