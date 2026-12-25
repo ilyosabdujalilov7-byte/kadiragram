@@ -808,7 +808,7 @@ def list_conversations(current_user: dict = Depends(get_current_user)):
 
 
 @app.delete("/api/messages/conversations/{other_user_id}")
-def delete_conversation(other_user_id: int, current_user: dict = Depends(get_current_user)):
+async def delete_conversation(other_user_id: int, current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
     if other_user_id == me:
         raise HTTPException(status_code=400, detail="Bu suhbatni o'chirib bo'lmaydi.")
@@ -830,6 +830,7 @@ def delete_conversation(other_user_id: int, current_user: dict = Depends(get_cur
             """,
             (me, other_user_id, me, other_user_id, other_user_id, me, utc_now_iso()),
         )
+    await ws_manager.send_to_user(me, {"type": "dm_chat_hidden", "other_user_id": other_user_id})
     return {"success": True, "other_user_id": other_user_id}
 
 
