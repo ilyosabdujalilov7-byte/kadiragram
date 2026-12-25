@@ -767,6 +767,15 @@
       }
       return;
     }
+    if (msg.type === "dm_read" && Array.isArray(msg.message_ids)) {
+      msg.message_ids.forEach((id) => {
+        const row = document.querySelector(`.chat-message-row[data-message-id="${Number(id)}"]`);
+        row?.querySelector(".chat-audio-wrap")?.classList.remove("is-unread");
+        const meta = row?.querySelector(".chat-message-meta");
+        if (meta && !meta.textContent.includes("Ko'rildi")) meta.textContent += " · Ko'rildi";
+      });
+      return;
+    }
 
     if (msg.type === "notification" && msg.notification) {
       state.unreadNotifs += 1;
@@ -1621,14 +1630,14 @@
     }
   }
 
-  function renderChatMessageBody(body) {
+  function renderChatMessageBody(body, isRead = true) {
     const media = String(body || "").match(/^__KADIRAGRAM_MEDIA__:(image|video|audio):(.+)$/);
     if (media) {
       const kind = media[1];
       const url = esc(media[2]);
       if (kind === "image") return `<a class="chat-media-image-link" href="${url}" target="_blank" rel="noopener noreferrer"><img class="chat-media-image" src="${url}" alt="Yuborilgan rasm" loading="lazy" /></a>`;
       if (kind === "video") return `<video class="chat-media-video" src="${url}" controls playsinline preload="metadata"></video>`;
-      return `<div class="chat-audio-wrap"><span class="chat-audio-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4M22 11v2"/></svg></span><div class="chat-audio-player"><span class="chat-audio-label">Ovozli xabar</span><audio class="chat-media-audio" src="${url}" controls preload="metadata"></audio><span class="chat-audio-duration">0:00</span></div></div>`;
+      return `<div class="chat-audio-wrap ${isRead ? "" : "is-unread"}"><button class="chat-audio-play" type="button" aria-label="Ovozni tinglash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.8c0-.8.9-1.3 1.6-.9l9.1 5.2a1 1 0 0 1 0 1.8l-9.1 5.2a1 1 0 0 1-1.6-.9V5.8Z"/></svg></button><div class="chat-audio-main"><div class="chat-audio-wave" style="--audio-progress:0%"><span class="chat-wave-bar" data-wave-index="0" style="--bar-height:8px"></span><span class="chat-wave-bar" data-wave-index="1" style="--bar-height:13px"></span><span class="chat-wave-bar" data-wave-index="2" style="--bar-height:19px"></span><span class="chat-wave-bar" data-wave-index="3" style="--bar-height:11px"></span><span class="chat-wave-bar" data-wave-index="4" style="--bar-height:24px"></span><span class="chat-wave-bar" data-wave-index="5" style="--bar-height:16px"></span><span class="chat-wave-bar" data-wave-index="6" style="--bar-height:9px"></span><span class="chat-wave-bar" data-wave-index="7" style="--bar-height:20px"></span><span class="chat-wave-bar" data-wave-index="8" style="--bar-height:27px"></span><span class="chat-wave-bar" data-wave-index="9" style="--bar-height:14px"></span><span class="chat-wave-bar" data-wave-index="10" style="--bar-height:8px"></span><span class="chat-wave-bar" data-wave-index="11" style="--bar-height:18px"></span><span class="chat-wave-bar" data-wave-index="12" style="--bar-height:25px"></span><span class="chat-wave-bar" data-wave-index="13" style="--bar-height:12px"></span><span class="chat-wave-bar" data-wave-index="14" style="--bar-height:21px"></span><span class="chat-wave-bar" data-wave-index="15" style="--bar-height:29px"></span><span class="chat-wave-bar" data-wave-index="16" style="--bar-height:15px"></span><span class="chat-wave-bar" data-wave-index="17" style="--bar-height:9px"></span><span class="chat-wave-bar" data-wave-index="18" style="--bar-height:23px"></span><span class="chat-wave-bar" data-wave-index="19" style="--bar-height:17px"></span><span class="chat-wave-bar" data-wave-index="20" style="--bar-height:27px"></span><span class="chat-wave-bar" data-wave-index="21" style="--bar-height:12px"></span><span class="chat-wave-bar" data-wave-index="22" style="--bar-height:20px"></span><span class="chat-wave-bar" data-wave-index="23" style="--bar-height:30px"></span><span class="chat-wave-bar" data-wave-index="24" style="--bar-height:14px"></span><span class="chat-wave-bar" data-wave-index="25" style="--bar-height:8px"></span><span class="chat-wave-bar" data-wave-index="26" style="--bar-height:22px"></span><span class="chat-wave-bar" data-wave-index="27" style="--bar-height:17px"></span><span class="chat-wave-bar" data-wave-index="28" style="--bar-height:26px"></span><span class="chat-wave-bar" data-wave-index="29" style="--bar-height:11px"></span><span class="chat-wave-bar" data-wave-index="30" style="--bar-height:19px"></span><span class="chat-wave-bar" data-wave-index="31" style="--bar-height:28px"></span><span class="chat-wave-bar" data-wave-index="32" style="--bar-height:13px"></span><span class="chat-wave-bar" data-wave-index="33" style="--bar-height:8px"></span><span class="chat-wave-bar" data-wave-index="34" style="--bar-height:21px"></span><span class="chat-wave-bar" data-wave-index="35" style="--bar-height:16px"></span><span class="chat-wave-bar" data-wave-index="36" style="--bar-height:25px"></span><span class="chat-wave-bar" data-wave-index="37" style="--bar-height:12px"></span><span class="chat-wave-bar" data-wave-index="38" style="--bar-height:18px"></span><span class="chat-wave-bar" data-wave-index="39" style="--bar-height:9px"></span><span class="chat-wave-bar" data-wave-index="40" style="--bar-height:22px"></span><span class="chat-wave-bar" data-wave-index="41" style="--bar-height:14px"></span></div><div class="chat-audio-details"><span class="chat-audio-duration">0:00</span><span class="chat-audio-size"></span></div></div><audio class="chat-media-audio" src="${url}" preload="metadata"></audio></div>`;
     }
     return esc(body).replace(/(https?:\/\/[^\s<]+)/g, (url) =>
       `<a class="chat-share-link" href="${url}" rel="noopener noreferrer">${url}</a>`,
@@ -1720,7 +1729,7 @@
     return `
       <div class="chat-message-row ${mine ? "mine" : "theirs"}" data-message-id="${message.id}">
         <div class="chat-message-bubble">
-          <div class="chat-message-text">${renderChatMessageBody(message.body)}</div>
+          <div class="chat-message-text">${renderChatMessageBody(message.body, Boolean(message.is_read))}</div>
           <div class="chat-message-meta">${timeAgo(message.created_at)}${mine && message.is_read ? " · Ko'rildi" : ""}</div>
         </div>
       </div>
@@ -2889,14 +2898,54 @@
         $("#chat-form").requestSubmit();
       }
     });
+    const formatVoiceTime = (value) => {
+      const seconds = Number.isFinite(value) ? Math.floor(value) : 0;
+      return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    };
+    $("#chat-messages")?.addEventListener("click", (event) => {
+      const button = event.target.closest(".chat-audio-play");
+      if (!button) return;
+      const wrap = button.closest(".chat-audio-wrap");
+      const audio = wrap?.querySelector(".chat-media-audio");
+      if (!audio) return;
+      if (audio.paused) {
+        $("#chat-messages").querySelectorAll(".chat-media-audio").forEach((other) => {
+          if (other !== audio) { other.pause(); other.closest(".chat-audio-wrap")?.classList.remove("is-playing"); }
+        });
+        audio.play().catch(() => showToast("Ovozni ijro etib bo'lmadi.", "alert"));
+      } else audio.pause();
+    });
     $("#chat-messages")?.addEventListener("loadedmetadata", (event) => {
       const audio = event.target;
       if (!(audio instanceof HTMLAudioElement) || !audio.classList.contains("chat-media-audio")) return;
-      const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
-      const minutes = Math.floor(duration / 60);
-      const seconds = Math.floor(duration % 60).toString().padStart(2, "0");
       const label = audio.closest(".chat-audio-wrap")?.querySelector(".chat-audio-duration");
-      if (label) label.textContent = `${minutes}:${seconds}`;
+      if (label) label.textContent = formatVoiceTime(audio.duration);
+    }, true);
+    $("#chat-messages")?.addEventListener("timeupdate", (event) => {
+      const audio = event.target;
+      if (!(audio instanceof HTMLAudioElement) || !audio.classList.contains("chat-media-audio")) return;
+      const wrap = audio.closest(".chat-audio-wrap");
+      const wave = wrap?.querySelector(".chat-audio-wave");
+      if (wave) wave.style.setProperty("--audio-progress", `${audio.duration ? audio.currentTime / audio.duration * 100 : 0}%`);
+      const label = wrap?.querySelector(".chat-audio-duration");
+      if (label) label.textContent = formatVoiceTime(audio.currentTime);
+    }, true);
+    $("#chat-messages")?.addEventListener("play", (event) => {
+      const audio = event.target;
+      if (audio instanceof HTMLAudioElement && audio.classList.contains("chat-media-audio")) audio.closest(".chat-audio-wrap")?.classList.add("is-playing");
+    }, true);
+    $("#chat-messages")?.addEventListener("pause", (event) => {
+      const audio = event.target;
+      if (audio instanceof HTMLAudioElement && audio.classList.contains("chat-media-audio")) audio.closest(".chat-audio-wrap")?.classList.remove("is-playing");
+    }, true);
+    $("#chat-messages")?.addEventListener("ended", (event) => {
+      const audio = event.target;
+      if (!(audio instanceof HTMLAudioElement) || !audio.classList.contains("chat-media-audio")) return;
+      const wrap = audio.closest(".chat-audio-wrap");
+      wrap?.classList.remove("is-playing");
+      const label = wrap?.querySelector(".chat-audio-duration");
+      if (label) label.textContent = formatVoiceTime(audio.duration);
+      wrap?.querySelector(".chat-audio-wave")?.style.setProperty("--audio-progress", "0%");
     }, true);
 
     $("#chat-media-btn")?.addEventListener("click", () => $("#chat-media-input")?.click());
