@@ -2628,7 +2628,7 @@
                 <strong>${esc(user.username)}${verifiedHtml(user.is_verified)}</strong>
                 <small>${esc(user.full_name || "")}</small>
               </span>
-              <button type="button" class="btn ${state.shareSelectedUserIds.has(Number(user.id)) ? "btn-primary is-selected" : "btn-secondary"} btn-sm share-send-btn" data-action="share-toggle-user" data-user-id="${user.id}" aria-pressed="${state.shareSelectedUserIds.has(Number(user.id))}">${state.shareSelectedUserIds.has(Number(user.id)) ? "Tanlandi ✓" : "Tanlash"}</button>
+              <button type="button" class="btn ${state.shareSelectedUserIds.has(Number(user.id)) ? "btn-primary is-selected" : "btn-secondary"} btn-sm share-send-btn" data-action="share-toggle-user" data-user-id="${user.id}" aria-pressed="${state.shareSelectedUserIds.has(Number(user.id))}">${state.shareSelectedUserIds.has(Number(user.id)) ? "Tanlandi" : "Tanlash"}</button>
             </div>
           `).join("")
         : `<div class="drawer-empty">${term ? "Foydalanuvchi topilmadi." : "Hozircha obuna yoki suhbatlaringizdagi odam yo‘q. Qidiruv orqali toping."}</div>`;
@@ -3150,22 +3150,6 @@
     }
   }
 
-  function showUploadSuccessModal(message) {
-    document.querySelector(".upload-success-modal")?.remove();
-    const modal = document.createElement("div");
-    modal.className = "upload-success-modal";
-    modal.setAttribute("role", "status");
-    modal.innerHTML = `
-      <span class="upload-success-check" aria-hidden="true">✓</span>
-      <span>${esc(message)}</span>
-    `;
-    document.body.appendChild(modal);
-    requestAnimationFrame(() => modal.classList.add("is-visible"));
-    window.setTimeout(() => {
-      modal.classList.remove("is-visible");
-      window.setTimeout(() => modal.remove(), 260);
-    }, 1900);
-  }
 
   // Face-tracked story effects: these follow the user's face instead of acting as color filters only.
   const CAMERA_EFFECTS = [
@@ -4884,7 +4868,7 @@
           actionEl.classList.toggle("btn-secondary", !state.shareSelectedUserIds.has(id));
           actionEl.classList.toggle("is-selected", state.shareSelectedUserIds.has(id));
           actionEl.setAttribute("aria-pressed", String(state.shareSelectedUserIds.has(id)));
-          actionEl.textContent = state.shareSelectedUserIds.has(id) ? "Tanlandi ✓" : "Tanlash";
+          actionEl.textContent = state.shareSelectedUserIds.has(id) ? "Tanlandi" : "Tanlash";
           const count = $("#share-selected-count");
           if (count) count.textContent = String(state.shareSelectedUserIds.size);
           const send = $("#share-send-selected");
