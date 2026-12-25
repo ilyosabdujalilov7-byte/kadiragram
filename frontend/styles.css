@@ -6429,3 +6429,110 @@ button[aria-label*="orqaga" i]:hover {
   width: 19px; height: 19px; fill: currentColor;
   filter: drop-shadow(0 1px 3px rgba(255,66,104,.25));
 }
+
+
+/* Instagram-style bottom comments sheet */
+#reel-comments-modal.reel-comments-backdrop {
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  background: rgba(0,0,0,.58);
+  z-index: 120;
+}
+#reel-comments-modal .reel-comments-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  height: min(76vh, 720px);
+  max-height: 88vh;
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -14px 50px rgba(0,0,0,.24);
+  animation: reelCommentsRise .25s cubic-bezier(.2,.75,.25,1) both;
+}
+@keyframes reelCommentsRise {
+  from { transform: translateY(32px); opacity: .7; }
+  to { transform: translateY(0); opacity: 1; }
+}
+#reel-comments-modal .reel-comments-handle {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 4px;
+  margin: 10px auto 3px;
+  border-radius: 99px;
+  background: var(--text-muted);
+  opacity: .55;
+}
+#reel-comments-modal .reel-comments-header {
+  flex: 0 0 auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 3px 16px 10px;
+  border-bottom: 1px solid var(--border);
+}
+#reel-comments-modal .reel-comments-header h3 { margin: 0; font-size: .98rem; }
+#reel-comments-modal .reel-comments-header .icon-btn {
+  position: absolute; right: 12px; top: 2px;
+}
+#reel-comments-modal .reel-comments-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+}
+#reel-comments-modal .reel-comment-form {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+#reel-comments-modal .reel-comment-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 42px;
+  padding: 0 15px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  outline: none;
+  color: var(--text);
+  background: var(--surface-soft);
+}
+#reel-comments-modal .reel-comment-send {
+  flex: 0 0 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--primary);
+  font-size: 20px;
+  cursor: pointer;
+}
+#reel-comments-modal .reel-comment-send.hidden { display: none !important; }
+#reel-comments-modal .reel-comment-send:disabled { opacity: .55; cursor: wait; }
+@media (min-width: 700px) {
+  #reel-comments-modal .reel-comments-sheet {
+    margin-bottom: 0;
+    border-radius: 22px 22px 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #reel-comments-modal .reel-comments-sheet { animation: none; }
+}
+#view-reels .reel-actions { z-index: 8; pointer-events: auto; }
+#view-reels .reel-action-btn { position: relative; z-index: 1; pointer-events: auto; touch-action: manipulation; }
