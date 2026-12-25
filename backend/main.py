@@ -13,6 +13,8 @@ import random
 import re
 import sqlite3
 import uuid
+import urllib.parse
+import urllib.request
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
