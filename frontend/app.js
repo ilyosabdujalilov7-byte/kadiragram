@@ -276,6 +276,7 @@
     activeChatUser: null,
     chatConversations: [],
     chatSearchTimer: null,
+    activeCall: null,
     shareContent: null,
     shareSearchTimer: null,
     reelsMuted: true,
@@ -886,8 +887,304 @@
     $("#live-status-pill")?.classList.remove("connected");
   }
 
+  const CALL_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+
+  function sendCallSignal(signal) {
+    const call = state.activeCall;
+    if (!call || !state.ws || state.ws.readyState !== WebSocket.OPEN) return false;
+    state.ws.send(JSON.stringify({
+      type: "call_signal",
+      to_user_id: call.peerId,
+      call_id: call.id,
+      signal,
+    }));
+    return true;
+  }
+
+  function showCallOverlay() {
+    const overlay = $("#call-overlay");
+    if (!overlay) return;
+    overlay.classList.remove("hidden");
+    overlay.setAttribute("aria-hidden", "false");
+    document.body.classList.add("call-open");
+    const call = state.activeCall;
+    $("#call-peer-name").textContent = call?.peerName || "Kadiragram foydalanuvchisi";
+    $("#call-mode-label").textContent = call?.mode === "video" ? "Videoqo‘ng‘iroq" : "Ovozli qo‘ng‘iroq";
+    $("#call-status").textContent = call?.incoming ? "Kiruvchi qo‘ng‘iroq…" : "Ulanmoqda…";
+    $("#call-accept-btn").classList.toggle("hidden", !call?.incoming);
+    $("#call-reject-btn").classList.toggle("hidden", !call?.incoming);
+    $("#call-end-btn").classList.toggle("hidden", Boolean(call?.incoming));
+    $("#call-toggle-camera-btn").classList.toggle("hidden", call?.mode !== "video");
+    $("#call-local-video").classList.toggle("hidden", call?.mode !== "video");
+    $("#call-remote-video").classList.toggle("hidden", call?.mode !== "video");
+    $("#call-remote-audio").classList.toggle("hidden", call?.mode === "video");
+  }
+
+  function updateCallStatus(message) {
+    const status = $("#call-status");
+    if (status) status.textContent = message;
+  }
+
+  async function createCallPeerConnection(call) {
+    const pc = new RTCPeerConnection({ iceServers: CALL_ICE_SERVERS });
+    call.pc = pc;
+    pc.onicecandidate = (event) => {
+      if (event.candidate && state.activeCall === call) {
+        sendCallSignal({ kind: "ice", candidate: event.candidate.toJSON() });
+      }
+    };
+    pc.ontrack = (event) => {
+      if (state.activeCall !== call) return;
+      if (!call.remoteStream) call.remoteStream = new MediaStream();
+      if (!call.remoteStream.getTracks().some((track) => track.id === event.track.id)) {
+        call.remoteStream.addTrack(event.track);
+      }
+      const remoteVideo = $("#call-remote-video");
+      const remoteAudio = $("#call-remote-audio");
+      if (remoteVideo) remoteVideo.srcObject = call.remoteStream;
+      if (remoteAudio) remoteAudio.srcObject = call.remoteStream;
+      remoteVideo?.play?.().catch(() => {});
+      remoteAudio?.play?.().catch(() => {});
+      updateCallStatus("Ulandi");
+    };
+    pc.onconnectionstatechange = () => {
+      if (state.activeCall !== call) return;
+      if (pc.connectionState === "connected") updateCallStatus("Ulandi");
+      if (pc.connectionState === "failed") {
+        updateCallStatus("Aloqa o‘rnatilmadi. Qayta urinib ko‘ring.");
+      }
+      if (pc.connectionState === "disconnected") updateCallStatus("Aloqa uzildi, qayta ulanmoqda…");
+    };
+    return pc;
+  }
+
+  async function startCall(mode) {
+    const peerId = Number(state.activeChatUserId);
+    if (!Number.isInteger(peerId) || peerId <= 0 || peerId === Number(state.user?.id)) {
+      showToast("Avval suhbatni oching.", "alert");
+      return;
+    }
+    if (state.activeCall) {
+      showToast("Avval joriy qo‘ng‘iroqni yakunlang.", "info");
+      return;
+    }
+    if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+      showToast("Server bilan aloqa yo‘q. Bir ozdan keyin qayta urinib ko‘ring.", "alert");
+      return;
+    }
+    const call = {
+      id: (crypto.randomUUID?.() || `call-${Date.now()}-${Math.random().toString(36).slice(2)}`),
+      peerId,
+      peerName: state.activeChatUser?.username ? `@${state.activeChatUser.username}` : "Foydalanuvchi",
+      mode: mode === "video" ? "video" : "audio",
+      incoming: false,
+      pc: null,
+      localStream: null,
+      remoteStream: null,
+      pendingOffer: null,
+      pendingIce: [],
+      muted: false,
+      cameraOff: false,
+    };
+    state.activeCall = call;
+    showCallOverlay();
+    updateCallStatus("Mikrofon va kamera ruxsati kutilmoqda…");
+    try {
+      call.localStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: call.mode === "video",
+      });
+      if (state.activeCall !== call) {
+        call.localStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      const localVideo = $("#call-local-video");
+      if (localVideo) {
+        localVideo.srcObject = call.localStream;
+        localVideo.muted = true;
+        localVideo.play().catch(() => {});
+      }
+      const pc = await createCallPeerConnection(call);
+      call.localStream.getTracks().forEach((track) => pc.addTrack(track, call.localStream));
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      if (!sendCallSignal({ kind: "offer", sdp: pc.localDescription })) {
+        throw new Error("Qo‘ng‘iroq signalini yuborib bo‘lmadi.");
+      }
+      updateCallStatus("Chaqirilmoqda…");
+    } catch (error) {
+      console.error("[Kadiragram] Call start failed:", error);
+      showToast(error?.message || "Qo‘ng‘iroqni boshlash imkoni bo‘lmadi. Mikrofon/kamera ruxsatini tekshiring.", "alert");
+      finishCall(false);
+    }
+  }
+
+  async function acceptIncomingCall() {
+    const call = state.activeCall;
+    if (!call?.incoming || !call.pendingOffer) return;
+    try {
+      updateCallStatus("Mikrofon va kamera ruxsati kutilmoqda…");
+      call.localStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: call.mode === "video",
+      });
+      if (state.activeCall !== call) {
+        call.localStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      const localVideo = $("#call-local-video");
+      if (localVideo) {
+        localVideo.srcObject = call.localStream;
+        localVideo.muted = true;
+        localVideo.play().catch(() => {});
+      }
+      const pc = await createCallPeerConnection(call);
+      call.localStream.getTracks().forEach((track) => pc.addTrack(track, call.localStream));
+      await pc.setRemoteDescription(new RTCSessionDescription(call.pendingOffer));
+      for (const candidate of call.pendingIce.splice(0)) {
+        try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch (_) {}
+      }
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      if (!sendCallSignal({ kind: "answer", sdp: pc.localDescription })) {
+        throw new Error("Javob signalini yuborib bo‘lmadi.");
+      }
+      call.incoming = false;
+      $("#call-accept-btn").classList.add("hidden");
+      $("#call-reject-btn").classList.add("hidden");
+      $("#call-end-btn").classList.remove("hidden");
+      updateCallStatus("Ulanmoqda…");
+    } catch (error) {
+      console.error("[Kadiragram] Accept call failed:", error);
+      showToast(error?.message || "Qo‘ng‘iroqqa ulanib bo‘lmadi. Ruxsatlarni tekshiring.", "alert");
+      finishCall(true, "reject");
+    }
+  }
+
+  function handleIncomingCallSignal(message) {
+    const signal = message.signal || {};
+    const kind = signal.kind;
+    const fromId = Number(message.from_user_id);
+    if (!fromId || fromId === Number(state.user?.id) || !message.call_id) return;
+
+    if (kind === "offer") {
+      if (state.activeCall) {
+        state.ws?.readyState === WebSocket.OPEN && state.ws.send(JSON.stringify({
+          type: "call_signal",
+          to_user_id: fromId,
+          call_id: message.call_id,
+          signal: { kind: "busy" },
+        }));
+        return;
+      }
+      state.activeCall = {
+        id: String(message.call_id),
+        peerId: fromId,
+        peerName: message.from_username ? `@${message.from_username}` : "Kadiragram foydalanuvchisi",
+        mode: signal.sdp?.sdp?.includes("m=video") ? "video" : "audio",
+        incoming: true,
+        pc: null,
+        localStream: null,
+        remoteStream: null,
+        pendingOffer: signal.sdp,
+        pendingIce: [],
+        muted: false,
+        cameraOff: false,
+      };
+      showCallOverlay();
+      updateCallStatus("Kiruvchi qo‘ng‘iroq…");
+      return;
+    }
+
+    const call = state.activeCall;
+    if (!call || call.id !== String(message.call_id) || call.peerId !== fromId) return;
+    if (kind === "answer" && call.pc) {
+      call.pc.setRemoteDescription(new RTCSessionDescription(signal.sdp)).then(async () => {
+        for (const candidate of call.pendingIce.splice(0)) {
+          try { await call.pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch (_) {}
+        }
+        updateCallStatus("Ulanmoqda…");
+      }).catch((error) => {
+        console.error("[Kadiragram] Call answer failed:", error);
+        showToast("Qo‘ng‘iroq javobini qabul qilib bo‘lmadi.", "alert");
+        finishCall(false);
+      });
+    } else if (kind === "ice" && signal.candidate) {
+      if (call.pc?.remoteDescription) {
+        call.pc.addIceCandidate(new RTCIceCandidate(signal.candidate)).catch(() => {});
+      } else {
+        call.pendingIce.push(signal.candidate);
+      }
+    } else if (kind === "reject") {
+      showToast("Foydalanuvchi qo‘ng‘iroqni rad etdi.", "info");
+      finishCall(false);
+    } else if (kind === "busy") {
+      showToast("Foydalanuvchi hozir boshqa qo‘ng‘iroqda.", "info");
+      finishCall(false);
+    } else if (kind === "end") {
+      showToast("Qo‘ng‘iroq yakunlandi.", "info");
+      finishCall(false);
+    }
+  }
+
+  function finishCall(notifyPeer = true, signalKind = "end") {
+    const call = state.activeCall;
+    if (!call) return;
+    if (notifyPeer && !call.incoming) sendCallSignal({ kind: signalKind });
+    else if (notifyPeer && call.incoming && signalKind === "reject") sendCallSignal({ kind: "reject" });
+    call.pc?.close();
+    call.localStream?.getTracks().forEach((track) => track.stop());
+    call.remoteStream?.getTracks().forEach((track) => track.stop());
+    const localVideo = $("#call-local-video");
+    const remoteVideo = $("#call-remote-video");
+    const remoteAudio = $("#call-remote-audio");
+    if (localVideo) localVideo.srcObject = null;
+    if (remoteVideo) remoteVideo.srcObject = null;
+    if (remoteAudio) remoteAudio.srcObject = null;
+    state.activeCall = null;
+    $("#call-overlay")?.classList.add("hidden");
+    $("#call-overlay")?.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("call-open");
+  }
+
+  function toggleCallMute() {
+    const call = state.activeCall;
+    if (!call?.localStream) return;
+    call.muted = !call.muted;
+    call.localStream.getAudioTracks().forEach((track) => { track.enabled = !call.muted; });
+    const button = $("#call-mute-btn");
+    if (button) {
+      button.classList.toggle("active", call.muted);
+      button.textContent = call.muted ? "Mikrofonni yoqish" : "Mikrofonni o‘chirish";
+    }
+  }
+
+  function toggleCallCamera() {
+    const call = state.activeCall;
+    if (!call?.localStream || call.mode !== "video") return;
+    call.cameraOff = !call.cameraOff;
+    call.localStream.getVideoTracks().forEach((track) => { track.enabled = !call.cameraOff; });
+    const button = $("#call-toggle-camera-btn");
+    if (button) {
+      button.classList.toggle("active", call.cameraOff);
+      button.textContent = call.cameraOff ? "Kamerani yoqish" : "Kamerani o‘chirish";
+    }
+  }
+
   function handleWsEvent(msg) {
     if (!msg || !msg.type) return;
+
+    if (msg.type === "call_signal") {
+      handleIncomingCallSignal(msg);
+      return;
+    }
+    if (msg.type === "call_unavailable") {
+      if (state.activeCall?.id === msg.call_id) {
+        showToast("Foydalanuvchi hozir onlayn emas.", "alert");
+        finishCall(false);
+      }
+      return;
+    }
 
     if (msg.type === "presence") {
       state.onlineIds = new Set((msg.online_user_ids || []).map(Number));
@@ -3937,6 +4234,22 @@
   bindCoreActions();
 
   function bindEvents() {
+    window.addEventListener("click", async (event) => {
+      const path = typeof event.composedPath === "function" ? event.composedPath() : [event.target];
+      const button = path.find((node) => node instanceof Element && node.matches("[data-call-action]"));
+      if (!button) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const action = button.dataset.callAction;
+      if (action === "audio") await startCall("audio");
+      else if (action === "video") await startCall("video");
+      else if (action === "accept") await acceptIncomingCall();
+      else if (action === "reject") finishCall(true, "reject");
+      else if (action === "end") finishCall(true, "end");
+      else if (action === "mute") toggleCallMute();
+      else if (action === "camera") toggleCallCamera();
+    }, true);
+
     // Central delegated handler for navigation, stories, posts, reels and shared actions.
     // Capture delegated actions at the window before nested widgets or other
     // page handlers can swallow the click. Controls with these attributes are
