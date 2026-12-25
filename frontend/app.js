@@ -3664,8 +3664,21 @@
   }
 
   function bindEvents() {
+    // Run critical profile/comment actions at window capture, before any page-level
+    // document handler can swallow the event with stopPropagation/stopImmediatePropagation.
+    window.addEventListener("click", (event) => {
+      const path = typeof event.composedPath === "function" ? event.composedPath() : [event.target];
+      const editButton = path.find((node) =>
+        node instanceof Element && node.matches("#open-edit-profile-btn, [data-action='open-edit-profile']")
+      );
+      if (!editButton) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      openEditProfileModal();
+    }, true);
+
     // Stable profile and comment handlers are registered before optional feature bindings.
-    document.addEventListener("click", async (event) => {
+    window.addEventListener("click", async (event) => {
       const target = event.target instanceof Element ? event.target : event.target?.parentElement;
       if (!target) return;
       const likeButton = target.closest("[data-comment-like]");
@@ -3690,7 +3703,7 @@
       }
     }, true);
 
-    document.addEventListener("submit", async (event) => {
+    window.addEventListener("submit", async (event) => {
       const form = event.target instanceof Element ? event.target : null;
       if (!form) return;
       if (form.matches("#edit-profile-form")) {
