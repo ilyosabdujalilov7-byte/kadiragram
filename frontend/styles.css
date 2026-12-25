@@ -5064,7 +5064,7 @@ button, input, textarea, select { min-width: 0; }
   #linked-accounts-list .linked-account-actions .btn { min-width:52px; padding-inline:7px !important; }
 }
 
-/* Winter-only snow overlay, shown after copying a Reel link in Dec–Feb. */
+/* Seasonal snow: active across the app in Dec–Feb, except immersive media views. */
 .seasonal-snow-layer {
   position:fixed;
   inset:0;
@@ -5072,6 +5072,14 @@ button, input, textarea, select { min-width: 0; }
   overflow:hidden;
   pointer-events:none;
   contain:strict;
+}
+/* Keep the falling snow out of immersive content and creation screens. */
+body:has(#view-reels:not(.hidden)) .seasonal-snow-layer,
+body:has(#story-modal:not(.hidden)) .seasonal-snow-layer,
+body:has(#post-modal:not(.hidden)) .seasonal-snow-layer,
+body:has(#create-modal:not(.hidden) .create-mode-tab.active[data-create-mode="reel"]) .seasonal-snow-layer,
+body.seasonal-story-camera .seasonal-snow-layer {
+  display:none !important;
 }
 .seasonal-snowflake {
   position:absolute;
