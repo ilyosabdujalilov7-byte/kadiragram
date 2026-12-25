@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import hmac
 import io
 import random
@@ -477,6 +478,24 @@ def _remove_local_upload(url: str) -> None:
 def _ensure_messages_table(conn: sqlite3.Connection) -> None:
     # The canonical table is created by backend.database.SCHEMA for SQLite and PostgreSQL.
     return None
+
+
+@app.get("/api/call-config")
+def get_call_config(current_user: dict = Depends(get_current_user)):
+    """Return authenticated WebRTC ICE configuration; TURN secrets are server-side env vars."""
+    urls = [item.strip() for item in os.getenv("TURN_URLS", "").split(",") if item.strip()]
+    ice_servers: list[dict[str, Any]] = [
+        {"urls": "stun:stun.l.google.com:19302"}
+    ]
+    username = os.getenv("TURN_USERNAME", "").strip()
+    credential = os.getenv("TURN_CREDENTIAL", "").strip()
+    if urls and username and credential:
+        ice_servers.append({
+            "urls": urls,
+            "username": username,
+            "credential": credential,
+        })
+    return {"ice_servers": ice_servers, "turn_enabled": len(ice_servers) > 1}
 
 
 @app.websocket("/ws")
