@@ -296,6 +296,7 @@
     chatSearchTimer: null,
     activeCall: null,
     shareContent: null,
+    shareSelectedUserIds: new Set(),
     shareSearchTimer: null,
     reelsMuted: true,
     reelMediaScale: 1,
@@ -2588,6 +2589,7 @@
   }
   function openShareModal(type, contentId) {
     const isReel = type === "reel";
+    state.shareSelectedUserIds = new Set();
     const url = `${location.origin}/?${isReel ? "reel" : "post"}=${encodeURIComponent(contentId)}`;
     const reel = isReel ? state.reels.find((item) => Number(item.id) === Number(contentId)) : null;
     state.shareContent = { type: isReel ? "reel" : "post", id: Number(contentId), url, mediaUrl: reel?.media_url || "", mediaType: reel?.media_type || "video" };
@@ -2622,7 +2624,7 @@
                 <strong>${esc(user.username)}${verifiedHtml(user.is_verified)}</strong>
                 <small>${esc(user.full_name || "")}</small>
               </span>
-              <button type="button" class="btn btn-primary btn-sm share-send-btn" data-action="share-to-user" data-user-id="${user.id}">Yuborish</button>
+              <button type="button" class="btn ${state.shareSelectedUserIds.has(Number(user.id)) ? "btn-primary is-selected" : "btn-secondary"} btn-sm share-send-btn" data-action="share-toggle-user" data-user-id="${user.id}" aria-pressed="${state.shareSelectedUserIds.has(Number(user.id))}">${state.shareSelectedUserIds.has(Number(user.id)) ? "Tanlandi ✓" : "Tanlash"}</button>
             </div>
           `).join("")
         : `<div class="drawer-empty">${term ? "Foydalanuvchi topilmadi." : "Hozircha obuna yoki suhbatlaringizdagi odam yo‘q. Qidiruv orqali toping."}</div>`;
@@ -2644,14 +2646,43 @@
         method: "POST",
         body: { body: `${label} ${shared.url}` },
       });
-      button.textContent = "Yuborildi ✓";
+      button.textContent = "Yuborildi";
       button.classList.add("is-sent");
       loadChatConversations();
-      showToast("Havola xabar orqali yuborildi", "check");
     } catch (err) {
       button.disabled = false;
       button.textContent = originalText || "Yuborish";
       showToast(err.message, "alert");
+    }
+  }
+
+  async function sendSharedContentToSelected(button) {
+    const ids = [...(state.shareSelectedUserIds || new Set())];
+    if (!state.shareContent || !ids.length || button?.disabled) return;
+    button.disabled = true;
+    const original = button.textContent;
+    button.textContent = "Yuborilmoqda...";
+    const shared = state.shareContent;
+    const label = shared.type === "reel" ? "🎬 Reelni ko‘ring:" : "🖼️ Postni ko‘ring:";
+    const failures = [];
+    for (const recipientId of ids) {
+      try {
+        await api(`/api/messages/${recipientId}`, {
+          method: "POST",
+          body: { body: `${label} ${shared.url}` },
+        });
+      } catch (error) {
+        failures.push(error?.message || String(recipientId));
+      }
+    }
+    button.disabled = false;
+    button.textContent = original;
+    if (failures.length) {
+      showToast(`${ids.length - failures.length} ta yuborildi, ${failures.length} tasiga yuborilmadi.`, "alert");
+    } else {
+      closeModal("share-modal");
+      state.shareSelectedUserIds.clear();
+      loadChatConversations();
     }
   }
 
@@ -4840,6 +4871,23 @@
           $("#create-file-input").dispatchEvent(new Event("change", { bubbles: true }));
           showToast("Video hikoya sifatida tayyor. Joylash tugmasini bosing.", "check");
         } catch (err) { showToast(err.message || "Hikoyaga qo‘shib bo‘lmadi", "alert"); }
+      } else if (action === "share-toggle-user") {
+        const id = Number(actionEl.getAttribute("data-user-id"));
+        if (Number.isInteger(id) && id > 0) {
+          if (state.shareSelectedUserIds.has(id)) state.shareSelectedUserIds.delete(id);
+          else state.shareSelectedUserIds.add(id);
+          actionEl.classList.toggle("btn-primary", state.shareSelectedUserIds.has(id));
+          actionEl.classList.toggle("btn-secondary", !state.shareSelectedUserIds.has(id));
+          actionEl.classList.toggle("is-selected", state.shareSelectedUserIds.has(id));
+          actionEl.setAttribute("aria-pressed", String(state.shareSelectedUserIds.has(id)));
+          actionEl.textContent = state.shareSelectedUserIds.has(id) ? "Tanlandi ✓" : "Tanlash";
+          const count = $("#share-selected-count");
+          if (count) count.textContent = String(state.shareSelectedUserIds.size);
+          const send = $("#share-send-selected");
+          if (send) send.disabled = state.shareSelectedUserIds.size === 0;
+        }
+      } else if (action === "share-send-selected") {
+        await sendSharedContentToSelected(actionEl);
       } else if (action === "share-to-user") {
         await sendSharedContent(actionEl.getAttribute("data-user-id"), actionEl);
       } else if (action === "delete-post") {
@@ -5906,12 +5954,12 @@
         if (state.createMode === "post") {
           fd.append("location", $("#create-location").value);
           await api("/api/posts", { method: "POST", body: fd });
-          showUploadSuccessModal("Post muvaffaqiyatli joylandi!");
+          // Post joylanganda alohida muvaffaqiyat belgisi ko'rsatilmaydi.
         } else if (state.createMode === "reel") {
           fd.append("audio_name", $("#create-audio").value);
           fd.append("media_scale", String(state.reelMediaScale));
           await api("/api/reels", { method: "POST", body: fd });
-          showUploadSuccessModal("Reels muvaffaqiyatli joylandi!");
+          // Reel joylanganda alohida muvaffaqiyat belgisi ko'rsatilmaydi.
         } else {
           await api("/api/stories", { method: "POST", body: fd });
           // Story yuklanganda alohida modal ko'rsatilmaydi.
