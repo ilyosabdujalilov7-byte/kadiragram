@@ -78,6 +78,10 @@ class DirectMessageUpdateRequest(BaseModel):
     body: str
 
 
+class DirectMessageReactionRequest(BaseModel):
+    emoji: str
+
+
 class DeleteMessageRequest(BaseModel):
     scope: str = "me"
 
@@ -935,7 +939,79 @@ async def get_messages(other_user_id: int, current_user: dict = Depends(get_curr
     user = dict(user_row)
     user["is_verified"] = bool(user.get("is_verified"))
     user["is_online"] = int(user["id"]) in ws_manager.online_user_ids()
-    return {"user": user, "messages": [dict(r) for r in rows]}
+    messages = [dict(r) for r in rows]
+    if messages:
+        ids = [int(message["id"]) for message in messages]
+        placeholders = ",".join("?" for _ in ids)
+        reaction_rows = conn.execute(
+            f"""SELECT message_id, user_id, emoji FROM message_reactions
+                WHERE message_id IN ({placeholders}) ORDER BY created_at ASC""",
+            tuple(ids),
+        ).fetchall()
+        grouped = {}
+        for reaction in reaction_rows:
+            item = grouped.setdefault(int(reaction["message_id"]), {})
+            emoji = reaction["emoji"]
+            bucket = item.setdefault(emoji, {"emoji": emoji, "count": 0, "reacted_by_me": False})
+            bucket["count"] += 1
+            if int(reaction["user_id"]) == me:
+                bucket["reacted_by_me"] = True
+        for message in messages:
+            message["reactions"] = list(grouped.get(int(message["id"]), {}).values())
+    return {"user": user, "messages": messages}
+
+
+@app.post("/api/messages/{message_id}/reaction")
+async def set_direct_message_reaction(
+    message_id: int,
+    payload: DirectMessageReactionRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    me = current_user["id"]
+    emoji = (payload.emoji or "").strip()
+    allowed = {"❤️", "😂", "😮", "😢", "🔥", "👍", "👎", "🥰", "🎉", "🙏", "😍", "👏"}
+    if emoji not in allowed:
+        raise HTTPException(status_code=400, detail="Bu reaksiya qo'llab-quvvatlanmaydi.")
+    with get_db() as conn:
+        row = conn.execute(
+            """SELECT id, sender_id, recipient_id FROM direct_messages
+               WHERE id = ? AND deleted_for_everyone = 0
+                 AND ((sender_id = ? AND deleted_for_sender = 0)
+                   OR (recipient_id = ? AND deleted_for_recipient = 0))""",
+            (message_id, me, me),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Xabar topilmadi.")
+        existing = conn.execute(
+            "SELECT emoji FROM message_reactions WHERE message_id = ? AND user_id = ?",
+            (message_id, me),
+        ).fetchone()
+        if existing and existing["emoji"] == emoji:
+            conn.execute("DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?", (message_id, me))
+            selected = None
+        else:
+            conn.execute(
+                """INSERT INTO message_reactions (message_id, user_id, emoji, created_at)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT (message_id, user_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at""",
+                (message_id, me, emoji, utc_now_iso()),
+            )
+            selected = emoji
+        reactions = conn.execute(
+            """SELECT emoji, COUNT(*) AS count,
+                      MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS reacted_by_me
+               FROM message_reactions WHERE message_id = ? GROUP BY emoji ORDER BY MIN(created_at)""",
+            (me, message_id),
+        ).fetchall()
+    result = [{"emoji": item["emoji"], "count": int(item["count"]), "reacted_by_me": bool(item["reacted_by_me"])} for item in reactions]
+    sender_id, recipient_id = int(row["sender_id"]), int(row["recipient_id"])
+    for user_id in {sender_id, recipient_id}:
+        await ws_manager.send_to_user(user_id, {
+            "type": "dm_reaction_changed",
+            "message_id": message_id,
+            "other_user_id": recipient_id if user_id == sender_id else sender_id,
+        })
+    return {"success": True, "selected": selected, "reactions": result}
 
 
 @app.put("/api/messages/{message_id}")
