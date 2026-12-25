@@ -2411,7 +2411,7 @@
               <strong>${esc(user.username || "user")}${verifiedHtml(user.is_verified)}</strong>
               <time>${timeAgo(conversation.last_message_at)}</time>
             </span>
-            <span class="chat-conversation-preview">${esc(conversation.last_message || "")}</span>
+            <span class="chat-conversation-preview">${esc(String(conversation.last_message || "").startsWith("__KADIRAGRAM_REEL__:") ? "🎬 Reels yuborildi" : (conversation.last_message || ""))}</span>
           </span>
           ${conversation.unread_count ? `<span class="chat-unread-pill">${conversation.unread_count}</span>` : ""}
         </button>
@@ -2526,7 +2526,7 @@
       const preview = mediaType === "image"
         ? `<img class="chat-reel-preview-media" src="${esc(mediaUrl)}" alt="Reels rasmi" loading="lazy" />`
         : `<video class="chat-reel-preview-media" src="${esc(mediaUrl)}" controls playsinline preload="metadata"></video>`;
-      return `<a class="chat-reel-preview" href="/?reel=${reelId}" aria-label="Reelsni Kadiragramda ochish">${preview}<span class="chat-reel-preview-caption"><strong>Kadiragram Reels</strong><span>Reelsni ko‘rish ↗</span></span></a>`;
+      return `<div class="chat-reel-preview">${preview}<span class="chat-reel-preview-caption"><strong>Kadiragram Reels</strong><a href="/?reel=${reelId}">Reelsni ko‘rish ↗</a></span></div>`;
     }
     const media = String(body || "").match(/^__KADIRAGRAM_MEDIA__:(image|video|audio):(.+)$/);
     if (media) {
