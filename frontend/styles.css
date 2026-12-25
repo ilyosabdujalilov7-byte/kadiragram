@@ -5331,3 +5331,6 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
 .chat-camera-record-btn.is-recording span { border-radius:9px; transform:scale(.72); }
 .chat-camera-record-btn.hidden { display:none !important; }
 @media(max-width:520px) { .chat-camera-modal { padding:env(safe-area-inset-top) 12px calc(12px + env(safe-area-inset-bottom)); } .chat-camera-preview-wrap { aspect-ratio:3/4; max-height:calc(100dvh - 150px); } }
+
+.chat-camera-side-btn.active { color:#93c5fd; }
+.chat-camera-side-btn.active svg { filter:drop-shadow(0 0 5px rgba(59,130,246,.55)); }
