@@ -777,9 +777,6 @@
   </div>
   <button id="camera-start-btn" type="button" class="camera-action-btn"><span>✦</span> Kamerani ochish</button>
   <video id="camera-live-preview" class="camera-live-preview hidden" autoplay muted playsinline></video>
-  <button id="camera-switch-btn" type="button" class="camera-bottom-switch-btn hidden" aria-label="Old va orqa kamerani almashtirish" title="Kamerani almashtirish">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a3 3 0 0 1 3 3v1M17 17H7a3 3 0 0 1-3-3v-1M17 4l3 3-3 3M7 20l-3-3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="8" y="9" width="8" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-  </button>
   <div id="camera-sticker-overlay" class="camera-sticker-overlay hidden" aria-hidden="true"></div>
   <div class="camera-side-modes">
     <button type="button" data-camera-mode="create"><span>Aa</span>Yaratish</button>
@@ -789,11 +786,13 @@
   </div>
   <div class="camera-studio-bottom">
     <div id="camera-live-tools" class="camera-live-tools hidden">● REC tugmasini bosib yozishni boshlang</div>
-    <div id="camera-effect-strip" class="camera-effect-strip hidden"></div>
     <div class="camera-shutter-row">
       <button type="button" id="camera-gallery-btn" class="camera-gallery-btn" aria-label="Fayl tanlash">▧</button>
       <button id="camera-record-btn" type="button" class="camera-record-btn hidden" aria-label="Yozishni boshlash"><span></span></button>
-      <span class="camera-shutter-hint">HIKOYA</span>
+      <div id="camera-effect-strip" class="camera-effect-strip hidden" aria-label="Kamera effektlari"></div>
+      <button id="camera-switch-btn" type="button" class="camera-bottom-switch-btn hidden" aria-label="Old va orqa kamerani almashtirish" title="Kamerani almashtirish">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a3 3 0 0 1 3 3v1M17 17H7a3 3 0 0 1-3-3v-1M17 4l3 3-3 3M7 20l-3-3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="8" y="9" width="8" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
     </div>
   </div>
 </div><div id="filter-strip" class="filter-strip hidden"></div><div id="reel-scale-field" class="field hidden"><label for="reel-scale-input">Masshtab: <strong id="reel-scale-value">100%</strong></label><input id="reel-scale-input" type="range" min="0.5" max="1.5" step="0.05" value="1" /></div><label class="field"><span id="caption-label">Izoh</span><textarea id="create-caption" rows="3" maxlength="2000" placeholder="Nimadir yozing..."></textarea></label><label id="location-field" class="field"><span>Joylashuv</span><input id="create-location" type="text" placeholder="Toshkent, O'zbekiston" /></label><label id="audio-field" class="field hidden"><span>Audio nomi</span><input id="create-audio" type="text" placeholder="Original audio" /></label><div id="create-error" class="form-error hidden"></div><button id="create-submit-btn" type="submit" class="btn btn-primary">Ulashish</button></form></div></div>
