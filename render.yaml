@@ -2,7 +2,11 @@ services:
   - type: web
     name: kadiragram
     runtime: python
-    plan: free
+    plan: starter
+    disk:
+      name: kadiragram-uploads
+      mountPath: /var/data
+      sizeGB: 10
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
@@ -13,9 +17,12 @@ services:
         fromDatabase:
           name: kadiragram-db
           property: connectionString
+      - key: KADIRAGRAM_UPLOADS_DIR
+        value: /var/data/uploads
 
 databases:
   - name: kadiragram-db
     databaseName: kadiragram
     user: kadiragram
-    plan: free
+    plan: 0.1c-256mb
+    diskSizeGB: 5
