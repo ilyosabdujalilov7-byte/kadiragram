@@ -326,8 +326,23 @@ SCHEMA = """
                 created_at TEXT NOT NULL,
                 is_read INTEGER NOT NULL DEFAULT 0,
                 read_at TEXT,
+                edited_at TEXT,
+                deleted_for_sender INTEGER NOT NULL DEFAULT 0,
+                deleted_for_recipient INTEGER NOT NULL DEFAULT 0,
+                deleted_for_everyone INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
                 FOREIGN KEY (recipient_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS chat_hidden (
+                user_id INTEGER NOT NULL,
+                other_user_id INTEGER NOT NULL,
+                hidden_after_message_id INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, other_user_id),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (other_user_id) REFERENCES users(id) ON DELETE CASCADE,
+                CHECK (user_id <> other_user_id)
             );
 
             CREATE TABLE IF NOT EXISTS app_migrations (
@@ -355,6 +370,7 @@ SCHEMA = """
             CREATE INDEX IF NOT EXISTS idx_blocked_users_blocked ON blocked_users(blocked_id, blocker_id);
             CREATE INDEX IF NOT EXISTS idx_direct_messages_sender ON direct_messages(sender_id, recipient_id, id DESC);
             CREATE INDEX IF NOT EXISTS idx_direct_messages_recipient ON direct_messages(recipient_id, sender_id, id DESC);
+            CREATE INDEX IF NOT EXISTS idx_chat_hidden_user ON chat_hidden(user_id, other_user_id, hidden_after_message_id);
             """
 
 
@@ -371,6 +387,12 @@ def _init_postgres() -> None:
                 pg.execute(statement)
         pg.execute("ALTER TABLE notifications ADD COLUMN IF NOT EXISTS reel_id INTEGER")
         pg.execute("ALTER TABLE direct_messages ADD COLUMN IF NOT EXISTS read_at TEXT")
+        pg.execute("ALTER TABLE direct_messages ADD COLUMN IF NOT EXISTS edited_at TEXT")
+        pg.execute("ALTER TABLE direct_messages ADD COLUMN IF NOT EXISTS deleted_for_sender INTEGER NOT NULL DEFAULT 0")
+        pg.execute("ALTER TABLE direct_messages ADD COLUMN IF NOT EXISTS deleted_for_recipient INTEGER NOT NULL DEFAULT 0")
+        pg.execute("ALTER TABLE direct_messages ADD COLUMN IF NOT EXISTS deleted_for_everyone INTEGER NOT NULL DEFAULT 0")
+        pg.execute("CREATE TABLE IF NOT EXISTS chat_hidden (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, other_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, hidden_after_message_id INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, PRIMARY KEY (user_id, other_user_id), CHECK (user_id <> other_user_id))")
+        pg.execute("CREATE INDEX IF NOT EXISTS idx_chat_hidden_user ON chat_hidden(user_id, other_user_id, hidden_after_message_id)")
         pg.execute("ALTER TABLE reel_views ADD COLUMN IF NOT EXISTS watch_count INTEGER NOT NULL DEFAULT 1")
         pg.execute("CREATE TABLE IF NOT EXISTS blocked_users (blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at TEXT NOT NULL, PRIMARY KEY (blocker_id, blocked_id), CHECK (blocker_id <> blocked_id))")
 
@@ -390,6 +412,16 @@ def _init_sqlite() -> None:
         message_columns = {row["name"] for row in conn.execute("PRAGMA table_info(direct_messages)")}
         if "read_at" not in message_columns:
             conn.execute("ALTER TABLE direct_messages ADD COLUMN read_at TEXT")
+        if "edited_at" not in message_columns:
+            conn.execute("ALTER TABLE direct_messages ADD COLUMN edited_at TEXT")
+        if "deleted_for_sender" not in message_columns:
+            conn.execute("ALTER TABLE direct_messages ADD COLUMN deleted_for_sender INTEGER NOT NULL DEFAULT 0")
+        if "deleted_for_recipient" not in message_columns:
+            conn.execute("ALTER TABLE direct_messages ADD COLUMN deleted_for_recipient INTEGER NOT NULL DEFAULT 0")
+        if "deleted_for_everyone" not in message_columns:
+            conn.execute("ALTER TABLE direct_messages ADD COLUMN deleted_for_everyone INTEGER NOT NULL DEFAULT 0")
+        conn.execute("CREATE TABLE IF NOT EXISTS chat_hidden (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, other_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, hidden_after_message_id INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, PRIMARY KEY (user_id, other_user_id), CHECK (user_id <> other_user_id))")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_chat_hidden_user ON chat_hidden(user_id, other_user_id, hidden_after_message_id)")
         view_columns = {row["name"] for row in conn.execute("PRAGMA table_info(reel_views)")}
         if "watch_count" not in view_columns:
             conn.execute("ALTER TABLE reel_views ADD COLUMN watch_count INTEGER NOT NULL DEFAULT 1")
