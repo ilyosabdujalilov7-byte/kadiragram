@@ -325,6 +325,7 @@ SCHEMA = """
                 body TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 is_read INTEGER NOT NULL DEFAULT 0,
+                read_at TEXT,
                 FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
                 FOREIGN KEY (recipient_id) REFERENCES users(id) ON DELETE CASCADE
             );
@@ -369,6 +370,7 @@ def _init_postgres() -> None:
             if statement.strip():
                 pg.execute(statement)
         pg.execute("ALTER TABLE notifications ADD COLUMN IF NOT EXISTS reel_id INTEGER")
+        pg.execute("ALTER TABLE direct_messages ADD COLUMN IF NOT EXISTS read_at TEXT")
         pg.execute("CREATE TABLE IF NOT EXISTS blocked_users (blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at TEXT NOT NULL, PRIMARY KEY (blocker_id, blocked_id), CHECK (blocker_id <> blocked_id))")
 
 
@@ -384,6 +386,9 @@ def _init_sqlite() -> None:
         notification_columns = {row["name"] for row in conn.execute("PRAGMA table_info(notifications)")}
         if "reel_id" not in notification_columns:
             conn.execute("ALTER TABLE notifications ADD COLUMN reel_id INTEGER")
+        message_columns = {row["name"] for row in conn.execute("PRAGMA table_info(direct_messages)")}
+        if "read_at" not in message_columns:
+            conn.execute("ALTER TABLE direct_messages ADD COLUMN read_at TEXT")
 
 
 def init_db() -> None:
