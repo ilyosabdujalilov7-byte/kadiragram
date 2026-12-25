@@ -3701,7 +3701,7 @@ button, input, textarea, select { min-width: 0; }
 
 /* Seasonal Santa hat on the desktop logo and mobile wordmark. */
 .desktop-brand-logo,
-.mobile-brand-title { position:relative; }
+.seasonal-logo { position:relative; }
 .santa-hat {
   position:absolute;
   z-index:2;
@@ -3715,10 +3715,13 @@ button, input, textarea, select { min-width: 0; }
   pointer-events:none;
   filter:drop-shadow(0 2px 2px rgba(0,0,0,.28));
 }
-.mobile-brand-title .santa-hat {
-  top:-13px;
-  right:-12px;
+.seasonal-logo .santa-hat,
+.desktop-brand-logo .santa-hat {
+  top:-10px;
+  left:-8px;
+  right:auto;
   font-size:19px;
+  transform:rotate(-18deg);
 }
 @media (max-width: 860px) {
   #view-profile #profile-header {
