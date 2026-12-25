@@ -5896,3 +5896,169 @@ button[aria-label*="yopish" i]:hover {
   background: linear-gradient(145deg, rgba(255,255,255,.20), rgba(255,255,255,.055));
   box-shadow: 0 8px 24px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.24);
 }
+
+
+/* Refined iOS 26 navigation glass: centered glyphs, luminous double rim and tactile pop. */
+#chat-page-back-btn,
+#chat-back-btn,
+#camera-close-btn,
+#camera-flash-btn,
+#story-close-btn,
+.story-icon-btn,
+.chat-image-viewer-back,
+.chat-mobile-header button,
+.chat-camera-top button,
+button.icon-btn,
+button[aria-label="Orqaga"],
+button[aria-label="Yopish"],
+button[aria-label="Kamerani yopish"] {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,.48);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 28% 18%, rgba(255,255,255,.48), transparent 48%),
+    linear-gradient(145deg, rgba(255,255,255,.28), rgba(255,255,255,.075));
+  color: inherit;
+  -webkit-backdrop-filter: blur(26px) saturate(1.9);
+  backdrop-filter: blur(26px) saturate(1.9);
+  box-shadow:
+    0 8px 25px rgba(0,0,0,.17),
+    inset 0 1.5px 0 rgba(255,255,255,.58),
+    inset 0 -1px 0 rgba(255,255,255,.16),
+    0 0 0 1px rgba(255,255,255,.08);
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  transition: transform .32s cubic-bezier(.18,.89,.32,1.45),
+    border-color .25s ease, background .25s ease, box-shadow .25s ease;
+}
+#chat-page-back-btn .nav-svg,
+#chat-back-btn .nav-svg,
+#camera-close-btn .nav-svg,
+#camera-flash-btn .nav-svg,
+#story-close-btn .nav-svg,
+.story-icon-btn .nav-svg,
+.chat-image-viewer-back svg,
+.chat-mobile-header button .nav-svg,
+.chat-mobile-header button svg,
+.chat-camera-top button svg,
+button.icon-btn .nav-svg,
+button.icon-btn svg,
+button[aria-label="Orqaga"] .nav-svg,
+button[aria-label="Yopish"] .nav-svg {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  margin: 0;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+#chat-page-back-btn svg,
+#chat-back-btn svg,
+#camera-close-btn svg,
+#camera-flash-btn svg,
+#story-close-btn svg,
+.story-icon-btn svg,
+.chat-mobile-header button svg,
+.chat-camera-top button svg,
+button.icon-btn svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+  margin: 0;
+}
+#chat-page-back-btn:hover,
+#chat-back-btn:hover,
+#camera-close-btn:hover,
+#camera-flash-btn:hover,
+#story-close-btn:hover,
+.story-icon-btn:hover,
+.chat-image-viewer-back:hover,
+.chat-mobile-header button:hover,
+.chat-camera-top button:hover,
+button.icon-btn:hover,
+button[aria-label="Orqaga"]:hover,
+button[aria-label="Yopish"]:hover,
+button[aria-label="Kamerani yopish"]:hover {
+  transform: translateY(-2px) scale(1.045);
+  border-color: rgba(255,255,255,.78);
+  background:
+    radial-gradient(circle at 28% 18%, rgba(255,255,255,.58), transparent 48%),
+    linear-gradient(145deg, rgba(255,255,255,.40), rgba(255,255,255,.14));
+  box-shadow:
+    0 12px 30px rgba(0,0,0,.22),
+    inset 0 1.5px 0 rgba(255,255,255,.72),
+    inset 0 -1px 0 rgba(255,255,255,.2),
+    0 0 0 3px rgba(255,255,255,.09);
+}
+#chat-page-back-btn:active,
+#chat-back-btn:active,
+#camera-close-btn:active,
+#camera-flash-btn:active,
+#story-close-btn:active,
+.story-icon-btn:active,
+.chat-image-viewer-back:active,
+.chat-mobile-header button:active,
+.chat-camera-top button:active,
+button.icon-btn:active,
+button[aria-label="Orqaga"]:active,
+button[aria-label="Yopish"]:active,
+button[aria-label="Kamerani yopish"]:active {
+  transform: scale(.84) rotate(-5deg);
+  animation: liquid-glass-tap .48s cubic-bezier(.2,.85,.25,1);
+  box-shadow:
+    0 3px 10px rgba(0,0,0,.16),
+    inset 0 2px 5px rgba(255,255,255,.24),
+    0 0 0 5px rgba(255,255,255,.10);
+}
+@keyframes liquid-glass-tap {
+  0% { filter: brightness(1); }
+  35% { filter: brightness(1.32); }
+  100% { filter: brightness(1); }
+}
+[data-theme="dark"] #chat-page-back-btn,
+[data-theme="dark"] #chat-back-btn,
+[data-theme="dark"] #camera-close-btn,
+[data-theme="dark"] #camera-flash-btn,
+[data-theme="dark"] #story-close-btn,
+[data-theme="dark"] .story-icon-btn,
+[data-theme="dark"] .chat-image-viewer-back,
+[data-theme="dark"] .chat-mobile-header button,
+[data-theme="dark"] .chat-camera-top button,
+[data-theme="dark"] button.icon-btn {
+  border-color: rgba(255,255,255,.30);
+  background:
+    radial-gradient(circle at 28% 18%, rgba(255,255,255,.28), transparent 48%),
+    linear-gradient(145deg, rgba(255,255,255,.19), rgba(255,255,255,.045));
+  box-shadow:
+    0 9px 28px rgba(0,0,0,.34),
+    inset 0 1.5px 0 rgba(255,255,255,.34),
+    inset 0 -1px 0 rgba(255,255,255,.08),
+    0 0 0 1px rgba(255,255,255,.06);
+}
+@media (max-width: 600px) {
+  #chat-page-back-btn,
+  #chat-back-btn,
+  #camera-close-btn,
+  #camera-flash-btn,
+  #story-close-btn,
+  .story-icon-btn,
+  .chat-image-viewer-back,
+  .chat-mobile-header button,
+  .chat-camera-top button,
+  button.icon-btn {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    min-height: 42px;
+  }
+}
