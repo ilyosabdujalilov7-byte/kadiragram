@@ -871,6 +871,63 @@ async def send_message(
 
 
 
+@app.post("/api/messages/{other_user_id}/media", status_code=status.HTTP_201_CREATED)
+async def send_message_media(
+    other_user_id: int,
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+):
+    me = current_user["id"]
+    content_type = (file.content_type or "").lower()
+    filename = (file.filename or "").lower()
+    if content_type.startswith("image/"):
+        media_kind = "image"
+        media_url = _save_uploaded_image(file, "messages")
+    elif content_type.startswith("video/") or Path(filename).suffix in ALLOWED_VIDEO_EXTS:
+        media_kind = "video"
+        media_url = _save_uploaded_video(file, "messages")
+    elif content_type.startswith("audio/") or Path(filename).suffix in {".webm", ".ogg", ".m4a", ".mp3", ".wav"}:
+        media_kind = "audio"
+        raw = file.file.read()
+        if not raw:
+            raise HTTPException(status_code=400, detail="Ovozli xabar bo'sh.")
+        if len(raw) > 20 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail="Ovozli xabar 20 MB dan oshmasligi kerak.")
+        ext = Path(filename).suffix.lower()
+        if ext not in {".webm", ".ogg", ".m4a", ".mp3", ".wav"}:
+            ext = ".webm"
+        dest_dir = UPLOADS_DIR / "messages"
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        media_url = f"/uploads/messages/{uuid.uuid4().hex}{ext}"
+        (UPLOADS_DIR / "messages" / Path(media_url).name).write_bytes(raw)
+    else:
+        raise HTTPException(status_code=400, detail="Faqat rasm, video yoki ovozli xabar yuborish mumkin.")
+
+    with get_db() as conn:
+        _ensure_messages_table(conn)
+        target = conn.execute("SELECT id FROM users WHERE id = ?", (other_user_id,)).fetchone()
+        if not target:
+            _remove_local_upload(media_url)
+            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        if _is_blocked(conn, me, other_user_id):
+            _remove_local_upload(media_url)
+            raise HTTPException(status_code=403, detail="Bu foydalanuvchi bilan xabar almashib bo'lmaydi.")
+        created_at = utc_now_iso()
+        body = f"__KADIRAGRAM_MEDIA__:{media_kind}:{media_url}"
+        cur = conn.execute(
+            "INSERT INTO direct_messages (sender_id, recipient_id, body, created_at) VALUES (?, ?, ?, ?)",
+            (me, other_user_id, body, created_at),
+        )
+        msg_id = cur.lastrowid
+
+    msg_data = {
+        "id": msg_id, "sender_id": me, "recipient_id": other_user_id,
+        "sender_username": current_user["username"], "body": body, "created_at": created_at,
+    }
+    await ws_manager.send_to_user(other_user_id, {"type": "dm_message", "message": msg_data})
+    return {"message": msg_data}
+
+
 @app.post("/api/posts", status_code=status.HTTP_201_CREATED)
 def create_post(
     file: UploadFile = File(...),
