@@ -31,7 +31,7 @@ USER_COLUMNS = (
 
 
 def _load_secret() -> bytes:
-    env_secret = os.environ.get("PIXGRAM_SECRET", "").strip()
+    env_secret = (os.environ.get("PIXGRAM_SECRET") or os.environ.get("SESSION_SECRET") or "").strip()
     if env_secret:
         return env_secret.encode("utf-8")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
