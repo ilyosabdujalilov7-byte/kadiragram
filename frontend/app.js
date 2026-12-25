@@ -3792,7 +3792,7 @@
       const isControl = clickTarget.matches("button, a, [role='button']");
       const findControl = (selector) => clickTarget.matches(selector)
         ? clickTarget
-        : (isControl ? null : findControl(selector));
+        : (isControl ? null : clickTarget.closest(selector));
       const closeModalBtn = findControl("[data-close-modal]");
       if (closeModalBtn) {
         const modalId = closeModalBtn.getAttribute("data-close-modal");
