@@ -1375,7 +1375,7 @@
       if (!q) {
         const [sug, reelsRes] = await Promise.all([
           api("/api/users/suggested?limit=8"),
-          api("/api/reels?limit=6"),
+          api(`/api/reels?limit=6&language=${encodeURIComponent(interfaceLanguage)}`),
         ]);
         const users = sug.users || [];
         const reels = reelsRes.reels || [];
@@ -1504,7 +1504,7 @@
     stopReelPlayback();
     feed.innerHTML = `<div class="skeleton-card" style="height:100%;"><div class="skeleton-box" style="height:100%;"></div></div>`;
     try {
-      const data = await api("/api/reels?limit=30");
+      const data = await api(`/api/reels?limit=30&language=${encodeURIComponent(interfaceLanguage)}`);
       if (state.currentView !== "reels") return;
       state.reels = data.reels || [];
       if (!state.reels.length) {
