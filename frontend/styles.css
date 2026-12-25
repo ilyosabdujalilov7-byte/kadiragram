@@ -4722,3 +4722,39 @@ button, input, textarea, select { min-width: 0; }
 .chat-message-bubble:has(.chat-audio-wrap) {
   padding: 6px;
 }
+
+/* Chat media: show the media itself, not a colored message bubble. */
+.chat-message-bubble:has(.chat-media-image),
+.chat-message-bubble:has(.chat-media-video) {
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text) !important;
+}
+.chat-message-bubble:has(.chat-media-image) .chat-message-meta,
+.chat-message-bubble:has(.chat-media-video) .chat-message-meta {
+  padding: 4px 7px 0 !important;
+  color: var(--text-muted) !important;
+}
+.chat-media-image-link { display: block; width: fit-content; max-width: 100%; }
+.chat-media-image { width: auto; max-width: min(100%, 360px); max-height: 420px; object-fit: contain; }
+.chat-media-video { width: min(100%, 380px); max-height: 460px; background: transparent; object-fit: contain; }
+.chat-message-bubble:has(.chat-audio-wrap) {
+  padding: 9px 11px 7px !important;
+  background: var(--surface-soft) !important;
+  color: var(--text) !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,.12) !important;
+  border: 1px solid var(--border);
+}
+.chat-audio-wrap { display: flex; align-items: center; gap: 11px; min-width: 260px; max-width: min(360px, 65vw); }
+.chat-audio-icon { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; border-radius: 50%; background: var(--primary); color: #fff; }
+.chat-audio-icon svg { width: 21px; height: 21px; }
+.chat-audio-player { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.chat-audio-label { color: var(--text); font-size: .76rem; font-weight: 700; }
+.chat-media-audio { display: block; width: 100%; height: 34px; }
+.chat-audio-duration { color: var(--text-muted); font-size: .68rem; font-variant-numeric: tabular-nums; }
+.chat-message-bubble:has(.chat-audio-wrap) .chat-message-meta { padding: 0 2px 0; color: var(--text-muted) !important; }
+@media (max-width: 520px) {
+  .chat-audio-wrap { min-width: 220px; max-width: 72vw; }
+  .chat-media-video { width: min(100%, 300px); }
+}
