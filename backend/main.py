@@ -1248,6 +1248,55 @@ class ReelCommentRequest(BaseModel):
     body: str
 
 
+@app.get("/api/posts/explore")
+def explore_posts(
+    tag: str = Query(default="", max_length=60),
+    current_user: dict = Depends(get_current_user),
+):
+    """Explore public posts and return trending hashtags for the Explore page."""
+    me = current_user["id"]
+    clean_tag = re.sub(r"[^\\w]", "", tag.strip().lstrip("#"), flags=re.UNICODE)[:60]
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT p.id, p.caption
+            FROM posts p
+            JOIN users u ON u.id = p.user_id
+            WHERE (u.is_private = 0 OR p.user_id = ?
+                   OR EXISTS (SELECT 1 FROM follows f
+                              WHERE f.follower_id = ? AND f.following_id = p.user_id))
+              AND NOT EXISTS (SELECT 1 FROM blocked_users b
+                              WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id)
+                                 OR (b.blocker_id = p.user_id AND b.blocked_id = ?))
+            ORDER BY p.created_at DESC
+            LIMIT 500
+            """,
+            (me, me, me, me),
+        ).fetchall()
+        tag_counts = {}
+        for row in rows:
+            for found in re.findall(r"#([\\w]+)", row["caption"] or "", flags=re.UNICODE):
+                normalized = found.lower()
+                tag_counts[normalized] = tag_counts.get(normalized, 0) + 1
+        trending_tags = [
+            {"tag": name, "count": count}
+            for name, count in sorted(tag_counts.items(), key=lambda item: (-item[1], item[0]))[:20]
+        ]
+        visible_ids = [
+            row["id"] for row in rows
+            if not clean_tag or re.search(
+                rf"(?<!\\w)#{re.escape(clean_tag)}(?!\\w)",
+                row["caption"] or "",
+                flags=re.IGNORECASE | re.UNICODE,
+            )
+        ][:60]
+        posts = [
+            _fetch_post_dict(conn, post_id, me, preview_comments=0)
+            for post_id in visible_ids
+        ]
+    return {"posts": [post for post in posts if post], "trending_tags": trending_tags}
+
+
 @app.get("/api/posts/{post_id}")
 def get_post(post_id: int, current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
