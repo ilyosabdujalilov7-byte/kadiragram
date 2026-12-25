@@ -1467,6 +1467,40 @@ a:hover {
   border-radius: 12px;
   object-fit: cover;
 }
+.chat-reel-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 340px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.chat-reel-preview-media {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  aspect-ratio: 9 / 16;
+  object-fit: contain;
+  background: #000;
+}
+.chat-reel-preview-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 10px 10px;
+  font-size: .82rem;
+}
+.chat-reel-preview-caption strong { color: var(--text); }
+.chat-reel-preview-caption a {
+  color: var(--primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.chat-message-bubble:has(.chat-reel-preview) { padding: 6px; }
+.chat-message-bubble:has(.chat-reel-preview) .chat-message-meta { padding: 0 7px 3px; }
 .chat-media-video {
   display: block;
   width: min(100%, 340px);
