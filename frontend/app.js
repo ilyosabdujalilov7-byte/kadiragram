@@ -2112,7 +2112,7 @@
             <div class="profile-actions">
               ${
                 isMe
-                  ? `<button type="button" class="btn btn-secondary btn-sm" id="open-edit-profile-btn">Profilni tahrirlash</button>`
+                  ? `<button type="button" class="btn btn-secondary btn-sm" id="open-edit-profile-btn" data-action="open-edit-profile">Profilni tahrirlash</button>`
                   : `<button type="button" class="btn btn-secondary btn-sm" data-action="open-chat-user" data-user-id="${u.id}">Xabar</button>
                      <button type="button" class="btn ${u.is_following || u.follow_request_pending ? "btn-secondary" : "btn-primary"} btn-sm" data-follow-btn="${esc(u.username)}" data-profile-follow="1">${u.is_following ? "Obuna bo'lingan" : u.follow_request_pending ? "So'rov yuborildi" : "Obuna bo'lish"}</button>`
               }
@@ -4926,7 +4926,9 @@
     });
 
     document.addEventListener("click", async (e) => {
-      const closeModalBtn = e.target.closest("[data-close-modal]");
+      const clickTarget = e.target instanceof Element ? e.target : e.target?.parentElement;
+      if (!clickTarget) return;
+      const closeModalBtn = clickTarget.closest("[data-close-modal]");
       if (closeModalBtn) {
         const modalId = closeModalBtn.getAttribute("data-close-modal");
         if (modalId === "create-modal") stopCameraStream();
@@ -4934,13 +4936,13 @@
         return;
       }
 
-      const navBtn = e.target.closest("[data-nav]");
+      const navBtn = clickTarget.closest("[data-nav]");
       if (navBtn) {
         navigate(navBtn.getAttribute("data-nav"), navBtn.getAttribute("data-nav-param"));
         return;
       }
 
-      const filterBtn = e.target.closest("[data-select-filter]");
+      const filterBtn = clickTarget.closest("[data-select-filter]");
       if (filterBtn) {
         const flt = filterBtn.getAttribute("data-select-filter");
         state.createFilter = flt;
@@ -4949,7 +4951,7 @@
         return;
       }
 
-      const storyBtn = e.target.closest("[data-story-action]");
+      const storyBtn = clickTarget.closest("[data-story-action]");
       if (storyBtn) {
         const act = storyBtn.getAttribute("data-story-action");
         if (act === "add") openCreateModal("story");
@@ -4957,14 +4959,14 @@
         return;
       }
 
-      const tagBtn = e.target.closest("[data-explore-tag]");
+      const tagBtn = clickTarget.closest("[data-explore-tag]");
       if (tagBtn) {
         state.exploreTag = tagBtn.getAttribute("data-explore-tag");
         loadExplore();
         return;
       }
 
-      const jumpTag = e.target.closest("[data-jump-tag]") || e.target.closest(".hashtag-link[data-tag]");
+      const jumpTag = clickTarget.closest("[data-jump-tag]") || clickTarget.closest(".hashtag-link[data-tag]");
       if (jumpTag) {
         const tag = jumpTag.getAttribute("data-jump-tag") || jumpTag.getAttribute("data-tag");
         closeModal("post-modal");
@@ -4972,14 +4974,14 @@
         return;
       }
 
-      const mention = e.target.closest(".hashtag-link[data-user]");
+      const mention = clickTarget.closest(".hashtag-link[data-user]");
       if (mention) {
         closeModal("post-modal");
         navigate("profile", mention.getAttribute("data-user"));
         return;
       }
 
-      const openProf = e.target.closest("[data-open-profile]");
+      const openProf = clickTarget.closest("[data-open-profile]");
       if (openProf) {
         const closeId = openProf.getAttribute("data-close-first");
         if (closeId) closeModal(closeId);
@@ -4988,35 +4990,35 @@
         return;
       }
 
-      const quickCreate = e.target.closest("[data-quick-create]");
+      const quickCreate = clickTarget.closest("[data-quick-create]");
       if (quickCreate) {
         openCreateModal(quickCreate.getAttribute("data-quick-create"));
         return;
       }
 
-      if (e.target.closest("#empty-add-reel-btn")) {
+      if (clickTarget.closest("#empty-add-reel-btn")) {
         openCreateModal("reel");
         return;
       }
 
-      const openList = e.target.closest("[data-open-list]");
+      const openList = clickTarget.closest("[data-open-list]");
       if (openList) {
         openUsersModal(openList.getAttribute("data-open-list"), openList.getAttribute("data-username"));
         return;
       }
 
-      if (e.target.closest("#open-edit-profile-btn")) {
+      if (clickTarget.closest("#open-edit-profile-btn")) {
         openEditProfileModal();
         return;
       }
 
-      const followBtn = e.target.closest("[data-follow-btn]");
+      const followBtn = clickTarget.closest("[data-follow-btn]");
       if (followBtn) {
         handleFollowToggle(followBtn.getAttribute("data-follow-btn"), followBtn);
         return;
       }
 
-      const notifItem = e.target.closest(".notif-item");
+      const notifItem = clickTarget.closest(".notif-item");
       if (notifItem) {
         const pid = notifItem.getAttribute("data-notif-post");
         const reelId = notifItem.getAttribute("data-notif-reel");
@@ -5027,7 +5029,7 @@
         return;
       }
 
-      const actionEl = e.target.closest("[data-action]");
+      const actionEl = clickTarget.closest("[data-action]");
       if (!actionEl) {
         document.querySelectorAll(".profile-more-menu:not(.hidden)").forEach((menu) => menu.classList.add("hidden"));
         document.querySelectorAll(".profile-more-btn[aria-expanded=true]").forEach((btn) => btn.setAttribute("aria-expanded", "false"));
@@ -5068,7 +5070,7 @@
       else if (action === "reject-follow-request") await respondToFollowRequest(Number(actionEl.getAttribute("data-request-id")), false);
       else if (action === "settings-notifications") toggleDrawer("notifications-drawer");
       else if (action === "toggle-theme") applyTheme(state.theme === "dark" ? "light" : "dark", true);
-      else if (action === "settings-edit-profile") openEditProfileModal();
+      else if (action === "settings-edit-profile" || action === "open-edit-profile") openEditProfileModal();
       else if (action === "share-profile") await shareProfile();
       else if (action === "open-create-story") openCreateModal("story");
       else if (action === "logout") logout();
