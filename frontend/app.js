@@ -250,7 +250,7 @@
   const state = {
     token: localStorage.getItem("pixgram_token") || "",
     user: null,
-    theme: localStorage.getItem("pixgram_theme_choice") === "1" ? (localStorage.getItem("pixgram_theme") || "light") : "light",
+    theme: localStorage.getItem("pixgram_theme_choice") === "1" ? (localStorage.getItem("pixgram_theme") || "dark") : "dark",
     authPhone: "",
     authEmail: "",
     currentView: "home",
@@ -775,7 +775,7 @@
     updateMessagesBadge();
     localStorage.removeItem("pixgram_token");
     closeAllDrawers();
-    $$$(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
+    $(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
     closeStoryViewer();
     showAuth();
     if (!silent) showToast("Tizimdan chiqdingiz.", "logout");
@@ -4244,7 +4244,7 @@
       }
     });
 
-    $$$(".modal-backdrop").forEach((backdrop) => {
+    $(".modal-backdrop").forEach((backdrop) => {
       backdrop.addEventListener("click", (e) => {
         if (e.target === backdrop) closeModal(backdrop.id);
       });
