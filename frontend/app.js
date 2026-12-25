@@ -285,6 +285,9 @@
     createFile: null,
     createPreviewUrl: null,
     createFilter: "sparkle",
+    storyTextStyle: "classic",
+    storyTextColor: "#ffffff",
+    storyTextSize: 34,
     cameraStream: null,
     cameraRecorder: null,
     cameraChunks: [],
@@ -3138,6 +3141,8 @@
       $("#caption-label").textContent = "Izoh";
       $("#create-submit-btn").textContent = "Ulashish";
     }
+    $("#story-text-editor")?.classList.toggle("hidden", mode !== "story");
+    $("#story-text-preview")?.classList.toggle("hidden", mode !== "story" || !state.createFile || !$("#story-text-input")?.value.trim());
     const cameraEnabled = mode === "reel" || mode === "story";
     $("#camera-capture-panel")?.classList.toggle("hidden", !cameraEnabled);
     if (!cameraEnabled) stopCameraStream();
@@ -3155,6 +3160,28 @@
     $("#reel-scale-value").textContent = `${Math.round(scale * 100)}%`;
     $("#create-preview-video").style.transform =
       state.createMode === "reel" && isVideo ? `scale(${scale})` : "";
+  }
+
+  function updateStoryTextPreview() {
+    const text = $("#story-text-input")?.value.trim() || "";
+    const preview = $("#story-text-preview");
+    if (!preview) return;
+    preview.textContent = text;
+    preview.className = "story-text-preview";
+    preview.classList.toggle("hidden", state.createMode !== "story" || !state.createFile || !text);
+    preview.dataset.style = state.storyTextStyle;
+    preview.style.color = state.storyTextColor;
+    preview.style.fontSize = state.storyTextSize + "px";
+  }
+  function encodeStoryCaption(caption) {
+    const text = $("#story-text-input")?.value.trim() || "";
+    if (!text) return caption;
+    return "__KADIRAGRAM_STORY_TEXT__" + JSON.stringify({text,style:state.storyTextStyle,color:state.storyTextColor,size:state.storyTextSize,caption:caption||""});
+  }
+  function decodeStoryCaption(value) {
+    const marker = "__KADIRAGRAM_STORY_TEXT__";
+    if (typeof value !== "string" || !value.startsWith(marker)) return null;
+    try { const parsed=JSON.parse(value.slice(marker.length)); return parsed && typeof parsed.text==="string" ? parsed : null; } catch (_) { return null; }
   }
 
   function setSelectedFile(file) {
@@ -3381,11 +3408,20 @@
     }
 
     const cap = $("#story-caption");
-    if (story.caption) {
-      cap.textContent = story.caption;
-      cap.classList.remove("hidden");
+    const storyText = decodeStoryCaption(story.caption);
+    const textOverlay = $("#story-text-overlay");
+    if (storyText) {
+      cap.textContent = storyText.caption || "";
+      cap.classList.toggle("hidden", !storyText.caption);
+      textOverlay.textContent = storyText.text;
+      textOverlay.className = "story-text-overlay story-text-" + (["classic","neon","gradient","bubble","type"].includes(storyText.style) ? storyText.style : "classic");
+      textOverlay.style.color = /^#[0-9a-f]{6}$/i.test(storyText.color || "") ? storyText.color : "#ffffff";
+      textOverlay.style.fontSize = Math.max(18,Math.min(64,Number(storyText.size)||34)) + "px";
     } else {
-      cap.classList.add("hidden");
+      textOverlay.textContent = "";
+      textOverlay.classList.add("hidden");
+      cap.textContent = story.caption || "";
+      cap.classList.toggle("hidden", !story.caption);
     }
     const isOwnStory = Number(group.user.id) === Number(state.user?.id);
     const viewsButton = $("#story-views");
@@ -4556,6 +4592,10 @@
       if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
     });
     $("#reel-scale-input")?.addEventListener("input", updateReelScaleControl);
+    $("#story-text-input")?.addEventListener("input", updateStoryTextPreview);
+    $("#story-text-style")?.addEventListener("change", (event) => { state.storyTextStyle=event.target.value; updateStoryTextPreview(); });
+    $("#story-text-color")?.addEventListener("input", (event) => { state.storyTextColor=event.target.value; updateStoryTextPreview(); });
+    $("#story-text-size")?.addEventListener("input", (event) => { state.storyTextSize=Number(event.target.value)||34; $("#story-text-size-value").textContent=String(state.storyTextSize); updateStoryTextPreview(); });
     $("#clear-preview-btn")?.addEventListener("click", clearSelectedFile);
 
     const dz = $("#dropzone");
@@ -4586,7 +4626,7 @@
         stopCameraStream();
         const fd = new FormData();
         fd.append("file", state.createFile);
-        fd.append("caption", $("#create-caption").value);
+        fd.append("caption", state.createMode === "story" ? encodeStoryCaption($("#create-caption").value.trim()) : $("#create-caption").value);
         fd.append("filter_name", state.createFilter);
         if (state.createMode === "post") {
           fd.append("location", $("#create-location").value);
@@ -4604,6 +4644,8 @@
         const placedMode = state.createMode;
         clearSelectedFile();
         $("#create-caption").value = "";
+        $("#story-text-input").value = "";
+        updateStoryTextPreview();
         $("#create-location").value = "";
         $("#create-audio").value = "";
         closeModal("create-modal");
