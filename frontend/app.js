@@ -3739,15 +3739,48 @@
 
     // Run critical profile/comment actions at window capture, before any page-level
     // document handler can swallow the event with stopPropagation/stopImmediatePropagation.
-    window.addEventListener("click", (event) => {
+    window.addEventListener("click", async (event) => {
       const path = typeof event.composedPath === "function" ? event.composedPath() : [event.target];
-      const editButton = path.find((node) =>
-        node instanceof Element && node.matches("#open-edit-profile-btn, [data-action='open-edit-profile']")
+      const findInPath = (selector) => path.find((node) =>
+        node instanceof Element && node.matches(selector)
       );
-      if (!editButton) return;
+      const editButton = findInPath("#open-edit-profile-btn, [data-action='open-edit-profile'], [data-action='settings-edit-profile']");
+      const commentButton = findInPath(".post-comment-form[data-comment-form] button[type='submit']");
+      const shareButton = findInPath("[data-action='share-post']");
+      if (!editButton && !commentButton && !shareButton) return;
+
+      // Own these three critical actions at the window capture phase so other
+      // page handlers cannot swallow the click or route it to the wrong modal.
       event.preventDefault();
       event.stopImmediatePropagation();
-      if ($("#edit-profile-modal")?.classList.contains("hidden")) openEditProfileModal();
+
+      if (editButton) {
+        try {
+          await openEditProfileModal();
+        } catch (error) {
+          showToast(error?.message || "Profilni tahrirlash oynasini ochib bo'lmadi.", "alert");
+        }
+        return;
+      }
+
+      if (commentButton) {
+        const form = commentButton.closest(".post-comment-form[data-comment-form]");
+        if (form) await submitPostComment(form);
+        return;
+      }
+
+      if (shareButton) {
+        const postId = Number(shareButton.getAttribute("data-post-id"));
+        if (!Number.isInteger(postId) || postId <= 0) {
+          showToast("Ulashiladigan post topilmadi. Sahifani yangilang.", "alert");
+          return;
+        }
+        try {
+          openShareModal("post", postId);
+        } catch (error) {
+          showToast(error?.message || "Yuborish oynasini ochib bo'lmadi.", "alert");
+        }
+      }
     }, true);
 
     // Stable profile and comment handlers are registered before optional feature bindings.
