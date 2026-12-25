@@ -4671,3 +4671,54 @@ button, input, textarea, select { min-width: 0; }
     min-height: 38px !important;
   }
 }
+
+
+/* Refined chat action icons and voice duration */
+.chat-form .chat-tool-btn svg,
+.chat-form .chat-send-btn svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
+  overflow: visible;
+}
+.chat-form #chat-send-btn svg {
+  width: 22px;
+  height: 22px;
+}
+.chat-form #chat-voice-btn svg {
+  width: 22px;
+  height: 22px;
+}
+.chat-form #chat-media-btn svg {
+  width: 22px;
+  height: 22px;
+}
+.chat-form .chat-tool-btn,
+.chat-form .chat-send-btn {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 2px 7px rgba(0,0,0,.22);
+}
+.chat-audio-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(100%, 310px);
+  padding: 7px 9px 5px;
+  border-radius: 12px;
+  background: #292b31;
+}
+.chat-audio-duration {
+  align-self: flex-end;
+  color: #c5c7cf;
+  font-size: .72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+.chat-audio-wrap .chat-media-audio {
+  width: 100%;
+  height: 36px;
+}
+.chat-message-bubble:has(.chat-audio-wrap) {
+  padding: 6px;
+}
