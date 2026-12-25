@@ -6083,3 +6083,130 @@ button[aria-label="Kamerani yopish"]:active {
 #share-modal.share-reel-mode .share-send-btn{min-width:78px;min-height:30px;padding:5px 12px;border:0;border-radius:20px;background:#30343e;color:#fff;font-size:.75rem;font-weight:650}#share-modal.share-reel-mode .share-send-btn.is-sent{background:#145c35;color:#a9ffd0}
 .share-sheet-actions{flex:0 0 auto;display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:14px 18px 4px;border-top:1px solid rgba(255,255,255,.08)}.share-sheet-actions::-webkit-scrollbar{display:none}.share-sheet-actions button{flex:0 0 92px;min-width:92px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 2px;border:0;background:transparent;color:#fff;font:inherit;font-size:.76rem;line-height:1.25;text-align:center}.share-sheet-icon{display:grid;place-items:center;width:76px;height:76px;border-radius:50%;background:#30343e;color:#fff;font-size:34px;font-weight:400}.share-sheet-icon.meta{background:#0866e8;color:#fff;font-size:43px}@keyframes share-sheet-rise{from{transform:translateY(35px);opacity:.7}to{transform:translateY(0);opacity:1}}
 @media(max-width:600px){#share-modal.share-reel-mode .share-modal-card{height:min(58vh,620px);max-height:78vh}.share-sheet-actions button{flex-basis:88px;min-width:88px}.share-sheet-icon{width:72px;height:72px}}
+
+
+/* Full-screen Reels experience: remove surrounding navigation while Reels is active. */
+#app-view.reels-active .main-content {
+  padding: 0 !important;
+}
+#app-view.reels-active #view-reels {
+  min-height: 100dvh;
+}
+#app-view.reels-active #view-reels .reels-feed {
+  width: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  gap: 0;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+#app-view.reels-active #view-reels .reels-feed::-webkit-scrollbar {
+  display: none;
+}
+#app-view.reels-active #view-reels .reel-card {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  min-height: 100dvh;
+  flex: 0 0 100dvh;
+  border-radius: 0;
+  scroll-snap-align: start;
+}
+#app-view.reels-active #view-reels .reel-media {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#app-view.reels-active #view-reels .reel-actions {
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(112px, calc(env(safe-area-inset-bottom) + 92px));
+  gap: 14px;
+}
+#app-view.reels-active #view-reels .reel-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 48px;
+  min-height: 48px;
+  padding: 6px 3px;
+  border: 1px solid rgba(255,255,255,.34);
+  border-radius: 17px;
+  background: linear-gradient(145deg, rgba(255,255,255,.27), rgba(255,255,255,.075));
+  color: #fff;
+  -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  backdrop-filter: blur(20px) saturate(1.7);
+  box-shadow: 0 8px 22px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.35);
+  text-shadow: 0 1px 4px rgba(0,0,0,.55);
+  font-size: .66rem;
+  line-height: 1.05;
+  transition: transform .22s ease, background .22s ease, border-color .22s ease;
+}
+#app-view.reels-active #view-reels .reel-action-btn:active {
+  transform: scale(.9);
+  background: rgba(255,255,255,.3);
+}
+#app-view.reels-active #view-reels .reel-action-icon,
+#app-view.reels-active #view-reels .reel-action-icon svg {
+  width: 24px;
+  height: 24px;
+}
+#app-view.reels-active #view-reels .reel-action-btn.liked {
+  color: #ff5578;
+  border-color: rgba(255,85,120,.55);
+  background: linear-gradient(145deg, rgba(255,85,120,.28), rgba(255,255,255,.08));
+}
+#app-view.reels-active #view-reels .reel-info {
+  bottom: max(22px, calc(env(safe-area-inset-bottom) + 18px));
+}
+#app-view.reels-active #view-reels .reel-top-badge {
+  top: max(16px, env(safe-area-inset-top));
+}
+
+@media (max-width: 860px) {
+  #app-view.reels-active .mobile-header,
+  #app-view.reels-active .bottom-nav {
+    display: none !important;
+  }
+  #app-view.reels-active .main-content {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  #app-view.reels-active #view-reels {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    width: 100vw;
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+    background: #000;
+  }
+  #app-view.reels-active #view-reels .reels-feed {
+    height: 100dvh;
+    min-height: 100dvh;
+    padding: 0;
+    overscroll-behavior: contain;
+  }
+  #app-view.reels-active #view-reels .reel-card {
+    height: 100dvh;
+    min-height: 100dvh;
+    flex-basis: 100dvh;
+  }
+  #app-view.reels-active #view-reels .reel-actions {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(106px, calc(env(safe-area-inset-bottom) + 92px));
+    gap: 12px;
+  }
+  #app-view.reels-active #view-reels .reel-info {
+    left: 14px;
+    right: 76px;
+    bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px));
+  }
+}
