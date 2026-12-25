@@ -2590,6 +2590,10 @@
   function openShareModal(type, contentId) {
     const isReel = type === "reel";
     state.shareSelectedUserIds = new Set();
+    const selectedCount = $("#share-selected-count");
+    if (selectedCount) selectedCount.textContent = "0";
+    const selectedSendButton = $("#share-send-selected");
+    if (selectedSendButton) selectedSendButton.disabled = true;
     const url = `${location.origin}/?${isReel ? "reel" : "post"}=${encodeURIComponent(contentId)}`;
     const reel = isReel ? state.reels.find((item) => Number(item.id) === Number(contentId)) : null;
     state.shareContent = { type: isReel ? "reel" : "post", id: Number(contentId), url, mediaUrl: reel?.media_url || "", mediaType: reel?.media_type || "video" };
