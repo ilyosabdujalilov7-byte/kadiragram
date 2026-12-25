@@ -198,7 +198,8 @@ _AUTH_LIMITS = {
     "/api/auth/login": (8, 60),
     "/api/auth/register": (5, 300),
     "/api/auth/login-otp": (5, 300),
-    "/api/auth/otp/verify": (8, 300),
+    "/api/auth/verify-otp": (8, 300),
+    "/api/auth/accounts/link": (5, 300),
 }
 
 
