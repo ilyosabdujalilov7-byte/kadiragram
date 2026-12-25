@@ -13,9 +13,9 @@ services:
         fromDatabase:
           name: kadiragram-db
           property: connectionString
-  - type: pserv
-    name: kadiragram-db
-    runtime: postgres
-    plan: free
+
+databases:
+  - name: kadiragram-db
     databaseName: kadiragram
     user: kadiragram
+    plan: free
