@@ -3653,26 +3653,54 @@
   }
 
   function bindEvents() {
-    // Handle feed-post sharing in the capture phase so nested media/profile
-    // handlers cannot swallow the post share button click.
+    // Handle media action buttons in the capture phase. This prevents
+    // reel/video gesture handlers and nested click listeners from swallowing
+    // comments and share taps on desktop and mobile.
     document.addEventListener("click", (event) => {
-      const shareButton = event.target instanceof Element
-        ? event.target.closest('button[data-action="share-post"]')
+      const actionButton = event.target instanceof Element
+        ? event.target.closest(
+            'button[data-action="share-post"], button[data-action="share-reel"], button[data-action="reel-comments"]'
+          )
         : null;
-      if (!shareButton) return;
+      if (!actionButton) return;
+
+      const action = actionButton.getAttribute("data-action");
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      const postId = Number(shareButton.getAttribute("data-post-id"));
-      if (!Number.isInteger(postId) || postId <= 0) {
-        showToast("Post topilmadi. Sahifani yangilang.", "alert");
+
+      if (action === "share-post") {
+        const postId = Number(actionButton.getAttribute("data-post-id"));
+        if (!Number.isInteger(postId) || postId <= 0) {
+          showToast("Post topilmadi. Sahifani yangilang.", "alert");
+          return;
+        }
+        if (!$("#share-modal")) {
+          showToast("Ulashish oynasi topilmadi. Sahifani yangilang.", "alert");
+          return;
+        }
+        openShareModal("post", postId);
         return;
       }
-      if (!$("#share-modal")) {
-        showToast("Ulashish oynasi topilmadi. Sahifani yangilang.", "alert");
+
+      const reelId = Number(actionButton.getAttribute("data-reel-id"));
+      if (!Number.isInteger(reelId) || reelId <= 0) {
+        showToast("Reel topilmadi. Sahifani yangilang.", "alert");
         return;
       }
-      openShareModal("post", postId);
+      if (action === "reel-comments") {
+        if (!$("#reel-comments-modal") || !$("#reel-comment-form")) {
+          showToast("Izohlar oynasi topilmadi. Sahifani yangilang.", "alert");
+          return;
+        }
+        openReelComments(reelId);
+      } else {
+        if (!$("#share-modal")) {
+          showToast("Ulashish oynasi topilmadi. Sahifani yangilang.", "alert");
+          return;
+        }
+        openShareModal("reel", reelId);
+      }
     }, true);
     $("#login-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
