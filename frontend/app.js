@@ -3658,65 +3658,6 @@
   }
 
   function bindEvents() {
-    // Handle media action buttons in the capture phase. This prevents
-    // reel/video gesture handlers and nested click listeners from swallowing
-    // comments and share taps on desktop and mobile.
-    document.addEventListener("click", (event) => {
-      const actionButton = event.target instanceof Element
-        ? event.target.closest(
-            'button[data-action="share-post"], button[data-action="share-reel"], button[data-action="reel-comments"], button[data-story-action]'
-          )
-        : null;
-      if (!actionButton) return;
-
-      const storyAction = actionButton.getAttribute("data-story-action");
-      if (storyAction !== null) {
-        event.preventDefault();
-        event.stopPropagation();
-        event.stopImmediatePropagation();
-        if (storyAction === "add") openCreateModal("story");
-        else if (storyAction.startsWith("open:")) openStoryViewer(Number(storyAction.slice(5)));
-        return;
-      }
-
-      const action = actionButton.getAttribute("data-action");
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-
-      if (action === "share-post") {
-        const postId = Number(actionButton.getAttribute("data-post-id"));
-        if (!Number.isInteger(postId) || postId <= 0) {
-          showToast("Post topilmadi. Sahifani yangilang.", "alert");
-          return;
-        }
-        if (!$("#share-modal")) {
-          showToast("Ulashish oynasi topilmadi. Sahifani yangilang.", "alert");
-          return;
-        }
-        openShareModal("post", postId);
-        return;
-      }
-
-      const reelId = Number(actionButton.getAttribute("data-reel-id"));
-      if (!Number.isInteger(reelId) || reelId <= 0) {
-        showToast("Reel topilmadi. Sahifani yangilang.", "alert");
-        return;
-      }
-      if (action === "reel-comments") {
-        if (!$("#reel-comments-modal") || !$("#reel-comment-form")) {
-          showToast("Izohlar oynasi topilmadi. Sahifani yangilang.", "alert");
-          return;
-        }
-        openReelComments(reelId);
-      } else {
-        if (!$("#share-modal")) {
-          showToast("Ulashish oynasi topilmadi. Sahifani yangilang.", "alert");
-          return;
-        }
-        openShareModal("reel", reelId);
-      }
-    }, true);
     $("#login-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const errBox = $("#login-error");
