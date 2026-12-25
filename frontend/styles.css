@@ -5776,3 +5776,26 @@ button:active, .btn:active, .chat-tool-btn:active, .chat-send-btn:active { trans
 @media(prefers-reduced-motion:reduce){
   .chat-message-focus-layer,.chat-message-row.is-focused,.chat-focus-reactions,.chat-focus-actions,.chat-double-heart{animation-duration:.01ms!important}
 }
+
+
+/* Face-tracked AR overlay stays aligned with the full-screen story camera. */
+.camera-face-overlay {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#camera-capture-panel.is-live .camera-face-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.camera-effect-option { transition: transform .22s ease, background .22s ease, border-color .22s ease; }
+.camera-effect-option:active { transform: scale(.94); }
+.camera-effect-option.active .camera-effect-icon {
+  border-color: rgba(255,255,255,.9);
+  box-shadow: 0 0 0 3px rgba(232,121,169,.25), 0 6px 22px rgba(232,121,169,.35);
+}
