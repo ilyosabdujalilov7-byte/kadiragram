@@ -12,7 +12,8 @@ from typing import Iterator
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
-UPLOADS_DIR = BASE_DIR / "uploads"
+# Set KADIRAGRAM_UPLOADS_DIR to a persistent mount (or object-storage sync path) in production.
+UPLOADS_DIR = Path(os.environ.get("KADIRAGRAM_UPLOADS_DIR", str(BASE_DIR / "uploads"))).expanduser()
 DB_PATH = DATA_DIR / "pixgram.db"
 
 # DATABASE_URL berilsa Postgres (Supabase) ishlatiladi, bo'lmasa lokal SQLite.
@@ -335,12 +336,21 @@ SCHEMA = """
 
             CREATE INDEX IF NOT EXISTS idx_posts_user_created ON posts(user_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_posts_created ON posts(created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_posts_user_created_id ON posts(user_id, created_at DESC, id DESC);
             CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id, created_at ASC);
+            CREATE INDEX IF NOT EXISTS idx_comments_user_created ON comments(user_id, created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_likes_post_created ON likes(post_id, created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_likes_user_created ON likes(user_id, created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_bookmarks_user_created ON bookmarks(user_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_follow_requests_target ON follow_requests(target_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_stories_expires ON stories(expires_at DESC);
             CREATE INDEX IF NOT EXISTS idx_reels_created ON reels(created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_reels_user_created ON reels(user_id, created_at DESC, id DESC);
             CREATE INDEX IF NOT EXISTS idx_reel_comments_reel ON reel_comments(reel_id, created_at ASC);
+            CREATE INDEX IF NOT EXISTS idx_reel_comments_user_created ON reel_comments(user_id, created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_reel_likes_user_created ON reel_likes(user_id, created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_reel_bookmarks_user_created ON reel_bookmarks(user_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_blocked_users_blocked ON blocked_users(blocked_id, blocker_id);
             CREATE INDEX IF NOT EXISTS idx_direct_messages_sender ON direct_messages(sender_id, recipient_id, id DESC);
             CREATE INDEX IF NOT EXISTS idx_direct_messages_recipient ON direct_messages(recipient_id, sender_id, id DESC);
