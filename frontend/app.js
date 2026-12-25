@@ -2502,48 +2502,46 @@
     const now = new Date();
     const isWinter = [11, 0, 1].includes(now.getMonth());
     document.documentElement.classList.toggle("seasonal-winter", isWinter);
-
-    // Re-check at local midnight so the effect turns on/off when the month changes,
-    // even if the app stays open in the browser.
     if (seasonalSnowRefreshTimer) window.clearTimeout(seasonalSnowRefreshTimer);
     const nextMidnight = new Date(now);
     nextMidnight.setHours(24, 0, 0, 50);
-    seasonalSnowRefreshTimer = window.setTimeout(
-      () => {
-        seasonalSnowRefreshTimer = null;
-        initSeasonalSnow();
-      },
-      Math.max(1000, nextMidnight.getTime() - now.getTime())
-    );
-
-    let layer = document.getElementById("seasonal-snow-layer");
+    seasonalSnowRefreshTimer = window.setTimeout(() => {
+      seasonalSnowRefreshTimer = null;
+      initSeasonalSnow();
+      if (![11, 0, 1].includes(new Date().getMonth())) document.getElementById("seasonal-snow-layer")?.remove();
+    }, Math.max(1000, nextMidnight.getTime() - now.getTime()));
     if (!isWinter || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      layer?.remove();
+      document.getElementById("seasonal-snow-layer")?.remove();
+    }
+  }
+
+  function triggerSeasonalSnow() {
+    if (![11, 0, 1].includes(new Date().getMonth())) {
+      showToast("Qor effekti faqat dekabr, yanvar va fevral oylarida ishlaydi", "info");
       return;
     }
-    if (layer) return;
-
-    layer = document.createElement("div");
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    document.getElementById("seasonal-snow-layer")?.remove();
+    const layer = document.createElement("div");
     layer.id = "seasonal-snow-layer";
     layer.className = "seasonal-snow-layer";
     layer.setAttribute("aria-hidden", "true");
-
     const isMobile = window.matchMedia?.("(max-width: 860px)").matches;
-    const flakeCount = isMobile ? 24 : 42;
+    const flakeCount = isMobile ? 48 : 76;
     for (let i = 0; i < flakeCount; i += 1) {
       const flake = document.createElement("span");
       flake.className = "seasonal-snowflake";
-      flake.textContent = i % 5 === 0 ? "❄" : "•";
-      flake.style.left = `${Math.random() * 100}%`;
-      flake.style.setProperty("--snow-duration", `${6 + Math.random() * 8}s`);
-      flake.style.setProperty("--snow-delay", `${Math.random() * -12}s`);
-      flake.style.setProperty("--snow-size", `${5 + Math.random() * 10}px`);
-      flake.style.setProperty("--snow-drift", `${Math.round(Math.random() * 100 - 50)}px`);
+      flake.textContent = i % 4 === 0 ? "❄" : "•";
+      flake.style.left = (Math.random() * 100) + "%";
+      flake.style.setProperty("--snow-duration", (4.5 + Math.random() * 4) + "s");
+      flake.style.setProperty("--snow-delay", (Math.random() * -3) + "s");
+      flake.style.setProperty("--snow-size", (7 + Math.random() * 12) + "px");
+      flake.style.setProperty("--snow-drift", Math.round(Math.random() * 120 - 60) + "px");
       layer.appendChild(flake);
     }
     document.body.appendChild(layer);
+    window.setTimeout(() => layer.remove(), 9000);
   }
-
   function openShareModal(type, contentId) {
     const isReel = type === "reel";
     const url = `${location.origin}/?${isReel ? "reel" : "post"}=${encodeURIComponent(contentId)}`;
@@ -4724,6 +4722,8 @@
         openShareModal("post", postId);
       } else if (action === "share-reel") {
         openShareModal("reel", Number(actionEl.getAttribute("data-reel-id")));
+      } else if (action === "snow-logo") {
+        triggerSeasonalSnow();
       } else if (action === "copy-share-link") {
         if (state.shareContent?.url) {
           try {
