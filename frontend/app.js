@@ -1134,7 +1134,7 @@
     const call = state.activeCall;
     if (!call) return;
     if (notifyPeer && !call.incoming) sendCallSignal({ kind: signalKind });
-    else if (notifyPeer && call.incoming && signalKind === "reject") sendCallSignal({ kind: "reject" });
+    else if (notifyPeer && call.incoming) sendCallSignal({ kind: "reject" });
     call.pc?.close();
     call.localStream?.getTracks().forEach((track) => track.stop());
     call.remoteStream?.getTracks().forEach((track) => track.stop());
