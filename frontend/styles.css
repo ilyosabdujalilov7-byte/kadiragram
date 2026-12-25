@@ -5336,11 +5336,11 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
 .chat-camera-side-btn.active svg { filter:drop-shadow(0 0 5px rgba(59,130,246,.55)); }
 
 
-/* Story camera: slightly wider framing and camera-flip control at the bottom corner. */
+/* Full-bleed live camera preview: fill the entire screen without shrinking the image. */
 #camera-capture-panel.is-live .camera-live-preview {
-  object-fit:contain;
-  transform:scaleX(-1) scale(.88);
-  border-radius:18px;
+  object-fit:cover;
+  transform:scaleX(-1);
+  border-radius:0;
   background:#080808;
 }
 .camera-bottom-switch-btn {
