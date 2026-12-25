@@ -3465,16 +3465,18 @@
     video.ontimeupdate = null;
     video.preload = "auto";
     video.removeAttribute("src");
-    video.load();
     img.classList.toggle("hidden", isVideo);
     video.classList.toggle("hidden", !isVideo);
     if (isVideo) {
       img.removeAttribute("src");
       video.src = story.image_url;
       video.muted = false;
+      video.playsInline = true;
+      video.setAttribute("playsinline", "");
       $("#story-mute-btn").classList.remove("hidden");
       $("#story-mute-btn").innerHTML = video.muted ? ICONS.volumeOff : ICONS.volumeOn;
     } else {
+      video.load();
       img.src = story.image_url;
       img.className = `story-img flt-${esc(story.filter_name || "normal")}`;
       $("#story-mute-btn").classList.add("hidden");
@@ -3543,9 +3545,17 @@
       };
       video.onerror = () => {
         if (state.storyGroups[sv.groupIndex]?.stories[sv.storyIndex]?.id !== currentStoryId) return;
-        showToast("Hikoya videosini yuklab bo'lmadi.", "alert");
-        sv.duration = 5000;
-        startStoryTick();
+        // Ignore an abort from the previous story source; it can arrive after src changes.
+        if (video.error?.code === 1) return;
+        const currentUrl = new URL(story.image_url, window.location.href).href;
+        if (video.currentSrc && video.currentSrc !== currentUrl) return;
+        const code = video.error?.code;
+        const reason = code === 4
+          ? "Video formati brauzerda qo'llab-quvvatlanmaydi. MP4 (H.264) formatida yuklang."
+          : code === 2
+            ? "Internet yoki video serverida xatolik. Qayta urinib ko'ring."
+            : "Hikoya videosi ochilmadi. Video faylni qayta yuklang.";
+        showToast(reason, "alert");
       };
       video.load();
     } else {
