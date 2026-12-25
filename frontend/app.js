@@ -568,6 +568,16 @@
     if (sharedPostId) setTimeout(() => openPostModal(sharedPostId), 300);
   }
 
+  // Complete password login/registration in the running app without a page reload.
+  window.addEventListener("kadiragram:login", (event) => {
+    const data = event.detail || {};
+    if (!data.token || !data.user) return;
+    state.token = data.token;
+    state.user = data.user;
+    localStorage.setItem("pixgram_token", data.token);
+    showApp();
+  });
+
   function syncMyAvatars() {
     if (!state.user) return;
     const url = avatarUrl(state.user);
