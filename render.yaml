@@ -9,3 +9,13 @@ services:
     envVars:
       - key: PIXGRAM_SECRET
         generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kadiragram-db
+          property: connectionString
+  - type: pserv
+    name: kadiragram-db
+    runtime: postgres
+    plan: free
+    databaseName: kadiragram
+    user: kadiragram
