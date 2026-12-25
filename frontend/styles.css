@@ -5029,3 +5029,32 @@ button, input, textarea, select { min-width: 0; }
   #linked-accounts-list > .linked-account-row { padding:9px !important; gap:6px !important; }
   #linked-accounts-list .linked-account-actions .btn { min-width:52px; padding-inline:7px !important; }
 }
+
+/* Winter-only snow overlay, shown after copying a Reel link in Dec–Feb. */
+.seasonal-snow-layer {
+  position:fixed;
+  inset:0;
+  z-index:9999;
+  overflow:hidden;
+  pointer-events:none;
+  contain:strict;
+}
+.seasonal-snowflake {
+  position:absolute;
+  top:-24px;
+  color:rgba(255,255,255,.9);
+  font-size:var(--snow-size,10px);
+  line-height:1;
+  text-shadow:0 1px 5px rgba(160,200,255,.55);
+  animation:seasonal-snow-fall var(--snow-duration,8s) linear var(--snow-delay,0s) forwards;
+  will-change:transform,opacity;
+}
+@keyframes seasonal-snow-fall {
+  0% { transform:translate3d(0,-20px,0) rotate(0deg); opacity:0; }
+  10% { opacity:.95; }
+  85% { opacity:.9; }
+  100% { transform:translate3d(var(--snow-drift,20px),105vh,0) rotate(360deg); opacity:0; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .seasonal-snow-layer { display:none !important; }
+}
