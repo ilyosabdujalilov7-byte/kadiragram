@@ -3783,13 +3783,10 @@
 
   function setCreateMode(mode) {
     state.createMode = mode;
-    const submitDock = $("#create-modal .create-submit-dock");
     const submitButton = $("#create-submit-btn");
-    submitDock?.classList.remove("hidden");
     if (submitButton) {
-      submitButton.hidden = false;
       submitButton.disabled = false;
-      submitButton.style.removeProperty("display");
+      submitButton.classList.toggle("hidden", !state.createFile);
     }
     document.body.classList.toggle("seasonal-story-camera", mode === "story");
     $$(".create-mode-tab").forEach((t) => t.classList.toggle("active", t.getAttribute("data-create-mode") === mode));
@@ -3888,6 +3885,7 @@
     }
     state.createFile = file;
     state.createFilter = "normal";
+    $("#create-submit-btn")?.classList.remove("hidden");
     if (state.createPreviewUrl) URL.revokeObjectURL(state.createPreviewUrl);
     state.createPreviewUrl = URL.createObjectURL(file);
 
@@ -3935,6 +3933,7 @@
     stopCameraStream();
     state.createFile = null;
     if (state.createPreviewUrl) URL.revokeObjectURL(state.createPreviewUrl);
+    $("#create-submit-btn")?.classList.add("hidden");
     state.createPreviewUrl = null;
     state.createFilter = "normal";
     state.reelMediaScale = 1;
