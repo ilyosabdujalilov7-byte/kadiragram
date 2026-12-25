@@ -958,7 +958,7 @@
         const row = document.querySelector(`.chat-message-row[data-message-id="${Number(id)}"]`);
         row?.querySelector(".chat-audio-wrap")?.classList.remove("is-unread");
         const meta = row?.querySelector(".chat-message-meta");
-        if (meta && !meta.textContent.includes("Ko'rildi")) meta.textContent += " · Ko'rildi";
+        if (meta) meta.textContent = `${timeAgo(row?.dataset.createdAt)} · ${readReceiptLabel(msg.read_at)} · ${formatReadAt(msg.read_at)}`;
       });
       return;
     }
@@ -1938,13 +1938,26 @@
     }
   }
 
+  function readReceiptLabel(readAt) {
+    if (!readAt) return "";
+    return String(navigator.language || "").toLowerCase().startsWith("ru") ? "Просмотрено" : "O‘qildi";
+  }
+
+  function formatReadAt(readAt) {
+    if (!readAt) return "";
+    const date = new Date(readAt);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat(navigator.language || "uz-UZ", {
+      day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+    }).format(date);
+  }
   function renderChatMessage(message) {
     const mine = Number(message.sender_id) === Number(state.user?.id);
     return `
-      <div class="chat-message-row ${mine ? "mine" : "theirs"}" data-message-id="${message.id}">
+      <div class="chat-message-row ${mine ? "mine" : "theirs"}" data-message-id="${message.id}" data-created-at="${esc(message.created_at)}">
         <div class="chat-message-bubble">
           <div class="chat-message-text">${renderChatMessageBody(message.body, Boolean(message.is_read))}</div>
-          <div class="chat-message-meta">${timeAgo(message.created_at)}${mine && message.is_read ? " · Ko'rildi" : ""}</div>
+          <div class="chat-message-meta">${timeAgo(message.created_at)}${mine && message.is_read ? ` · ${esc(readReceiptLabel(message.read_at))} · ${esc(formatReadAt(message.read_at))}` : ""}</div>
         </div>
       </div>
     `;
