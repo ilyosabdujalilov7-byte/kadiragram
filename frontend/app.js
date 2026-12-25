@@ -1662,31 +1662,32 @@
     }
   }
 
-  function showSeasonalSnow() {
+  function initSeasonalSnow() {
     const month = new Date().getMonth();
     if (![11, 0, 1].includes(month) || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
     let layer = document.getElementById("seasonal-snow-layer");
-    if (layer) layer.remove();
+    if (layer) return;
     layer = document.createElement("div");
     layer.id = "seasonal-snow-layer";
     layer.className = "seasonal-snow-layer";
     layer.setAttribute("aria-hidden", "true");
 
-    for (let i = 0; i < 42; i += 1) {
+    const isMobile = window.matchMedia?.("(max-width: 860px)").matches;
+    const flakeCount = isMobile ? 24 : 42;
+    for (let i = 0; i < flakeCount; i += 1) {
       const flake = document.createElement("span");
       flake.className = "seasonal-snowflake";
       flake.textContent = i % 5 === 0 ? "❄" : "•";
       flake.style.left = `${Math.random() * 100}%`;
-      flake.style.setProperty("--snow-duration", `${5 + Math.random() * 7}s`);
-      flake.style.setProperty("--snow-delay", `${Math.random() * -10}s`);
+      flake.style.setProperty("--snow-duration", `${6 + Math.random() * 8}s`);
+      flake.style.setProperty("--snow-delay", `${Math.random() * -12}s`);
       flake.style.setProperty("--snow-size", `${5 + Math.random() * 10}px`);
       flake.style.setProperty("--snow-drift", `${Math.round(Math.random() * 100 - 50)}px`);
       layer.appendChild(flake);
     }
 
     document.body.appendChild(layer);
-    window.setTimeout(() => layer?.remove(), 9000);
   }
 
   function openShareModal(type, contentId) {
@@ -3658,7 +3659,6 @@
           try {
             await navigator.clipboard.writeText(state.shareContent.url);
             showToast("Havola nusxalandi", "check");
-            if (state.shareContent.type === "reel") showSeasonalSnow();
           } catch (_) {
             showToast("Havolani nusxalash imkoni bo'lmadi", "alert");
           }
@@ -3870,6 +3870,7 @@
 
   async function init() {
     applyTheme(state.theme);
+    initSeasonalSnow();
     injectIcons();
     bindEvents();
     window.addEventListener("resize", updateBottomNavIndicator);
