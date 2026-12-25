@@ -890,16 +890,37 @@
   const CALL_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
   let callIceConfigPromise = null;
   let callTurnEnabled = false;
+  function normalizeCallIceServers(input) {
+    if (!Array.isArray(input)) return CALL_ICE_SERVERS;
+    const normalized = input.map((server) => {
+      if (!server || typeof server !== "object") return null;
+      const rawUrls = Array.isArray(server.urls) ? server.urls : [server.urls];
+      const urls = rawUrls
+        .flatMap((value) => typeof value === "string" ? value.split(",") : [])
+        .map((value) => value.trim())
+        .filter((value) => /^(stun|stuns|turn|turns):/i.test(value) && !/\\s/.test(value));
+      if (!urls.length) return null;
+      const item = { urls: urls.length === 1 ? urls[0] : urls };
+      if (urls.some((url) => /^turns?:/i.test(url))) {
+        if (typeof server.username === "string" && server.username.trim()) item.username = server.username.trim();
+        if (typeof server.credential === "string" && server.credential.trim()) item.credential = server.credential.trim();
+      }
+      return item;
+    }).filter(Boolean);
+    return normalized.length ? normalized : CALL_ICE_SERVERS;
+  }
   async function getCallIceServers() {
     if (!callIceConfigPromise) {
       callIceConfigPromise = api("/api/call-config").then((config) => {
-        const servers = Array.isArray(config.ice_servers) && config.ice_servers.length
-          ? config.ice_servers : CALL_ICE_SERVERS;
-        callTurnEnabled = Boolean(config.turn_enabled);
+        const servers = normalizeCallIceServers(config?.ice_servers);
+        callTurnEnabled = Boolean(config?.turn_enabled) &&
+          servers.some((server) => (Array.isArray(server.urls) ? server.urls : [server.urls])
+            .some((url) => /^(turn|turns):/i.test(url)));
+        if (!callTurnEnabled) console.warn("[Kadiragram] TURN sozlamalari yaroqli ICE URL bermadi; STUN zaxirasi ishlatiladi.");
         return servers;
       }).catch((error) => {
         callIceConfigPromise = null;
-        console.warn("[Kadiragram] TURN config unavailable:", error);
+        console.warn("[Kadiragram] ICE config unavailable; STUN fallback:", error);
         callTurnEnabled = false;
         return CALL_ICE_SERVERS;
       });
@@ -1068,8 +1089,17 @@
       showToast("Avval joriy qo‘ng‘iroqni yakunlang.", "info");
       return;
     }
-    if (!await waitForCallSocket()) {
-      showToast("Server bilan aloqa yo‘q. Chatni qayta ochib, yana urinib ko‘ring.", "alert");
+    let socketReady = await waitForCallSocket(2500);
+    if (!socketReady && state.token) {
+      // Re-open the authenticated signaling socket instead of failing immediately
+      // when the chat socket was still reconnecting or had gone stale.
+      try { connectWs(); } catch (error) {
+        console.warn("[Kadiragram] WebSocket reconnect failed:", error);
+      }
+      socketReady = await waitForCallSocket(12000);
+    }
+    if (!socketReady) {
+      showToast("Server bilan aloqa yo‘q. Internetni tekshirib, chatni qayta oching.", "alert");
       return;
     }
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
