@@ -1628,7 +1628,7 @@
       const url = esc(media[2]);
       if (kind === "image") return `<a class="chat-media-image-link" href="${url}" target="_blank" rel="noopener noreferrer"><img class="chat-media-image" src="${url}" alt="Yuborilgan rasm" loading="lazy" /></a>`;
       if (kind === "video") return `<video class="chat-media-video" src="${url}" controls playsinline preload="metadata"></video>`;
-      return `<audio class="chat-media-audio" src="${url}" controls preload="metadata"></audio>`;
+      return `<div class="chat-audio-wrap"><div class="chat-audio-duration">0:00</div><audio class="chat-media-audio" src="${url}" controls preload="metadata"></audio></div>`;
     }
     return esc(body).replace(/(https?:\/\/[^\s<]+)/g, (url) =>
       `<a class="chat-share-link" href="${url}" rel="noopener noreferrer">${url}</a>`,
@@ -2889,6 +2889,16 @@
         $("#chat-form").requestSubmit();
       }
     });
+    $("#chat-messages")?.addEventListener("loadedmetadata", (event) => {
+      const audio = event.target;
+      if (!(audio instanceof HTMLAudioElement) || !audio.classList.contains("chat-media-audio")) return;
+      const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+      const minutes = Math.floor(duration / 60);
+      const seconds = Math.floor(duration % 60).toString().padStart(2, "0");
+      const label = audio.closest(".chat-audio-wrap")?.querySelector(".chat-audio-duration");
+      if (label) label.textContent = `${minutes}:${seconds}`;
+    }, true);
+
     $("#chat-media-btn")?.addEventListener("click", () => $("#chat-media-input")?.click());
     $("#chat-media-input")?.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
