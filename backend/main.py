@@ -1805,6 +1805,77 @@ def _get_profile_by_username(username: str, me: int) -> dict[str, Any]:
 def get_profile_by_query(username: str = Query(...), current_user: dict = Depends(get_current_user)):
     return _get_profile_by_username(username, current_user["id"])
 
+
+@app.get("/api/users/me/activity")
+def get_my_activity(
+    kind: str = Query(default="likes"),
+    current_user: dict = Depends(get_current_user),
+):
+    if kind not in {"likes", "comments"}:
+        raise HTTPException(status_code=400, detail="Faollik turi noto'g'ri.")
+    me = int(current_user["id"])
+    with get_db() as conn:
+        if kind == "likes":
+            rows = conn.execute(
+                """
+                SELECT 'post' AS content_kind, p.id AS content_id, p.image_url AS media_url,
+                       p.caption AS caption, u.username AS owner_username,
+                       l.created_at AS activity_at, '' AS activity_text
+                FROM likes l
+                JOIN posts p ON p.id = l.post_id
+                JOIN users u ON u.id = p.user_id
+                WHERE l.user_id = ?
+                  AND (u.is_private = 0 OR p.user_id = ?
+                       OR EXISTS (SELECT 1 FROM follows f
+                                  WHERE f.follower_id = ? AND f.following_id = p.user_id))
+                UNION ALL
+                SELECT 'reel' AS content_kind, r.id AS content_id, r.media_url AS media_url,
+                       r.caption AS caption, u.username AS owner_username,
+                       rl.created_at AS activity_at, '' AS activity_text
+                FROM reel_likes rl
+                JOIN reels r ON r.id = rl.reel_id
+                JOIN users u ON u.id = r.user_id
+                WHERE rl.user_id = ?
+                  AND (u.is_private = 0 OR r.user_id = ?
+                       OR EXISTS (SELECT 1 FROM follows f
+                                  WHERE f.follower_id = ? AND f.following_id = r.user_id))
+                ORDER BY activity_at DESC
+                LIMIT 100
+                """,
+                (me, me, me, me, me, me),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT 'post' AS content_kind, p.id AS content_id, p.image_url AS media_url,
+                       p.caption AS caption, u.username AS owner_username,
+                       c.created_at AS activity_at, c.body AS activity_text
+                FROM comments c
+                JOIN posts p ON p.id = c.post_id
+                JOIN users u ON u.id = p.user_id
+                WHERE c.user_id = ?
+                  AND (u.is_private = 0 OR p.user_id = ?
+                       OR EXISTS (SELECT 1 FROM follows f
+                                  WHERE f.follower_id = ? AND f.following_id = p.user_id))
+                UNION ALL
+                SELECT 'reel' AS content_kind, r.id AS content_id, r.media_url AS media_url,
+                       r.caption AS caption, u.username AS owner_username,
+                       rc.created_at AS activity_at, rc.body AS activity_text
+                FROM reel_comments rc
+                JOIN reels r ON r.id = rc.reel_id
+                JOIN users u ON u.id = r.user_id
+                WHERE rc.user_id = ?
+                  AND (u.is_private = 0 OR r.user_id = ?
+                       OR EXISTS (SELECT 1 FROM follows f
+                                  WHERE f.follower_id = ? AND f.following_id = r.user_id))
+                ORDER BY activity_at DESC
+                LIMIT 100
+                """,
+                (me, me, me, me, me, me),
+            ).fetchall()
+    return {"items": [dict(row) for row in rows], "kind": kind}
+
+
 @app.get("/api/users/me/profile")
 def get_my_profile(current_user: dict = Depends(get_current_user)):
     """Joriy foydalanuvchining profilini username qidiruvisiz qaytaradi."""
