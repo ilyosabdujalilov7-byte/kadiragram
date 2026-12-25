@@ -6532,3 +6532,32 @@ button[aria-label*="orqaga" i]:hover {
 }
 #view-reels .reel-actions { z-index: 8; pointer-events: auto; }
 #view-reels .reel-action-btn { position: relative; z-index: 1; pointer-events: auto; touch-action: manipulation; }
+
+
+/* Desktop profile names: keep the username above the display name. */
+@media (min-width: 861px) {
+  #view-profile #profile-header .profile-info-col,
+  #view-profile #profile-header .profile-top-row { min-width:0; }
+  #view-profile #profile-header .profile-name-stack {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:flex-start !important;
+    justify-content:center !important;
+    gap:4px !important;
+    min-width:0;
+    grid-column:2;
+    grid-row:1;
+    text-align:left;
+  }
+  #view-profile #profile-header .profile-name-stack .profile-username,
+  #view-profile #profile-header .profile-name-stack .profile-bio-name {
+    display:block !important;
+    position:static !important;
+    margin:0 !important;
+    text-align:left !important;
+  }
+  #view-profile #profile-header .profile-name-stack .profile-bio-name {
+    color:var(--text-muted);
+    font-size:.9rem;
+  }
+}
