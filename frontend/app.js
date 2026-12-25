@@ -2516,10 +2516,7 @@
   }
 
   function triggerSeasonalSnow() {
-    if (![11, 0, 1].includes(new Date().getMonth())) {
-      showToast("Qor effekti faqat dekabr, yanvar va fevral oylarida ishlaydi", "info");
-      return;
-    }
+    if (![11, 0, 1].includes(new Date().getMonth())) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     document.getElementById("seasonal-snow-layer")?.remove();
     const layer = document.createElement("div");
@@ -4722,13 +4719,11 @@
         openShareModal("post", postId);
       } else if (action === "share-reel") {
         openShareModal("reel", Number(actionEl.getAttribute("data-reel-id")));
-      } else if (action === "snow-logo") {
-        triggerSeasonalSnow();
       } else if (action === "copy-share-link") {
         if (state.shareContent?.url) {
           try {
             await navigator.clipboard.writeText(state.shareContent.url);
-            initSeasonalSnow();
+            triggerSeasonalSnow();
             showToast("Havola nusxalandi", "check");
           } catch (_) {
             showToast("Havolani nusxalash imkoni bo'lmadi", "alert");
@@ -4740,7 +4735,7 @@
           try { await navigator.share({ title: "Kadiragram", text: "Mana shu videoni ko‘ring!", url: shared.url }); }
           catch (err) { if (err?.name !== "AbortError") showToast("Ulashib bo‘lmadi", "alert"); }
         } else if (shared?.url) {
-          try { await navigator.clipboard.writeText(shared.url); initSeasonalSnow(); showToast("Havola nusxalandi", "check"); }
+          try { await navigator.clipboard.writeText(shared.url); triggerSeasonalSnow(); showToast("Havola nusxalandi", "check"); }
           catch (_) { showToast("Havolani nusxalash imkoni bo‘lmadi", "alert"); }
         }
       } else if (action === "share-sheet-meta") {
