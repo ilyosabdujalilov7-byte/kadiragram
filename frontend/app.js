@@ -3772,9 +3772,10 @@
         node instanceof Element && node.matches(selector)
       );
       const editButton = findInPath("#open-edit-profile-btn, [data-action='open-edit-profile'], [data-action='settings-edit-profile']");
-      const commentButton = findInPath(".post-comment-form[data-comment-form] button[type='submit']");
+      const commentButton = findInPath("[data-action='open-post-comments']");
+      const commentSubmitButton = findInPath("form[data-comment-form] button[type='submit']");
       const shareButton = findInPath("[data-action='share-post']");
-      if (!editButton && !commentButton && !shareButton) return;
+      if (!editButton && !commentButton && !commentSubmitButton && !shareButton) return;
 
       // Own these three critical actions at the window capture phase so other
       // page handlers cannot swallow the click or route it to the wrong modal.
@@ -3791,7 +3792,17 @@
       }
 
       if (commentButton) {
-        const form = commentButton.closest(".post-comment-form[data-comment-form]");
+        const postId = Number(commentButton.getAttribute("data-post-id"));
+        if (!Number.isInteger(postId) || postId <= 0) {
+          showToast("Izoh yoziladigan post topilmadi. Sahifani yangilang.", "alert");
+          return;
+        }
+        await openPostCommentsSheet(postId);
+        return;
+      }
+
+      if (commentSubmitButton) {
+        const form = commentSubmitButton.closest("form[data-comment-form]");
         if (form) await submitPostComment(form);
         return;
       }
@@ -3814,11 +3825,11 @@
     window.addEventListener("click", async (event) => {
       const target = event.target instanceof Element ? event.target : event.target?.parentElement;
       if (!target) return;
-      const commentSendButton = target.closest(".post-comment-form[data-comment-form] [type='submit']");
+      const commentSendButton = target.closest("form[data-comment-form] [type='submit']");
       if (commentSendButton) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        const commentForm = commentSendButton.closest(".post-comment-form[data-comment-form]");
+        const commentForm = commentSendButton.closest("form[data-comment-form]");
         if (commentForm) await submitPostComment(commentForm);
         return;
       }
