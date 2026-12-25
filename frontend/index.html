@@ -700,7 +700,7 @@
             <h2>Sozlamalar</h2>
           </div>
 
-          <div class="settings-card">
+          <div id="settings-main-card" class="settings-card">
             <div class="settings-account-meta"><strong id="settings-username"></strong><span id="settings-email"></span></div>
             <div class="settings-row">
               <div><strong>Yopiq akkaunt</strong><p id="privacy-toggle-status" class="settings-muted">Ochiq</p></div>
@@ -721,6 +721,12 @@
               </button>
             </div>
 
+            <div class="settings-section-label">Faollik</div>
+            <div class="settings-actions">
+              <button type="button" class="btn btn-secondary settings-nav-btn" data-action="open-my-activity" data-activity-kind="likes">Like bosganlar</button>
+              <button type="button" class="btn btn-secondary settings-nav-btn" data-action="open-my-activity" data-activity-kind="comments">Komment yozganlar</button>
+            </div>
+
             <div class="settings-section-label">Boshqaruv</div>
             <div class="settings-actions">
               <button type="button" class="btn btn-secondary" data-action="settings-edit-profile">Profilni tahrirlash</button>
@@ -728,6 +734,15 @@
               <button type="button" class="btn btn-secondary" data-action="settings-notifications">Bildirishnomalar <span id="settings-notif-count" class="nav-badge hidden"></span></button>
               <button type="button" class="btn btn-danger" data-action="logout">Chiqish</button>
             </div>
+          </div>
+
+
+          <div id="settings-activity-panel" class="settings-card hidden">
+            <div class="settings-header">
+              <button type="button" class="icon-btn" data-action="settings-activity-back" aria-label="Orqaga"><span class="nav-svg" data-icon="arrowLeft"></span></button>
+              <h3 id="settings-activity-title">Faollik</h3>
+            </div>
+            <div id="settings-activity-list"><p class="settings-muted">Yuklanmoqda...</p></div>
           </div>
 
           <div class="settings-card">
