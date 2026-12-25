@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import json
 import os
@@ -481,17 +482,94 @@ def _ensure_messages_table(conn: sqlite3.Connection) -> None:
 
 
 @app.get("/api/call-config")
-def get_call_config(current_user: dict = Depends(get_current_user)):
-    """Return authenticated WebRTC ICE configuration; TURN secrets are server-side env vars."""
-    urls = [item.strip() for item in os.getenv("TURN_URLS", "").split(",") if item.strip()]
+async def get_call_config(current_user: dict = Depends(get_current_user)):
+    """Return fresh, short-lived Xirsys ICE credentials without exposing API secrets."""
     ice_servers: list[dict[str, Any]] = [
         {"urls": "stun:stun.l.google.com:19302"}
     ]
+
+    xirsys_ident = os.getenv("XIRSYS_IDENT", "").strip()
+    # XIRSYS_API_KEY is accepted as an alias for XIRSYS_SECRET for dashboard setups
+    # that label the account secret as an API key.
+    xirsys_secret = (
+        os.getenv("XIRSYS_SECRET", "").strip()
+        or os.getenv("XIRSYS_API_KEY", "").strip()
+    )
+    xirsys_channel = os.getenv("XIRSYS_CHANNEL", "").strip()
+
+    if xirsys_ident and xirsys_secret and xirsys_channel:
+        try:
+            def request_xirsys_ice() -> dict[str, Any]:
+                channel = urllib.parse.quote(xirsys_channel, safe="")
+                auth_value = base64.b64encode(
+                    f"{xirsys_ident}:{xirsys_secret}".encode("utf-8")
+                ).decode("ascii")
+                request = urllib.request.Request(
+                    f"https://global.xirsys.net/_turn/{channel}?webrtc=1&expire=600",
+                    data=b"",
+                    headers={
+                        "Authorization": f"Basic {auth_value}",
+                        "Accept": "application/json",
+                    },
+                    method="PUT",
+                )
+                with urllib.request.urlopen(request, timeout=12) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+                if not isinstance(payload, dict) or payload.get("s") != "ok":
+                    raise ValueError("Xirsys returned an unsuccessful response")
+                value = payload.get("v") or {}
+                servers = value.get("iceServers") if isinstance(value, dict) else None
+                if not isinstance(servers, list) or not servers:
+                    raise ValueError("Xirsys response did not contain ICE servers")
+                valid_servers = []
+                for server in servers:
+                    if not isinstance(server, dict):
+                        continue
+                    urls_value = server.get("urls", server.get("url"))
+                    urls = urls_value if isinstance(urls_value, list) else [urls_value]
+                    urls = [
+                        url.strip() for url in urls
+                        if isinstance(url, str)
+                        and url.strip().lower().startswith(("stun:", "stuns:", "turn:", "turns:"))
+                    ]
+                    if not urls:
+                        continue
+                    item: dict[str, Any] = {
+                        "urls": urls if len(urls) > 1 else urls[0]
+                    }
+                    username = server.get("username")
+                    credential = server.get("credential")
+                    if isinstance(username, str) and username:
+                        item["username"] = username
+                    if isinstance(credential, str) and credential:
+                        item["credential"] = credential
+                    valid_servers.append(item)
+                if not any(
+                    any(
+                        url.lower().startswith(("turn:", "turns:"))
+                        for url in (server["urls"] if isinstance(server["urls"], list) else [server["urls"]])
+                    )
+                    for server in valid_servers
+                ):
+                    raise ValueError("Xirsys response contained no TURN relay")
+                return {"ice_servers": valid_servers, "turn_enabled": True}
+
+            return await asyncio.to_thread(request_xirsys_ice)
+        except Exception as exc:
+            # Never log the upstream response, authorization header, or temporary credentials.
+            status_code = getattr(exc, "code", None)
+            print(
+                "[Kadiragram] Xirsys TURN configuration failed:",
+                f"HTTP {status_code}" if status_code else type(exc).__name__,
+            )
+
+    # Backward-compatible static TURN fallback for installations not yet migrated.
+    urls = [item.strip() for item in os.getenv("TURN_URLS", "").split(",") if item.strip()]
     username = os.getenv("TURN_USERNAME", "").strip()
     credential = os.getenv("TURN_CREDENTIAL", "").strip()
     if urls and username and credential:
         ice_servers.append({
-            "urls": urls,
+            "urls": urls if len(urls) > 1 else urls[0],
             "username": username,
             "credential": credential,
         })
