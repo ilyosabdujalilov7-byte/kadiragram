@@ -5263,3 +5263,50 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
 #camera-capture-panel:not(.is-live) .camera-studio-header,
 #camera-capture-panel:not(.is-live) .camera-side-modes,
 #camera-capture-panel:not(.is-live) .camera-studio-bottom { display:none !important; }
+
+
+/* Keep the effect carousel at the bottom, immediately above the shutter. */
+#camera-capture-panel.is-live .camera-studio-bottom {
+  position:absolute;
+  inset:auto 0 max(18px,env(safe-area-inset-bottom)) 0;
+  display:block;
+  padding:0 14px;
+  pointer-events:none;
+}
+#camera-capture-panel.is-live .camera-studio-bottom > * { pointer-events:auto; }
+#camera-capture-panel.is-live #camera-effect-strip {
+  position:absolute;
+  left:14px;
+  right:14px;
+  bottom:112px;
+  width:auto;
+  min-height:92px;
+  margin:0;
+  padding:6px 2px 8px;
+  align-items:center;
+  overflow-x:auto;
+  overflow-y:hidden;
+  background:linear-gradient(transparent,rgba(0,0,0,.28));
+}
+#camera-capture-panel.is-live .camera-shutter-row {
+  position:relative;
+  width:100%;
+  min-height:112px;
+  margin:0;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+#camera-capture-panel.is-live .camera-live-tools {
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:226px;
+  text-align:center;
+  pointer-events:none;
+}
+@media(max-width:600px) {
+  #camera-capture-panel.is-live #camera-effect-strip { bottom:112px; }
+  #camera-capture-panel.is-live .camera-shutter-row { min-height:112px; }
+  #camera-capture-panel.is-live .camera-live-tools { bottom:226px; }
+}
