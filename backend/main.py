@@ -1339,27 +1339,97 @@ def get_feed(
     return {"posts": [p for p in posts if p]}
 
 
+def _detect_reel_language(caption: str, audio_name: str = "") -> str:
+    """Lightweight script-based language guess; never treats device locale as proof of location."""
+    value = f"{caption or ''} {audio_name or ''}".lower()
+    letters = re.findall(r"[a-zа-яёўқғҳ]", value, flags=re.IGNORECASE)
+    if not letters:
+        return "other"
+    uz_chars = sum(1 for ch in value if ch in "ўқғҳ")
+    cyrillic = sum(1 for ch in letters if ch in "абвгдеёжзийклмнопрстуфхцчшщъыьэюя")
+    latin_uz = sum(1 for token in ("o‘", "o'", "g‘", "g'", "sh", "ch", "q", "x") if token in value)
+    if uz_chars:
+        return "uz"
+    if cyrillic / max(1, len(letters)) >= 0.45:
+        return "ru"
+    if latin_uz >= 2:
+        return "uz"
+    return "other"
+
+
 @app.get("/api/reels")
 def list_reels(
     limit: int = Query(default=20, ge=1, le=100),
+    language: str = Query(default="", max_length=8),
     current_user: dict = Depends(get_current_user),
 ):
+    """Personalized reel ranking from watch, like and comment history."""
     me = current_user["id"]
+    preferred_language = (language or "").lower().split("-")[0]
+    if preferred_language not in {"ru", "uz", "en"}:
+        preferred_language = ""
     with get_db() as conn:
+        history = conn.execute(
+            """
+            SELECT r.caption, r.audio_name, 1 AS weight, rv.viewed_at AS happened_at
+            FROM reel_views rv JOIN reels r ON r.id = rv.reel_id
+            WHERE rv.user_id = ?
+            UNION ALL
+            SELECT r.caption, r.audio_name, 3 AS weight, rl.created_at AS happened_at
+            FROM reel_likes rl JOIN reels r ON r.id = rl.reel_id
+            WHERE rl.user_id = ?
+            UNION ALL
+            SELECT r.caption, r.audio_name, 2 AS weight, rc.created_at AS happened_at
+            FROM reel_comments rc JOIN reels r ON r.id = rc.reel_id
+            WHERE rc.user_id = ?
+            ORDER BY happened_at DESC
+            LIMIT 150
+            """,
+            (me, me, me),
+        ).fetchall()
+        language_scores: dict[str, int] = {}
+        for item in history:
+            detected = _detect_reel_language(item["caption"], item["audio_name"])
+            if detected != "other":
+                language_scores[detected] = language_scores.get(detected, 0) + int(item["weight"])
         rows = conn.execute(
             """
-            SELECT r.id FROM reels r
+            SELECT r.id, r.caption, r.audio_name, r.created_at FROM reels r
             JOIN users u ON u.id = r.user_id
-            WHERE r.user_id = ?
+            WHERE (r.user_id = ?
                OR u.is_private = 0
-               OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = r.user_id)
+               OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = r.user_id))
+              AND NOT EXISTS (
+                  SELECT 1 FROM blocked_users b
+                  WHERE (b.blocker_id = ? AND b.blocked_id = r.user_id)
+                     OR (b.blocker_id = r.user_id AND b.blocked_id = ?)
+              )
             ORDER BY r.created_at DESC
-            LIMIT ?
+            LIMIT 500
             """,
-            (me, me, limit),
+            (me, me, me, me),
         ).fetchall()
-        reels = [_fetch_reel_dict(conn, r["id"], me) for r in rows]
-    return {"reels": [r for r in reels if r]}
+        scored = []
+        for row in rows:
+            content_language = _detect_reel_language(row["caption"], row["audio_name"])
+            score = language_scores.get(content_language, 0) * 2
+            if preferred_language and content_language == preferred_language:
+                score += 4
+            # Small freshness component keeps new creators and uploads discoverable.
+            try:
+                age_hours = max(0.0, (datetime.now(timezone.utc) - datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))).total_seconds() / 3600)
+            except (TypeError, ValueError):
+                age_hours = 9999.0
+            score += max(0.0, 2.0 - age_hours / 72.0)
+            scored.append((score, row["created_at"], row["id"], content_language))
+        scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        reels = []
+        for _, _, reel_id, content_language in scored[:limit]:
+            reel = _fetch_reel_dict(conn, reel_id, me)
+            if reel:
+                reel["content_language"] = content_language
+                reels.append(reel)
+    return {"reels": reels, "language_preferences": language_scores}
 
 
 class ReelCommentRequest(BaseModel):
