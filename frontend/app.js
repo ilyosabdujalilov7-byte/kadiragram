@@ -997,7 +997,7 @@
       }
       return;
     }
-    if (["dm_message_changed", "dm_message_deleted", "dm_message_hidden"].includes(msg.type)) {
+    if (["dm_message_changed", "dm_message_deleted", "dm_message_hidden", "dm_chat_hidden"].includes(msg.type)) {
       const otherId = Number(msg.other_user_id);
       if (state.currentView === "chat" && Number(state.activeChatUserId) === otherId) {
         loadChatThread(otherId);
