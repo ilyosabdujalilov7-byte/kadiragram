@@ -955,10 +955,20 @@
     callToneTimer = null;
     if (callToneContext) { try { callToneContext.close(); } catch (_) {} }
     callToneContext = null;
+    try { window.speechSynthesis?.cancel(); } catch (_) {}
   }
 
   function startCallTone(kind = "incoming") {
     stopCallTone();
+    if (kind === "incoming" && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+      try {
+        const announcement = new SpeechSynthesisUtterance("Sizga Kadiragram orqali qo‘ng‘iroq qilishyapti");
+        announcement.lang = document.documentElement.lang || navigator.language || "uz-UZ";
+        announcement.rate = 0.92;
+        announcement.pitch = 1;
+        window.speechSynthesis.speak(announcement);
+      } catch (_) {}
+    }
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
     try {
@@ -967,24 +977,28 @@
       const playBurst = () => {
         if (!callToneContext || ctx.state === "closed") return;
         const now = ctx.currentTime;
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(0.12, now + 0.04);
-        gain.gain.setValueAtTime(0.12, now + 0.72);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.86);
-        gain.connect(ctx.destination);
-        [kind === "outgoing" ? 440 : 480, kind === "outgoing" ? 480 : 620].forEach((frequency) => {
-          const oscillator = ctx.createOscillator();
-          oscillator.type = "sine";
-          oscillator.frequency.value = frequency;
-          oscillator.connect(gain);
-          oscillator.start(now);
-          oscillator.stop(now + 0.88);
+        // A repeating two-pulse telephone-style ring for incoming calls.
+        const pulseTimes = kind === "incoming" ? [0, 0.34] : [0];
+        pulseTimes.forEach((offset) => {
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.16, now + offset + 0.025);
+          gain.gain.setValueAtTime(0.16, now + offset + 0.20);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.25);
+          gain.connect(ctx.destination);
+          [kind === "outgoing" ? 440 : 440, kind === "outgoing" ? 480 : 480].forEach((frequency) => {
+            const oscillator = ctx.createOscillator();
+            oscillator.type = "sine";
+            oscillator.frequency.value = frequency;
+            oscillator.connect(gain);
+            oscillator.start(now + offset);
+            oscillator.stop(now + offset + 0.26);
+          });
         });
       };
       ctx.resume().then(() => {
         playBurst();
-        callToneTimer = window.setInterval(playBurst, kind === "outgoing" ? 3000 : 1800);
+        callToneTimer = window.setInterval(playBurst, kind === "outgoing" ? 3000 : 2200);
       }).catch(() => {});
     } catch (error) { console.warn("[Kadiragram] Call tone unavailable:", error); }
   }
