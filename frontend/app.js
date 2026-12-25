@@ -34,7 +34,7 @@
       '.post-caption,.comment-text,.comment-body,.comment-content,.message-text,' +
       '.message-body,.message-content,.message-bubble,.chat-bubble,.chat-message,' +
       '.profile-bio,.reel-caption,.story-caption,.username,.user-name,.display-name,' +
-      '.user-handle,.hashtag-link,[data-user-content],[data-no-translate],#chat-messages'
+      '.user-handle,.hashtag-link,.activity-user-content,[data-user-content],[data-no-translate],#chat-messages'
     ));
   }
 
@@ -657,6 +657,50 @@
       list.textContent = err.message;
       section.classList.remove("hidden");
     }
+  }
+
+
+  async function loadMyActivity(kind) {
+    const list = $("#settings-activity-list");
+    const title = $("#settings-activity-title");
+    if (!list || !title) return;
+    const isLikes = kind === "likes";
+    title.textContent = isLikes ? "Like bosganlar" : "Komment yozganlar";
+    list.innerHTML = '<p class="settings-muted">Yuklanmoqda...</p>';
+    try {
+      const data = await api(`/api/users/me/activity?kind=${encodeURIComponent(kind)}`);
+      const items = data.items || [];
+      list.innerHTML = items.length ? items.map((item) => {
+        const isReel = item.content_kind === "reel";
+        const media = esc(item.media_url || "");
+        const detail = isLikes
+          ? (isReel ? "Reelga like bosgansiz" : "Postga like bosgansiz")
+          : (item.activity_text || "");
+        return `
+          <button type="button" class="follow-request-row settings-nav-btn" data-action="open-activity-content" data-content-kind="${isReel ? "reel" : "post"}" data-content-id="${Number(item.content_id)}">
+            <img class="avatar sm" src="${media}" alt="" />
+            <span class="follow-request-user">
+              <strong>@${esc(item.owner_username || "")}</strong>
+              <small class="activity-user-content">${esc(detail)}</small>
+              <small>${esc(timeAgo(item.activity_at))}</small>
+            </span>
+          </button>
+        `;
+      }).join("") : '<p class="settings-muted">Hozircha bu yerda ma’lumot yo‘q.</p>';
+    } catch (err) {
+      list.innerHTML = `<p class="settings-muted">${esc(err.message)}</p>`;
+    }
+  }
+
+  function openMyActivity(kind) {
+    $("#settings-main-card")?.classList.add("hidden");
+    $("#settings-activity-panel")?.classList.remove("hidden");
+    loadMyActivity(kind);
+  }
+
+  function closeMyActivity() {
+    $("#settings-activity-panel")?.classList.add("hidden");
+    $("#settings-main-card")?.classList.remove("hidden");
   }
 
   function openSettingsPage() {
@@ -4401,6 +4445,14 @@
       else if (action === "open-create-reel") openCreateModal("reel");
       else if (action === "open-settings") openSettingsPage();
       else if (action === "settings-back") navigate("profile", state.settingsReturnUsername || state.user?.username);
+      else if (action === "open-my-activity") openMyActivity(actionEl.getAttribute("data-activity-kind"));
+      else if (action === "settings-activity-back") closeMyActivity();
+      else if (action === "open-activity-content") {
+        const contentId = Number(actionEl.getAttribute("data-content-id"));
+        closeMyActivity();
+        if (actionEl.getAttribute("data-content-kind") === "reel") navigate("reels", contentId);
+        else openPostModal(contentId);
+      }
       else if (action === "switch-linked-account") await switchLinkedAccount(Number(actionEl.getAttribute("data-account-id")), actionEl);
       else if (action === "unlink-account") await unlinkAccount(Number(actionEl.getAttribute("data-account-id")));
       else if (action === "toggle-private") await toggleAccountPrivacy();
