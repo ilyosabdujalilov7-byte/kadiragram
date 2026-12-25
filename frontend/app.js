@@ -133,6 +133,7 @@
     cameraCanvasFrame: 0,
     cameraRecording: false,
     cameraFacingMode: "user",
+    cameraTorchEnabled: false,
     ws: null,
     wsReconnectTimer: null,
     wsPingTimer: null,
@@ -2249,6 +2250,9 @@
     $("#camera-start-btn")?.classList.remove("hidden");
     $("#camera-record-btn")?.classList.add("hidden");
     $("#camera-switch-btn")?.classList.add("hidden");
+    state.cameraTorchEnabled = false;
+    $("#camera-flash-btn")?.classList.remove("is-on");
+    $("#camera-flash-btn")?.setAttribute("aria-pressed", "false");
     $("#camera-effect-strip")?.classList.add("hidden");
     $("#camera-live-tools")?.classList.add("hidden");
   }
@@ -2357,6 +2361,29 @@
   function toggleCameraRecording() {
     if (state.cameraRecording && state.cameraRecorder?.state === "recording") state.cameraRecorder.stop();
     else startCameraRecording();
+  }
+
+  async function toggleCameraTorch() {
+    const track = state.cameraStream?.getVideoTracks?.()[0];
+    if (!track || track.readyState !== "live") {
+      showToast("Avval kamerani yoqing.", "info");
+      return;
+    }
+    const capabilities = track.getCapabilities?.() || {};
+    if (!capabilities.torch) {
+      showToast("Bu kamera yoki brauzer chiroqni yoqishni qo'llab-quvvatlamaydi. Orqa kamerani sinab ko'ring.", "info");
+      return;
+    }
+    const next = !state.cameraTorchEnabled;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: next }] });
+      state.cameraTorchEnabled = next;
+      $("#camera-flash-btn")?.classList.toggle("is-on", next);
+      $("#camera-flash-btn")?.setAttribute("aria-pressed", String(next));
+      showToast(next ? "Chiroq yoqildi." : "Chiroq o'chirildi.", "check");
+    } catch (error) {
+      showToast("Chiroqni boshqarib bo'lmadi. Orqa kamerani tanlab ko'ring.", "alert");
+    }
   }
 
   async function switchCamera() {
@@ -3552,7 +3579,7 @@
       $("#camera-capture-panel")?.classList.remove("is-live");
     });
     $("#camera-gallery-btn")?.addEventListener("click", () => $("#create-file-input")?.click());
-    $("#camera-flash-btn")?.addEventListener("click", () => showToast("Chaqnoq ushbu qurilmada kamera tomonidan boshqariladi.", "info"));
+    $("#camera-flash-btn")?.addEventListener("click", toggleCameraTorch);
     $("#camera-record-btn")?.addEventListener("click", toggleCameraRecording);
     $("#camera-switch-btn")?.addEventListener("click", switchCamera);
     $("#camera-effect-strip")?.addEventListener("click", (event) => {
