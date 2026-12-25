@@ -23,7 +23,7 @@ from .database import get_db
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 SECRET_FILE = DATA_DIR / ".secret_key"
 TOKEN_TTL_SECONDS = 60 * 60 * 24 * 365 * 10  # 10 years; inactivity does not end the session.
-PBKDF2_ITERATIONS = 120_000
+PBKDF2_ITERATIONS = 600_000
 
 USER_COLUMNS = (
     "id, username, email, full_name, bio, website, avatar_url, is_verified, created_at"
@@ -192,10 +192,7 @@ def get_current_user(authorization: Optional[str] = Header(default=None)) -> dic
 
 router = APIRouter(prefix="/api/auth/telegram", tags=["telegram-otp"])
 
-BOT_TOKEN = os.environ.get(
-    "TELEGRAM_BOT_TOKEN",
-    "9263467536:AAEoCfXl4RC8b1bgWy_aSUC8E7empUUiZ8I",
-).strip()
+BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 BOT_USERNAME = os.environ.get("TELEGRAM_BOT_USERNAME", "kadiragram_uz_bot").strip()
 
 OTP_TTL_SECONDS = 300
