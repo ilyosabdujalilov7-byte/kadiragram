@@ -3,6 +3,10 @@
 (() => {
   "use strict";
 
+  // Winter decorations are enabled only in December, January and February.
+  const winterMonth = new Date().getMonth();
+  document.documentElement.classList.toggle("seasonal-winter", [11, 0, 1].includes(winterMonth));
+
   const LIVE_SERVER_PORTS = new Set(["5500", "5501", "5502", "5503", "5504", "5505", "5506", "5507", "5508", "5509"]);
   const RENDER_API_URL = "https://kadiragram.onrender.com";
   const LOCAL_API_URL = "http://127.0.0.1:8000";
