@@ -997,6 +997,14 @@
       }
       return;
     }
+    if (["dm_message_changed", "dm_message_deleted", "dm_message_hidden"].includes(msg.type)) {
+      const otherId = Number(msg.other_user_id);
+      if (state.currentView === "chat" && Number(state.activeChatUserId) === otherId) {
+        loadChatThread(otherId);
+      }
+      loadChatConversations();
+      return;
+    }
     if (msg.type === "dm_read" && Array.isArray(msg.message_ids)) {
       msg.message_ids.forEach((id) => {
         const row = document.querySelector(`.chat-message-row[data-message-id="${Number(id)}"]`);
@@ -1873,6 +1881,9 @@
   }
 
   function renderChatMessageBody(body, isRead = true) {
+    if (String(body || "") === "__KADIRAGRAM_DELETED__") {
+      return '<span class="chat-message-deleted">Bu xabar hammadan o‘chirildi</span>';
+    }
     const media = String(body || "").match(/^__KADIRAGRAM_MEDIA__:(image|video|audio):(.+)$/);
     if (media) {
       const kind = media[1];
@@ -2009,11 +2020,14 @@
   }
   function renderChatMessage(message) {
     const mine = Number(message.sender_id) === Number(state.user?.id);
+    const mediaMessage = String(message.body || "").startsWith("__KADIRAGRAM_MEDIA__:");
+    const deleted = Boolean(message.deleted_for_everyone) || message.body === "__KADIRAGRAM_DELETED__";
+    const edited = Boolean(message.edited_at);
     return `
-      <div class="chat-message-row ${mine ? "mine" : "theirs"}" data-message-id="${message.id}" data-created-at="${esc(message.created_at)}">
+      <div class="chat-message-row ${mine ? "mine" : "theirs"}" data-message-id="${message.id}" data-created-at="${esc(message.created_at)}" data-message-body="${esc(message.body || "")}" data-message-media="${mediaMessage ? "1" : "0"}" data-message-deleted="${deleted ? "1" : "0"}">
         <div class="chat-message-bubble">
           <div class="chat-message-text">${renderChatMessageBody(message.body, Boolean(message.is_read))}</div>
-          <div class="chat-message-meta">${timeAgo(message.created_at)}${mine && message.is_read ? ` · ${esc(readReceiptLabel(message.read_at))} · ${esc(formatReadAt(message.read_at))}` : ""}</div>
+          <div class="chat-message-meta">${timeAgo(message.created_at)}${edited ? " · tahrirlangan" : ""}${mine && message.is_read ? ` · ${esc(readReceiptLabel(message.read_at))} · ${esc(formatReadAt(message.read_at))}` : ""}</div>
         </div>
       </div>
     `;
@@ -3560,6 +3574,151 @@
       renderChatConversations();
     });
 
+    let suppressChatOpenUntil = 0;
+    let chatHoldTimer = null;
+    let chatContextMenu = null;
+
+    function closeChatContextMenu() {
+      chatContextMenu?.remove();
+      chatContextMenu = null;
+    }
+
+    function showChatContextMenu(items, x, y) {
+      closeChatContextMenu();
+      const menu = document.createElement("div");
+      menu.className = "chat-context-menu";
+      menu.setAttribute("role", "menu");
+      menu.innerHTML = items.map((item, index) => `
+        <button type="button" role="menuitem" data-chat-menu-index="${index}" class="${item.danger ? "danger" : ""}">
+          <span class="chat-context-menu-icon">${item.icon || ""}</span><span>${esc(item.label)}</span>
+        </button>`).join("");
+      document.body.appendChild(menu);
+      const rect = menu.getBoundingClientRect();
+      menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))}px`;
+      menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - rect.height - 8))}px`;
+      menu.addEventListener("click", async (event) => {
+        const button = event.target.closest("[data-chat-menu-index]");
+        if (!button) return;
+        const item = items[Number(button.dataset.chatMenuIndex)];
+        closeChatContextMenu();
+        if (item?.run) await item.run();
+      });
+      chatContextMenu = menu;
+    }
+
+    const trashMenuIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const editMenuIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.8 4.3 4.3-.8L19 8.5 15.5 5 4 16.5ZM14.5 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    async function removeChatConversation(userId) {
+      if (!confirm("Bu suhbatni faqat chatlar ro'yxatingizdan o'chirasizmi?")) return;
+      try {
+        await api(`/api/messages/conversations/${userId}`, { method: "DELETE" });
+        if (Number(state.activeChatUserId) === Number(userId)) {
+          state.activeChatUserId = null;
+          state.activeChatUser = null;
+          $("#chat-shell").classList.remove("has-active-chat");
+          $("#chat-thread").classList.add("hidden");
+          $("#chat-empty-state").classList.remove("hidden");
+        }
+        await loadChatConversations();
+        showToast("Suhbat chatlar ro'yxatidan o'chirildi", "trash");
+      } catch (err) {
+        showToast(err.message, "alert");
+      }
+    }
+
+    async function editChatMessage(row) {
+      if (!row || row.dataset.messageMedia === "1" || row.dataset.messageDeleted === "1") return;
+      const current = row.dataset.messageBody || "";
+      const next = prompt("Xabarni tahrirlash:", current);
+      if (next === null) return;
+      const body = next.trim();
+      if (!body || body === current) return;
+      try {
+        await api(`/api/messages/${row.dataset.messageId}`, { method: "PUT", body: { body } });
+        await loadChatThread(state.activeChatUserId);
+        await loadChatConversations();
+        showToast("Xabar tahrirlandi", "check");
+      } catch (err) {
+        showToast(err.message, "alert");
+      }
+    }
+
+    async function deleteChatMessage(row, scope) {
+      if (!row) return;
+      const question = scope === "everyone"
+        ? "Bu xabar ikkala ishtirokchidan ham o'chirilsinmi?"
+        : "Bu xabar faqat sizdan o'chirilsinmi?";
+      if (!confirm(question)) return;
+      try {
+        await api(`/api/messages/${row.dataset.messageId}/delete`, { method: "POST", body: { scope } });
+        await loadChatThread(state.activeChatUserId);
+        await loadChatConversations();
+        showToast(scope === "everyone" ? "Xabar hammadan o'chirildi" : "Xabar faqat sizdan o'chirildi", "trash");
+      } catch (err) {
+        showToast(err.message, "alert");
+      }
+    }
+
+    function openConversationMenu(item, x, y) {
+      const userId = Number(item?.dataset.userId);
+      if (!userId) return;
+      suppressChatOpenUntil = Date.now() + 900;
+      showChatContextMenu([
+        { label: "Chatni o'chirish", icon: trashMenuIcon, danger: true, run: () => removeChatConversation(userId) },
+      ], x, y);
+    }
+
+    function openMessageMenu(row, x, y) {
+      if (!row || !row.classList.contains("mine")) return;
+      suppressChatOpenUntil = Date.now() + 900;
+      const items = [];
+      if (row.dataset.messageMedia !== "1" && row.dataset.messageDeleted !== "1") {
+        items.push({ label: "Tahrirlash", icon: editMenuIcon, run: () => editChatMessage(row) });
+      }
+      items.push({
+        label: "O'chirish", icon: trashMenuIcon, danger: true,
+        run: () => showChatContextMenu([
+          { label: "Faqat mendan o'chirish", icon: trashMenuIcon, danger: true, run: () => deleteChatMessage(row, "me") },
+          { label: "Hammadan o'chirish", icon: trashMenuIcon, danger: true, run: () => deleteChatMessage(row, "everyone") },
+        ], x, y),
+      });
+      showChatContextMenu(items, x, y);
+    }
+
+    const conversationList = $("#chat-conversations-list");
+    conversationList?.addEventListener("pointerdown", (event) => {
+      const item = event.target.closest(".chat-conversation-item");
+      if (!item || (event.pointerType === "mouse" && event.button !== 0)) return;
+      clearTimeout(chatHoldTimer);
+      chatHoldTimer = setTimeout(() => openConversationMenu(item, event.clientX || 24, event.clientY || 24), 520);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((type) => conversationList?.addEventListener(type, () => clearTimeout(chatHoldTimer)));
+    conversationList?.addEventListener("contextmenu", (event) => {
+      const item = event.target.closest(".chat-conversation-item");
+      if (!item) return;
+      event.preventDefault();
+      openConversationMenu(item, event.clientX, event.clientY);
+    });
+
+    const chatMessageList = $("#chat-messages");
+    chatMessageList?.addEventListener("pointerdown", (event) => {
+      const row = event.target.closest(".chat-message-row.mine");
+      if (!row || (event.pointerType === "mouse" && event.button !== 0)) return;
+      clearTimeout(chatHoldTimer);
+      chatHoldTimer = setTimeout(() => openMessageMenu(row, event.clientX || 24, event.clientY || 24), 520);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((type) => chatMessageList?.addEventListener(type, () => clearTimeout(chatHoldTimer)));
+    chatMessageList?.addEventListener("contextmenu", (event) => {
+      const row = event.target.closest(".chat-message-row.mine");
+      if (!row) return;
+      event.preventDefault();
+      openMessageMenu(row, event.clientX, event.clientY);
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (chatContextMenu && !event.target.closest(".chat-context-menu")) closeChatContextMenu();
+    });
+
     $("#chat-messages")?.addEventListener("click", (event) => {
       const imageButton = event.target.closest("[data-chat-image]");
       if (!imageButton) return;
@@ -4542,6 +4701,7 @@
       } else if (action === "reel-comments") {
         openReelComments(Number(actionEl.getAttribute("data-reel-id")));
       } else if (action === "open-chat-user") {
+        if (Date.now() < suppressChatOpenUntil) return;
         const userId = Number(actionEl.getAttribute("data-user-id"));
         if (state.currentView === "chat") openChatThread(userId);
         else navigate("chat", userId);
