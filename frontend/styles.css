@@ -6870,3 +6870,42 @@ button.icon-btn:active,
   }
   #create-modal .create-form { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
 }
+
+
+/* Keep the publish action outside the scrolling upload form. */
+#create-modal .create-modal-card {
+  height: min(90dvh, 780px);
+  max-height: calc(100dvh - 20px);
+  min-height: 0;
+}
+#create-modal .create-form {
+  flex: 1 1 0;
+  height: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+#create-modal .create-submit-dock {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 5;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+#create-modal .create-submit-dock #create-submit-btn {
+  display: block;
+  position: static;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  box-shadow: none;
+}
+@media (max-width: 860px) {
+  #create-modal .create-modal-card {
+    height: calc(100dvh - 20px);
+    max-height: calc(100dvh - 20px);
+  }
+}
