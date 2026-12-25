@@ -775,7 +775,7 @@
     updateMessagesBadge();
     localStorage.removeItem("pixgram_token");
     closeAllDrawers();
-    $(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
+    $$(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
     closeStoryViewer();
     showAuth();
     if (!silent) showToast("Tizimdan chiqdingiz.", "logout");
@@ -4244,7 +4244,7 @@
       }
     });
 
-    $(".modal-backdrop").forEach((backdrop) => {
+    $$(".modal-backdrop").forEach((backdrop) => {
       backdrop.addEventListener("click", (e) => {
         if (e.target === backdrop) closeModal(backdrop.id);
       });
@@ -4254,7 +4254,7 @@
       if (e.key === "Escape") {
         closeAllDrawers();
         stopCameraStream();
-        $$(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
+        $$$(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
         state.activePostId = null;
         closeStoryViewer();
       }
