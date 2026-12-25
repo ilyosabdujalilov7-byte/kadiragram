@@ -2306,6 +2306,8 @@
       $("#camera-live-tools").classList.remove("hidden");
       $("#camera-effect-strip").classList.remove("hidden");
       renderCameraEffects();
+      updateCameraSticker();
+      $("#camera-live-tools").textContent = "Bir marta bosing — rasm  •  Bosib turing — video";
       await preview.play();
       applyCameraEffect();
     } catch (error) {
@@ -2414,6 +2416,13 @@
     document.querySelectorAll("[data-camera-mode]").forEach((button) => {
       button.classList.toggle("active", button.dataset.cameraMode === mode);
     });
+    const modeHint = $("#camera-live-tools");
+    if (modeHint) {
+      modeHint.textContent = mode === "collage" ? "4 marta bosing — kollaj tayyor bo'ladi"
+        : mode === "handsfree" ? "Erkin qo'l — 3 soniyadan keyin avtomatik yozadi"
+        : mode === "boomerang" ? "Bosing — surat  •  Bosib turing — 2 soniyalik video"
+        : "Bir marta bosing — rasm  •  Bosib turing — video";
+    }
     if (mode === "create") {
       const value = window.prompt("Rasm yoki videoga yoziladigan matnni kiriting:");
       if (value !== null) {
@@ -3754,7 +3763,6 @@
       endCameraHold();
     });
     cameraShutter?.addEventListener("pointercancel", endCameraHold);
-    cameraShutter?.addEventListener("lostpointercapture", endCameraHold);
     cameraShutter?.addEventListener("click", (event) => {
       if (event.detail === 0) captureCameraPhoto();
     });
