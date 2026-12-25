@@ -56,6 +56,11 @@
         : "";
       if (!translated) return value;
       translationCache[value] = translated;
+      try {
+        localStorage.setItem(translationCacheKey, JSON.stringify(translationCache));
+      } catch (_) {
+        // Keep the current session working if browser storage is full or unavailable.
+      }
       return translated;
     } catch (_) {
       return value;
