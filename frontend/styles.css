@@ -5119,6 +5119,22 @@ body.seasonal-story-camera .seasonal-snow-layer {
   .seasonal-snow-layer { display:none !important; }
 }
 
+
+/* Santa hat sits on the first K of the mobile Kadiragram wordmark only in winter. */
+.seasonal-wordmark-k { position:relative; display:inline-block; }
+.seasonal-winter .seasonal-wordmark-k::before {
+  content:""; position:absolute; z-index:4; width:17px; height:12px;
+  top:-8px; right:-2px; border-radius:10px 10px 2px 2px;
+  background:linear-gradient(145deg,#f04444,#c91f35);
+  transform:rotate(17deg); clip-path:polygon(0 100%,12% 43%,34% 12%,63% 0,100% 100%);
+  box-shadow:0 1px 3px rgba(0,0,0,.4); pointer-events:none;
+}
+.seasonal-winter .seasonal-wordmark-k::after {
+  content:""; position:absolute; z-index:5; width:12px; height:4px;
+  top:1px; right:-2px; border-radius:5px; background:#fff;
+  transform:rotate(17deg); box-shadow:0 1px 2px rgba(0,0,0,.35); pointer-events:none;
+}
+
 /* Seasonal Kadiragram winter details: December, January and February only. */
 .seasonal-winter .auth-logo-mark,
 .seasonal-winter .brand-logo {
