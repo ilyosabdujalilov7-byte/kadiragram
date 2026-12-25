@@ -1186,37 +1186,58 @@
     stopCallTone();
     try {
       updateCallStatus("Mikrofon va kamera ruxsati kutilmoqda…");
-      if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
-        throw new Error("Qo‘ng‘iroq uchun sayt HTTPS orqali ochilishi va brauzerda mikrofon/kamera mavjud bo‘lishi kerak.");
-      }
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-        throw new Error("Qo‘ng‘iroq uchun sayt HTTPS orqali ochilishi va brauzerda mikrofon/kamera mavjud bo‘lishi kerak.");
+        throw new Error("Qo‘ng‘iroq uchun Kadiragram HTTPS orqali ochilishi va mikrofon ruxsati yoqilgan bo‘lishi kerak.");
       }
-      call.localStream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: call.mode === "video",
-      });
+
+      // A camera denial or missing camera must not prevent a video call from
+      // connecting as voice. The original offer is retained; createAnswer()
+      // will reject the unavailable video media section while accepting audio.
+      if (call.mode === "video") {
+        try {
+          call.localStream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+            video: { facingMode: "user" },
+          });
+        } catch (videoError) {
+          console.warn("[Kadiragram] Video permission/device unavailable; retrying as voice:", videoError);
+          call.localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          call.mode = "audio";
+          $("#call-mode-label").textContent = "Ovozli qo‘ng‘iroq";
+          $("#call-local-video").classList.add("hidden");
+          $("#call-remote-video").classList.add("hidden");
+          $("#call-remote-audio").classList.remove("hidden");
+          updateCallStatus("Kamera ishlamadi — ovozli qo‘ng‘iroq orqali ulanmoqda…");
+        }
+      } else {
+        call.localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+
       if (state.activeCall !== call) {
         call.localStream.getTracks().forEach((track) => track.stop());
         return;
       }
       const localVideo = $("#call-local-video");
-      if (localVideo) {
+      if (localVideo && call.mode === "video") {
         localVideo.srcObject = call.localStream;
         localVideo.muted = true;
         localVideo.play().catch(() => {});
       }
+
       const pc = await createCallPeerConnection(call);
       call.localStream.getTracks().forEach((track) => pc.addTrack(track, call.localStream));
       await pc.setRemoteDescription(new RTCSessionDescription(call.pendingOffer));
       for (const candidate of call.pendingIce.splice(0)) {
-        try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch (_) {}
+        try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch (iceError) {
+          console.warn("[Kadiragram] Skipped an early ICE candidate:", iceError);
+        }
       }
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       if (!sendCallSignal({ kind: "answer", sdp: plainSessionDescription(pc.localDescription) })) {
-        throw new Error("Javob signalini yuborib bo‘lmadi.");
+        throw new Error("Javob signalini yuborib bo‘lmadi. Chat serveriga ulanishni tekshiring.");
       }
+
       call.incoming = false;
       call.accepting = false;
       $("#call-accept-btn").classList.add("hidden");
@@ -1224,19 +1245,19 @@
       $("#call-end-btn").classList.remove("hidden");
       $("#call-mute-btn").classList.remove("hidden");
       $("#call-toggle-camera-btn").classList.toggle("hidden", call.mode !== "video");
-      updateCallStatus("Ulanmoqda…");
+      updateCallStatus(call.mode === "audio" ? "Ovozli qo‘ng‘iroq ulanmoqda…" : "Videoqo‘ng‘iroq ulanmoqda…");
     } catch (error) {
       console.error("[Kadiragram] Accept call failed:", error);
       const name = String(error?.name || "");
       let message = error?.message || "Qo‘ng‘iroqqa ulanib bo‘lmadi.";
       if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
-        message = "Mikrofonga ruxsat berilmadi. Brauzer sozlamalarida Kadiragram uchun Mikrofon → Разрешить ni yoqing, keyin sahifani yangilang.";
+        message = "Mikrofonga ruxsat berilmadi. Telefon/kompyuter brauzerida sayt ruxsatlaridan Mikrofon → Разрешить ni yoqing va qayta urinib ko‘ring.";
       } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-        message = "Mikrofon topilmadi. Qurilmaga mikrofon ulanganini tekshiring.";
+        message = "Mikrofon topilmadi. Qurilmada mikrofon borligini tekshiring.";
       } else if (name === "NotReadableError" || name === "TrackStartError") {
-        message = "Mikrofon boshqa ilovada band. Boshqa ilovani yoping va qayta urinib ko‘ring.";
+        message = "Mikrofon boshqa dasturda band. Uni ishlatayotgan dasturni yoping va qayta urinib ko‘ring.";
       } else if (name === "OverconstrainedError") {
-        message = "Kamera yoki mikrofon sozlamasi qurilmaga mos kelmadi. Qayta urinib ko‘ring.";
+        message = "Kamera yoki mikrofon qurilmaga mos kelmadi. Qayta urinib ko‘ring.";
       }
       showToast(message, "alert");
       finishCall(true, "reject", "accept_failed");
