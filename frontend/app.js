@@ -5376,17 +5376,23 @@
   }
 
   async function init() {
-    applyTheme(state.theme);
-    initSeasonalSnow();
-    injectIcons();
-    // Register the core delegated actions before optional feature bindings.
-    // A failure in one optional control must not disable navigation or prevent startup.
+    // Install the main interaction dispatcher FIRST. Previously a failure in
+    // theme/snow/icon setup could abort init() before any page buttons were wired.
     try {
       bindEvents();
     } catch (error) {
       console.error("[Kadiragram] Event binding failed:", error);
       window.__kadiragramBindError = String(error?.stack || error);
     }
+
+    // Visual enhancements are isolated so they can never disable app controls.
+    try { applyTheme(state.theme); }
+    catch (error) { console.error("[Kadiragram] Theme initialization failed:", error); }
+    try { initSeasonalSnow(); }
+    catch (error) { console.error("[Kadiragram] Seasonal effects initialization failed:", error); }
+    try { injectIcons(); }
+    catch (error) { console.error("[Kadiragram] Icon initialization failed:", error); }
+
     window.addEventListener("resize", updateBottomNavIndicator);
 
     $$("[data-backend-src]").forEach((element) => {
