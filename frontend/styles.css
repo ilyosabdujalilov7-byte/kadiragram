@@ -4344,22 +4344,60 @@ button, input, textarea, select { min-width: 0; }
   gap: 5px;
   overflow: hidden;
 }
-.share-preview-details a {
-  display: block;
-  max-width: 100%;
+.share-link-box {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface));
   color: var(--primary);
-  font-size: 0.78rem;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-  word-break: break-word;
   text-decoration: none;
+  transition: border-color .18s ease, background .18s ease;
 }
-.share-preview-details a:hover {
-  text-decoration: underline;
+.share-link-box:hover {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
 }
-.share-modal-preview > button {
-  flex: 0 0 auto;
+.share-link-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.76rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.share-link-open {
+  flex: 0 0 auto;
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.share-modal-preview .share-copy-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.share-modal-preview .share-copy-btn span {
+  font-size: 1rem;
+  line-height: 1;
+}
+.share-modal-preview .share-copy-btn:active {
+  transform: translateY(1px);
 }
 .share-preview-type {
   display: grid;
