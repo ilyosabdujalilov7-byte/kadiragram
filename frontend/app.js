@@ -1751,6 +1751,7 @@
     $("#reel-comment-submit").classList.add("hidden");
     list.innerHTML = `<div class="drawer-empty">Yuklanmoqda...</div>`;
     $("#reel-comments-modal").classList.remove("hidden");
+    document.body.classList.add("reel-comments-open");
     try {
       const data = await api(`/api/reels/${reelId}/comments`);
       const items = data.comments || [];
@@ -3270,6 +3271,10 @@
   function closeModal(id) {
     $(`#${id}`)?.classList.add("hidden");
     if (id === "post-modal") state.activePostId = null;
+    if (id === "reel-comments-modal") {
+      state.activeReelCommentId = null;
+      document.body.classList.remove("reel-comments-open");
+    }
   }
 
   function openStoryViewer(groupIndex) {
@@ -4490,35 +4495,43 @@
     });
 
     $("#reel-comment-input")?.addEventListener("input", (e) => {
-      $("#reel-comment-submit").classList.toggle("hidden", !e.target.value.trim());
+      const submit = $("#reel-comment-submit");
+      if (submit) submit.classList.toggle("hidden", !e.target.value.trim());
     });
     $("#reel-comment-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
+      e.stopPropagation();
       const input = $("#reel-comment-input");
-      const body = input.value.trim();
-      const rid = state.activeReelCommentId;
-      if (!body || !rid) return;
+      const submit = $("#reel-comment-submit");
+      const body = input?.value.trim() || "";
+      const rid = Number(state.activeReelCommentId);
+      if (!body || !Number.isInteger(rid) || rid <= 0 || submit?.disabled) return;
+      if (submit) submit.disabled = true;
       try {
         const res = await api(`/api/reels/${rid}/comments`, { method: "POST", body: { body } });
-        input.value = "";
-        $("#reel-comment-submit").classList.add("hidden");
+        if (Number(state.activeReelCommentId) !== rid) return;
+        if (input) input.value = "";
+        submit?.classList.add("hidden");
         const list = $("#reel-comments-list");
-        list.querySelector(".drawer-empty")?.remove();
-        list.insertAdjacentHTML(
-          "beforeend",
-          `<div class="comment-row reel-comment-row">
+        list?.querySelector(".drawer-empty")?.remove();
+        if (list && res.comment) {
+          list.insertAdjacentHTML("beforeend", `<div class="comment-row reel-comment-row">
             <img class="avatar reel-comment-avatar" src="${esc(avatarUrl(res.comment))}" alt="" />
             <div class="comment-content">
               <strong>${esc(res.comment.username)}${verifiedHtml(res.comment.is_verified)}</strong>
               <div class="reel-comment-body">${esc(res.comment.body)}</div>
               <div class="comment-meta"><span>${timeAgo(res.comment.created_at)}</span></div>
             </div>
-          </div>`
-        );
+          </div>`);
+          list.scrollTop = list.scrollHeight;
+        }
         const cnt = document.querySelector(`.reel-card[data-reel-id="${rid}"] .reel-comment-count`);
-        if (cnt) cnt.textContent = String(res.comments_count);
+        if (cnt && res.comments_count != null) cnt.textContent = String(res.comments_count);
       } catch (err) {
         showToast(err.message, "alert");
+      } finally {
+        if (submit) submit.disabled = false;
+        input?.focus();
       }
     });
 
