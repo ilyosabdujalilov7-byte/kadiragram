@@ -3664,49 +3664,52 @@
   }
 
   function bindEvents() {
-    // Route high-priority controls by their own nearest action before any
-    // ancestor action can accidentally consume the click (nested/overlapping DOM).
+    // Resolve the actual clicked control from the event path. Do not use
+    // target.closest() here: malformed/nested markup can otherwise route a
+    // click on one button to an unrelated ancestor button.
     document.addEventListener("click", (event) => {
-      const target = event.target instanceof Element ? event.target : event.target?.parentElement;
-      if (!target) return;
+      const path = typeof event.composedPath === "function"
+        ? event.composedPath()
+        : [event.target];
+      const control = path.find((node) =>
+        node instanceof Element &&
+        node.matches("button, a, [role='button'], [data-action], [data-story-action], [data-nav], [data-quick-create]")
+      );
+      if (!control) return;
 
-      const sharePost = target.closest("button[data-action='share-post']");
-      if (sharePost) {
+      if (control.matches("button[data-action='share-post']")) {
         event.preventDefault(); event.stopImmediatePropagation();
-        openShareModal("post", Number(sharePost.getAttribute("data-post-id")));
+        openShareModal("post", Number(control.getAttribute("data-post-id")));
         return;
       }
-
-      const shareReel = target.closest("button[data-action='share-reel']");
-      if (shareReel) {
+      if (control.matches("button[data-action='share-reel']")) {
         event.preventDefault(); event.stopImmediatePropagation();
-        openShareModal("reel", Number(shareReel.getAttribute("data-reel-id")));
+        openShareModal("reel", Number(control.getAttribute("data-reel-id")));
         return;
       }
-
-      const reelComments = target.closest("button[data-action='reel-comments']");
-      if (reelComments) {
+      if (control.matches("button[data-action='reel-comments']")) {
         event.preventDefault(); event.stopImmediatePropagation();
-        openReelComments(Number(reelComments.getAttribute("data-reel-id")));
+        openReelComments(Number(control.getAttribute("data-reel-id")));
         return;
       }
-
-      const createReel = target.closest("#add-reel-btn, #empty-add-reel-btn, button[data-action='open-create-reel'], [data-quick-create='reel']");
-      if (createReel) {
+      if (control.matches("#add-reel-btn, #empty-add-reel-btn, button[data-action='open-create-reel'], [data-quick-create='reel']")) {
         event.preventDefault(); event.stopImmediatePropagation();
         openCreateModal("reel");
         return;
       }
-
-      const openPost = target.closest("button[data-action='open-post']");
-      if (openPost) {
+      if (control.matches("button[data-action='open-post']")) {
         event.preventDefault(); event.stopImmediatePropagation();
-        openPostModal(Number(openPost.getAttribute("data-post-id")));
+        openPostModal(Number(control.getAttribute("data-post-id")));
         return;
       }
-
-      const editButton = target.closest("#open-edit-profile-btn, button[data-action='open-edit-profile'], button[data-action='settings-edit-profile']");
-      if (editButton) {
+      if (control.matches("[data-story-action]")) {
+        const action = control.getAttribute("data-story-action") || "";
+        event.preventDefault(); event.stopImmediatePropagation();
+        if (action === "add") openCreateModal("story");
+        else if (action.startsWith("open:")) openStoryViewer(Number(action.split(":")[1]));
+        return;
+      }
+      if (control.matches("#open-edit-profile-btn, button[data-action='open-edit-profile'], button[data-action='settings-edit-profile']")) {
         event.preventDefault(); event.stopImmediatePropagation();
         openEditProfileModal();
       }
