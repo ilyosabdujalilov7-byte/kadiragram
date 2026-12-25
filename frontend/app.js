@@ -2369,20 +2369,26 @@
       showToast("Avval kamerani yoqing.", "info");
       return;
     }
-    const capabilities = track.getCapabilities?.() || {};
-    if (!capabilities.torch) {
-      showToast("Bu kamera yoki brauzer chiroqni yoqishni qo'llab-quvvatlamaydi. Orqa kamerani sinab ko'ring.", "info");
+    const capabilities = track.getCapabilities?.();
+    const next = !state.cameraTorchEnabled;
+    if (capabilities?.torch === false) {
+      showToast(state.cameraFacingMode === "user"
+        ? "Fonar old kamerada ishlamaydi. Orqa kameraga o'ting."
+        : "Bu qurilma yoki brauzer kamera fonarini qo'llab-quvvatlamaydi.", "info");
       return;
     }
-    const next = !state.cameraTorchEnabled;
     try {
+      // Some mobile browsers omit torch from getCapabilities() even when
+      // applyConstraints supports it, so attempt the native torch constraint.
       await track.applyConstraints({ advanced: [{ torch: next }] });
       state.cameraTorchEnabled = next;
       $("#camera-flash-btn")?.classList.toggle("is-on", next);
       $("#camera-flash-btn")?.setAttribute("aria-pressed", String(next));
-      showToast(next ? "Chiroq yoqildi." : "Chiroq o'chirildi.", "check");
+      showToast(next ? "Kamera fonari yoqildi." : "Kamera fonari o'chirildi.", "check");
     } catch (error) {
-      showToast("Chiroqni boshqarib bo'lmadi. Orqa kamerani tanlab ko'ring.", "alert");
+      showToast(state.cameraFacingMode === "user"
+        ? "Fonar uchun orqa kameraga o'ting."
+        : "Fonarni yoqib bo'lmadi. Brauzer yoki qurilma bu imkoniyatni qo'llamasligi mumkin.", "alert");
     }
   }
 
