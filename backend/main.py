@@ -488,9 +488,53 @@ async def websocket_endpoint(websocket: WebSocket, token: Optional[str] = Query(
     await ws_manager.connect(user_id, websocket)
     try:
         while True:
-            data = await websocket.receive_text()
-            if data == "ping":
+            raw_data = await websocket.receive_text()
+            if raw_data == "ping":
                 await websocket.send_json({"type": "pong"})
+                continue
+            if len(raw_data) > 65536:
+                continue
+            try:
+                payload = json.loads(raw_data)
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(payload, dict) or payload.get("type") != "call_signal":
+                continue
+            try:
+                target_id = int(payload.get("to_user_id"))
+            except (TypeError, ValueError):
+                continue
+            call_id = str(payload.get("call_id") or "")[:100]
+            signal = payload.get("signal")
+            if target_id <= 0 or target_id == user_id or not call_id or not isinstance(signal, dict):
+                continue
+            kind = signal.get("kind")
+            if kind not in {"offer", "answer", "ice", "reject", "end", "busy"}:
+                continue
+            if kind in {"offer", "answer"}:
+                sdp = signal.get("sdp")
+                if not isinstance(sdp, dict) or not isinstance(sdp.get("sdp"), str) or len(sdp["sdp"]) > 50000:
+                    continue
+            elif kind == "ice":
+                candidate = signal.get("candidate")
+                if not isinstance(candidate, dict) or len(json.dumps(candidate)) > 8000:
+                    continue
+            with get_db() as conn:
+                target = conn.execute("SELECT id FROM users WHERE id = ?", (target_id,)).fetchone()
+                blocked = _is_blocked(conn, user_id, target_id)
+            if not target or blocked:
+                await websocket.send_json({"type": "call_unavailable", "call_id": call_id})
+                continue
+            if target_id not in ws_manager.online_user_ids():
+                await websocket.send_json({"type": "call_unavailable", "call_id": call_id})
+                continue
+            await ws_manager.send_to_user(target_id, {
+                "type": "call_signal",
+                "from_user_id": user_id,
+                "from_username": user["username"],
+                "call_id": call_id,
+                "signal": signal,
+            })
     except WebSocketDisconnect:
         await ws_manager.disconnect(user_id, websocket)
     except Exception:
