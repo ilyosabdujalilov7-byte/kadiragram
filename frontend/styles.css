@@ -5219,3 +5219,43 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
     border-radius: 10px;
   }
 }
+
+
+/* Full-screen Instagram-style camera studio. */
+#camera-capture-panel.is-live {
+  position:fixed; inset:0; z-index:10050; width:100vw; height:100dvh; max-width:none;
+  padding:0; margin:0; border:0; border-radius:0; background:#050609; color:#fff;
+  display:flex; flex-direction:column; justify-content:space-between; gap:0; overflow:hidden;
+}
+#camera-capture-panel.is-live .camera-live-preview {
+  position:absolute; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+  aspect-ratio:auto; object-fit:cover; border-radius:0; background:#080808;
+}
+.camera-studio-header { position:absolute; top:max(16px,env(safe-area-inset-top)); left:18px; right:18px; z-index:4; display:flex; align-items:center; justify-content:space-between; }
+.camera-top-btn { width:44px; height:44px; display:grid; place-items:center; border:0; border-radius:50%; background:rgba(0,0,0,.28); color:#fff; font-size:30px; cursor:pointer; text-shadow:0 1px 5px #000; }
+#camera-flash-btn { font-size:26px; }
+#camera-capture-panel.is-live .camera-side-modes { position:absolute; z-index:4; left:20px; top:38%; display:flex; flex-direction:column; gap:23px; }
+.camera-side-modes button { display:flex; align-items:center; gap:15px; border:0; padding:0; background:transparent; color:#fff; font-size:14px; font-weight:650; text-shadow:0 1px 5px #000; cursor:pointer; }
+.camera-side-modes button span { width:28px; text-align:center; font-size:28px; font-weight:400; }
+.camera-studio-bottom { position:absolute; z-index:4; left:0; right:0; bottom:max(20px,env(safe-area-inset-bottom)); display:flex; flex-direction:column; align-items:center; gap:12px; padding:0 14px; }
+.camera-shutter-row { width:100%; display:flex; align-items:center; justify-content:space-between; min-height:88px; padding:0 12px; }
+.camera-gallery-btn { width:54px; height:54px; border:2px solid rgba(255,255,255,.8); border-radius:12px; background:rgba(0,0,0,.25); color:#fff; font-size:30px; }
+#camera-capture-panel.is-live .camera-record-btn { width:112px; height:112px; border:5px solid #fff; background:rgba(255,255,255,.1); }
+#camera-capture-panel.is-live .camera-record-btn span { width:94px; height:94px; background:#f2f2f2; border:2px solid #222; }
+#camera-capture-panel.is-live .camera-record-btn.recording span { width:42px; height:42px; border-radius:9px; background:#ef476f; }
+.camera-shutter-hint { color:#fff; font-size:12px; letter-spacing:.13em; }
+#camera-capture-panel.is-live .camera-effect-strip { width:100%; justify-content:flex-start; padding:7px 4px 10px; background:linear-gradient(transparent,rgba(0,0,0,.22)); }
+#camera-capture-panel.is-live .camera-effect-option { color:#fff; text-shadow:0 1px 4px #000; }
+#camera-capture-panel.is-live .camera-effect-icon { width:54px; height:54px; border-color:rgba(255,255,255,.72); }
+.camera-sticker-overlay { position:absolute; z-index:3; top:25%; left:50%; transform:translateX(-50%); font-size:clamp(58px,15vw,104px); line-height:1; filter:drop-shadow(0 4px 8px rgba(0,0,0,.35)); pointer-events:none; }
+#camera-capture-panel.is-live #camera-start-btn { position:absolute; z-index:5; top:50%; left:50%; transform:translate(-50%,-50%); white-space:nowrap; }
+#camera-capture-panel.is-live .camera-live-tools { color:#fff; text-shadow:0 1px 5px #000; }
+#camera-capture-panel.is-live .camera-capture-actions { display:none; }
+@media(max-width:600px) {
+  #camera-capture-panel.is-live .camera-side-modes { left:18px; top:38%; gap:22px; }
+  .camera-side-modes button { font-size:13px; gap:13px; }
+  .camera-side-modes button span { font-size:26px; }
+  #camera-capture-panel.is-live .camera-shutter-row { padding:0 10px; }
+  #camera-capture-panel.is-live .camera-record-btn { width:104px; height:104px; }
+  #camera-capture-panel.is-live .camera-record-btn span { width:86px; height:86px; }
+}
