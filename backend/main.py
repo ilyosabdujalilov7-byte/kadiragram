@@ -23,6 +23,7 @@ from fastapi import (
     Form,
     HTTPException,
     Query,
+    Request,
     UploadFile,
     WebSocket,
     WebSocketDisconnect,
@@ -180,11 +181,57 @@ app = FastAPI(title="Kadiragram API", version="2.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[
+        "https://kadiragram.onrender.com",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+    ],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+# Basic in-process throttling for sensitive authentication endpoints.
+_AUTH_ATTEMPTS: dict[str, list[float]] = {}
+_AUTH_LIMITS = {
+    "/api/auth/login": (8, 60),
+    "/api/auth/register": (5, 300),
+    "/api/auth/login-otp": (5, 300),
+    "/api/auth/otp/verify": (8, 300),
+}
+
+
+@app.middleware("http")
+async def security_headers_and_auth_throttle(request: Request, call_next):
+    path = request.url.path
+    limit = _AUTH_LIMITS.get(path)
+    if request.method == "POST" and limit:
+        now = asyncio.get_running_loop().time()
+        client_ip = request.client.host if request.client else "unknown"
+        key = f"{client_ip}:{path}"
+        max_attempts, window = limit
+        attempts = [stamp for stamp in _AUTH_ATTEMPTS.get(key, []) if now - stamp < window]
+        if len(attempts) >= max_attempts:
+            from fastapi.responses import JSONResponse
+            response = JSONResponse(
+                status_code=429,
+                content={"detail": "Juda ko'p urinish. Biroz kutib qayta urinib ko'ring."},
+            )
+        else:
+            attempts.append(now)
+            _AUTH_ATTEMPTS[key] = attempts
+            response = await call_next(request)
+    else:
+        response = await call_next(request)
+
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
+    if request.url.scheme == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
 
 
 def _save_uploaded_image(file: UploadFile, subdir: str, max_dim: int = 1440, square_crop: bool = False) -> str:
