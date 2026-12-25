@@ -189,6 +189,11 @@ async def lifespan(_: FastAPI):
             FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )""")
+        # Hikoyalar avtomatik 24 soatda tugamasin: eski va yangi hikoyalar saqlanadi.
+        conn.execute(
+            "UPDATE stories SET expires_at = ?",
+            ("9999-12-31T23:59:59+00:00",),
+        )
     seed_if_empty()
     seed_reels_if_empty()
     yield
@@ -1437,7 +1442,8 @@ def create_story(
     else:
         raise HTTPException(status_code=400, detail="Hikoya uchun rasm yoki video tanlang.")
     now = datetime.now(timezone.utc)
-    expires_at = (now + timedelta(hours=24)).isoformat()
+    # Kadiragram hikoyalari foydalanuvchi o'zi o'chirmaguncha saqlanadi.
+    expires_at = "9999-12-31T23:59:59+00:00"
     allowed_filters = {"normal", "warm", "cool", "vintage", "bw", "vivid", "fade", "dramatic"}
     clean_filter = filter_name if filter_name in allowed_filters else "normal"
     with get_db() as conn:
