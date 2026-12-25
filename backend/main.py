@@ -798,7 +798,7 @@ def search_message_people(
 
 
 @app.get("/api/messages/{other_user_id}")
-def get_messages(other_user_id: int, current_user: dict = Depends(get_current_user)):
+async def get_messages(other_user_id: int, current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
     if other_user_id == me:
         raise HTTPException(status_code=400, detail="O'zingizga xabar yubora olmaysiz.")
@@ -810,6 +810,11 @@ def get_messages(other_user_id: int, current_user: dict = Depends(get_current_us
         ).fetchone()
         if not user_row or _is_blocked(conn, me, other_user_id):
             raise HTTPException(status_code=404, detail="Suhbat topilmadi.")
+        unread_rows = conn.execute(
+            "SELECT id FROM direct_messages WHERE sender_id = ? AND recipient_id = ? AND is_read = 0",
+            (other_user_id, me),
+        ).fetchall()
+        unread_ids = [int(row["id"]) for row in unread_rows]
         conn.execute("UPDATE direct_messages SET is_read = 1 WHERE sender_id = ? AND recipient_id = ?", (other_user_id, me))
         rows = conn.execute(
             """
@@ -821,6 +826,8 @@ def get_messages(other_user_id: int, current_user: dict = Depends(get_current_us
             """,
             (me, other_user_id, other_user_id, me),
         ).fetchall()
+    if unread_ids:
+        await ws_manager.send_to_user(other_user_id, {"type": "dm_read", "reader_id": me, "message_ids": unread_ids})
     user = dict(user_row)
     user["is_verified"] = bool(user.get("is_verified"))
     user["is_online"] = int(user["id"]) in ws_manager.online_user_ids()
