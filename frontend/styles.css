@@ -5278,7 +5278,7 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
   position:absolute;
   left:14px;
   right:14px;
-  bottom:112px;
+  bottom:138px;
   width:auto;
   min-height:92px;
   margin:0;
@@ -5347,7 +5347,7 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
   position:absolute;
   z-index:6;
   right:22px;
-  bottom:calc(max(18px, env(safe-area-inset-bottom)) + 138px);
+  bottom:calc(max(18px, env(safe-area-inset-bottom)) + 50px);
   width:48px;
   height:48px;
   display:grid;
@@ -5366,7 +5366,7 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
 @media(max-width:600px) {
   .camera-bottom-switch-btn {
     right:18px;
-    bottom:calc(max(16px, env(safe-area-inset-bottom)) + 136px);
+    bottom:calc(max(16px, env(safe-area-inset-bottom)) + 50px);
     width:46px;
     height:46px;
   }
