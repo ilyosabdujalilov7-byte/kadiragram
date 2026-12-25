@@ -73,6 +73,11 @@
     const originalText = node.nodeValue;
     if (!originalText || !originalText.trim()) return;
     const cleanText = originalText.trim();
+    // Keep the Kadiragram brand name unchanged in every interface language.
+    if (/^kadiragram$/i.test(cleanText)) {
+      translatedNodes.add(node);
+      return;
+    }
     if (!/[А-Яа-яЁёЎўҚқҒғҲҳA-Za-z]/.test(cleanText)) return;
     translatingNodes.add(node);
     pendingTranslations.set(node, originalText);
