@@ -371,6 +371,7 @@ def _init_postgres() -> None:
                 pg.execute(statement)
         pg.execute("ALTER TABLE notifications ADD COLUMN IF NOT EXISTS reel_id INTEGER")
         pg.execute("ALTER TABLE direct_messages ADD COLUMN IF NOT EXISTS read_at TEXT")
+        pg.execute("ALTER TABLE reel_views ADD COLUMN IF NOT EXISTS watch_count INTEGER NOT NULL DEFAULT 1")
         pg.execute("CREATE TABLE IF NOT EXISTS blocked_users (blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at TEXT NOT NULL, PRIMARY KEY (blocker_id, blocked_id), CHECK (blocker_id <> blocked_id))")
 
 
@@ -389,6 +390,9 @@ def _init_sqlite() -> None:
         message_columns = {row["name"] for row in conn.execute("PRAGMA table_info(direct_messages)")}
         if "read_at" not in message_columns:
             conn.execute("ALTER TABLE direct_messages ADD COLUMN read_at TEXT")
+        view_columns = {row["name"] for row in conn.execute("PRAGMA table_info(reel_views)")}
+        if "watch_count" not in view_columns:
+            conn.execute("ALTER TABLE reel_views ADD COLUMN watch_count INTEGER NOT NULL DEFAULT 1")
 
 
 def init_db() -> None:
