@@ -6842,3 +6842,31 @@ button.icon-btn:active,
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* Keep the upload action visible when a selected video preview is tall. */
+#create-modal .create-form {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#create-modal .create-preview-video,
+#create-modal .create-preview-img {
+  max-height: min(30dvh, 280px);
+}
+#create-modal #create-submit-btn {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  width: 100%;
+  margin-top: 8px;
+  box-shadow: 0 -8px 18px var(--surface);
+}
+@media (max-width: 600px) {
+  #create-modal .create-preview-video,
+  #create-modal .create-preview-img {
+    max-height: min(25dvh, 190px);
+  }
+  #create-modal .create-form { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+}
