@@ -5661,3 +5661,51 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
   #camera-capture-panel.is-live .camera-effect-option { flex-basis:50px; }
   #camera-capture-panel.is-live .camera-effect-icon { width:39px;height:39px;font-size:20px; }
 }
+
+
+/* Chat long-press action menus */
+.chat-context-menu {
+  position: fixed;
+  z-index: 12000;
+  display: grid;
+  min-width: 210px;
+  max-width: min(280px, calc(100vw - 16px));
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface-elevated, var(--surface));
+  color: var(--text);
+  box-shadow: 0 14px 38px rgba(0,0,0,.24);
+  animation: chat-context-in .14s ease-out;
+}
+.chat-context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  font-size: .9rem;
+  cursor: pointer;
+}
+.chat-context-menu button:hover,
+.chat-context-menu button:focus-visible {
+  outline: none;
+  background: var(--surface-soft);
+}
+.chat-context-menu button.danger { color: #e05260; }
+.chat-context-menu-icon { display: grid; place-items: center; width: 19px; height: 19px; flex: 0 0 19px; }
+.chat-context-menu-icon svg { width: 19px; height: 19px; }
+.chat-message-deleted { color: var(--text-muted); font-style: italic; }
+.chat-message-row.mine .chat-message-bubble { -webkit-user-select: none; user-select: none; }
+@keyframes chat-context-in {
+  from { opacity: 0; transform: translateY(4px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
