@@ -3792,11 +3792,24 @@
 
   function bindEvents() {
     // Central delegated handler for navigation, stories, posts, reels and shared actions.
-    document.addEventListener("click", async (e) => {
+    // Capture delegated actions at the window before nested widgets or other
+    // page handlers can swallow the click. Controls with these attributes are
+    // owned by this dispatcher; ordinary buttons keep their direct handlers.
+    window.addEventListener("click", async (e) => {
       // Always dispatch from the nearest real control in the event path.
-      // This prevents clicks inside nested/malformed markup from inheriting
-      // an unrelated action from an ancestor card or button.
       const eventPath = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
+      const dispatcherControl = eventPath.find((node) =>
+        node instanceof Element && node.matches(
+          "[data-action], [data-nav], [data-story-action], [data-open-profile], [data-open-list], " +
+          "[data-follow-btn], [data-quick-create], [data-explore-tag], [data-jump-tag], " +
+          ".hashtag-link, .notif-item, [data-close-modal], [data-select-filter], " +
+          "[data-camera-effect], #empty-add-reel-btn, #open-edit-profile-btn"
+        )
+      );
+      if (dispatcherControl) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
       const clickedControl = eventPath.find((node) =>
         node instanceof Element && node.matches(
           "button, a, [role='button'], [data-action], [data-nav], [data-story-action], " +
