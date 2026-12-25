@@ -1241,7 +1241,7 @@
             <button type="button" class="action-btn ${p.is_liked ? "liked" : ""}" data-action="like" data-post-id="${p.id}" aria-label="Like">
               ${p.is_liked ? ICONS.heartFilled : ICONS.heart}
             </button>
-            <button type="button" class="action-btn" data-action="open-post" data-post-id="${p.id}" aria-label="Izohlar">
+            <button type="button" class="action-btn" data-action="open-post-comments" data-post-id="${p.id}" aria-label="Izohlar">
               ${ICONS.comment}
             </button>
             <button type="button" class="action-btn" data-action="share-post" data-post-id="${p.id}" aria-label="Ulashish">
@@ -2292,6 +2292,23 @@
     }
   }
 
+  async function openPostCommentsSheet(postId) {
+    const modal = $("#post-comments-modal");
+    const list = $("#post-comments-list");
+    if (!modal || !list) { showToast("Izohlar paneli topilmadi.", "alert"); return; }
+    try {
+      const data = await api("/api/posts/" + Number(postId));
+      const post = data.post;
+      state.activePostId = Number(post.id);
+      list.innerHTML = (post.comments || []).map(renderModalComment).join("");
+      $("#post-comments-form").dataset.commentForm = String(post.id);
+      $("#post-comments-input").value = "";
+      $("#post-comments-avatar").src = avatarUrl(state.user || {});
+      modal.classList.remove("hidden");
+      requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; $("#post-comments-input")?.focus(); });
+    } catch (error) { showToast(error?.message || "Izohlarni yuklashda xato.", "alert"); }
+  }
+
   function renderModalComment(c) {
     const canDelete = c.user_id === state.user?.id;
     return `
@@ -2317,7 +2334,7 @@
   }
 
   function appendModalComment(comment) {
-    const list = $("#pm-comments-list");
+    const list = $("#post-comments-modal:not(.hidden) #post-comments-list") || $("#pm-comments-list");
     if (!list || list.querySelector(`.comment-row[data-comment-id="${comment.id}"]`)) return;
     list.insertAdjacentHTML("beforeend", renderModalComment(comment));
     list.scrollTop = list.scrollHeight;
@@ -4081,6 +4098,7 @@
       else if (action === "like") handleLike(postId);
       else if (action === "bookmark") handleBookmark(postId);
       else if (action === "open-post") openPostModal(postId);
+      else if (action === "open-post-comments") await openPostCommentsSheet(postId);
       else if (action === "share-post") {
         openShareModal("post", postId);
       } else if (action === "share-reel") {
