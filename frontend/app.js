@@ -3686,7 +3686,9 @@
       const input = commentForm?.querySelector("input");
       const body = input?.value.trim() || "";
       const button = commentForm?.querySelector('[type="submit"]');
-      if (!body || !Number.isInteger(id) || id <= 0 || button?.dataset.busy === "1") return;
+      const lastSubmitAt = Number(commentForm?.dataset.lastSubmitAt || 0);
+      if (!body || !Number.isInteger(id) || id <= 0 || button?.dataset.busy === "1" || Date.now() - lastSubmitAt < 800) return;
+      if (commentForm) commentForm.dataset.lastSubmitAt = String(Date.now());
       if (button) { button.disabled = true; button.dataset.busy = "1"; }
       try {
         const result = await api(`/api/posts/${id}/comments`, { method: "POST", body: { body } });
@@ -3719,7 +3721,32 @@
       if (!editButton) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      openEditProfileModal();
+      if ($("#edit-profile-modal")?.classList.contains("hidden")) openEditProfileModal();
+    }, true);
+
+    // Pointer events are used as a fallback for touchscreens and browsers that
+    // suppress synthetic click events after overlays or gesture handling.
+    window.addEventListener("pointerup", (event) => {
+      if (event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
+      const path = typeof event.composedPath === "function" ? event.composedPath() : [event.target];
+      const profileButton = path.find((node) =>
+        node instanceof Element && node.matches("#open-edit-profile-btn, [data-action='open-edit-profile']")
+      );
+      if (profileButton) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if ($("#edit-profile-modal")?.classList.contains("hidden")) openEditProfileModal();
+        return;
+      }
+      const commentButton = path.find((node) =>
+        node instanceof Element && node.matches(".post-comment-form[data-comment-form] [type='submit']")
+      );
+      if (commentButton) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const form = commentButton.closest(".post-comment-form[data-comment-form]");
+        if (form) submitPostComment(form);
+      }
     }, true);
 
     // Stable profile and comment handlers are registered before optional feature bindings.
