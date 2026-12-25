@@ -1622,9 +1622,31 @@
   }
 
   function renderChatMessageBody(body) {
+    const media = String(body || "").match(/^__KADIRAGRAM_MEDIA__:(image|video|audio):(.+)$/);
+    if (media) {
+      const kind = media[1];
+      const url = esc(media[2]);
+      if (kind === "image") return `<a class="chat-media-image-link" href="${url}" target="_blank" rel="noopener noreferrer"><img class="chat-media-image" src="${url}" alt="Yuborilgan rasm" loading="lazy" /></a>`;
+      if (kind === "video") return `<video class="chat-media-video" src="${url}" controls playsinline preload="metadata"></video>`;
+      return `<audio class="chat-media-audio" src="${url}" controls preload="metadata"></audio>`;
+    }
     return esc(body).replace(/(https?:\/\/[^\s<]+)/g, (url) =>
       `<a class="chat-share-link" href="${url}" rel="noopener noreferrer">${url}</a>`,
     );
+  }
+
+  async function sendChatMedia(file) {
+    const recipientId = state.activeChatUserId;
+    if (!recipientId || !file) return;
+    const form = new FormData();
+    form.append("file", file, file.name || (file.type.startsWith("audio/") ? "voice-message.webm" : "chat-media"));
+    try {
+      const result = await api(`/api/messages/${recipientId}/media`, { method: "POST", body: form });
+      appendChatMessage(result.message);
+      loadChatConversations();
+    } catch (err) {
+      showToast(err.message, "alert");
+    }
   }
 
   function openShareModal(type, contentId) {
@@ -2867,6 +2889,67 @@
         $("#chat-form").requestSubmit();
       }
     });
+    $("#chat-media-btn")?.addEventListener("click", () => $("#chat-media-input")?.click());
+    $("#chat-media-input")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (file) await sendChatMedia(file);
+      e.target.value = "";
+    });
+
+    let chatRecorder = null;
+    let chatRecorderStream = null;
+    let chatAudioChunks = [];
+    $("#chat-voice-btn")?.addEventListener("click", async () => {
+      if (chatRecorder && chatRecorder.state === "recording") {
+        chatRecorder.stop();
+        return;
+      }
+      if (!state.activeChatUserId) return showToast("Avval suhbatni tanlang.", "alert");
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        return showToast("Bu brauzerda ovoz yozish qo'llab-quvvatlanmaydi.", "alert");
+      }
+      try {
+        chatRecorderStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        chatAudioChunks = [];
+        chatRecorder = new MediaRecorder(chatRecorderStream);
+        chatRecorder.addEventListener("dataavailable", (event) => {
+          if (event.data?.size) chatAudioChunks.push(event.data);
+        });
+        chatRecorder.addEventListener("stop", async () => {
+          chatRecorderStream?.getTracks().forEach((track) => track.stop());
+          chatRecorderStream = null;
+          $("#chat-recording-status")?.classList.add("hidden");
+          $("#chat-voice-btn")?.classList.remove("recording");
+          if (!chatAudioChunks.length) return;
+          const mime = chatRecorder?.mimeType || "audio/webm";
+          const ext = mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "m4a" : "webm";
+          const audio = new File([new Blob(chatAudioChunks, { type: mime })], `voice-message.${ext}`, { type: mime });
+          await sendChatMedia(audio);
+          chatAudioChunks = [];
+        });
+        chatRecorder.start();
+        $("#chat-recording-status")?.classList.remove("hidden");
+        $("#chat-voice-btn")?.classList.add("recording");
+      } catch (err) {
+        showToast(err.name === "NotAllowedError" ? "Mikrofonga ruxsat bering." : "Mikrofonni ishga tushirib bo'lmadi.", "alert");
+      }
+    });
+    $("#chat-record-stop")?.addEventListener("click", () => {
+      if (chatRecorder?.state === "recording") chatRecorder.stop();
+    });
+    $("#chat-record-cancel")?.addEventListener("click", () => {
+      if (chatRecorder?.state === "recording") {
+        chatRecorder.onstop = () => {
+          chatRecorderStream?.getTracks().forEach((track) => track.stop());
+          chatRecorderStream = null;
+          chatAudioChunks = [];
+          $("#chat-recording-status")?.classList.add("hidden");
+          $("#chat-voice-btn")?.classList.remove("recording");
+        };
+        chatRecorder.stop();
+      }
+    });
+
     $("#chat-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const input = $("#chat-message-input");
