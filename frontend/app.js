@@ -3653,6 +3653,27 @@
   }
 
   function bindEvents() {
+    // Handle feed-post sharing in the capture phase so nested media/profile
+    // handlers cannot swallow the post share button click.
+    document.addEventListener("click", (event) => {
+      const shareButton = event.target instanceof Element
+        ? event.target.closest('button[data-action="share-post"]')
+        : null;
+      if (!shareButton) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      const postId = Number(shareButton.getAttribute("data-post-id"));
+      if (!Number.isInteger(postId) || postId <= 0) {
+        showToast("Post topilmadi. Sahifani yangilang.", "alert");
+        return;
+      }
+      if (!$("#share-modal")) {
+        showToast("Ulashish oynasi topilmadi. Sahifani yangilang.", "alert");
+        return;
+      }
+      openShareModal("post", postId);
+    }, true);
     $("#login-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const errBox = $("#login-error");
