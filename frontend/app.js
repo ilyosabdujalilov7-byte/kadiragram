@@ -14,7 +14,7 @@
   })();
   const interfaceLanguage = deviceLanguage || "uz";
   document.documentElement.lang = interfaceLanguage;
-  const translationCacheKey = `kadiragram_ui_translations_v1_${interfaceLanguage}`;
+  const translationCacheKey = `kadiragram_ui_translations_v2_${interfaceLanguage}`;
   let translationCache = {};
   try {
     translationCache = JSON.parse(localStorage.getItem(translationCacheKey) || "{}") || {};
@@ -42,20 +42,38 @@
   async function requestUiTranslation(value) {
     if (interfaceLanguage === "uz" || !value.trim()) return value;
     if (Object.prototype.hasOwnProperty.call(translationCache, value)) return translationCache[value];
+
+    // Protect the product name wherever it appears, including inside longer labels.
+    const brandParts = [];
+    const protectedValue = value.replace(/kadiragram/gi, (brand) => {
+      const marker = `KADIRAGRAMBRANDTOKEN${brandParts.length}X`;
+      brandParts.push({ marker, brand: "Kadiragram" });
+      return marker;
+    });
+    if (!protectedValue.trim() || /^KADIRAGRAMBRANDTOKEN0X$/i.test(protectedValue.trim())) {
+      return value.replace(/kadiragram/gi, "Kadiragram");
+    }
+
     const url = new URL("https://translate.googleapis.com/translate_a/single");
     url.searchParams.set("client", "gtx");
     url.searchParams.set("sl", "uz");
     url.searchParams.set("tl", interfaceLanguage);
     url.searchParams.set("dt", "t");
-    url.searchParams.set("q", value);
+    url.searchParams.set("q", protectedValue);
     try {
       const response = await fetch(url.toString());
       if (!response.ok) return value;
       const data = await response.json();
-      const translated = Array.isArray(data?.[0])
+      let translated = Array.isArray(data?.[0])
         ? data[0].map((part) => part?.[0] || "").join("")
         : "";
       if (!translated) return value;
+      brandParts.forEach(({ marker, brand }) => {
+        translated = translated.replace(new RegExp(marker, "gi"), brand);
+      });
+      // If the translation service altered a protected marker, fail safely rather than
+      // ever displaying a translated or corrupted version of the brand.
+      if (/KADIRAGRAMBRANDTOKEN\\d+X/i.test(translated)) return value;
       translationCache[value] = translated;
       try {
         localStorage.setItem(translationCacheKey, JSON.stringify(translationCache));
