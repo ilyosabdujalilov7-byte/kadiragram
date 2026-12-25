@@ -860,10 +860,12 @@
           ["/api/auth/login", "/api/auth/login/", "/auth/login", "/api/login"],
           { identifier, username: identifier, email: identifier, password }
         );
-        if (d.access_token || d.token) localStorage.setItem("pixgram_token", d.access_token || d.token);
+        const token = d.access_token || d.token;
+        if (!token || !d.user) throw new Error("Serverdan kirish ma'lumotlari to'liq kelmadi. Qayta urinib ko'ring.");
+        localStorage.setItem("pixgram_token", token);
         loginMsg.className = "msg ok";
         loginMsg.textContent = "Muvaffaqiyatli kirdingiz.";
-        window.location.reload();
+        window.dispatchEvent(new CustomEvent("kadiragram:login", { detail: { token, user: d.user } }));
       } catch (err) {
         loginMsg.className = "msg err";
         loginMsg.textContent = err.message;
@@ -884,10 +886,12 @@
             password: document.getElementById("regPass").value
           }
         );
-        if (d.access_token || d.token) localStorage.setItem("pixgram_token", d.access_token || d.token);
+        const token = d.access_token || d.token;
+        if (!token || !d.user) throw new Error("Serverdan akkaunt ma'lumotlari to'liq kelmadi. Qayta urinib ko'ring.");
+        localStorage.setItem("pixgram_token", token);
         regMsg.className = "msg ok";
         regMsg.textContent = "Akkount yaratildi.";
-        window.location.reload();
+        window.dispatchEvent(new CustomEvent("kadiragram:login", { detail: { token, user: d.user } }));
       } catch (err) {
         regMsg.className = "msg err";
         regMsg.textContent = err.message;
