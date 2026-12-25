@@ -3789,10 +3789,15 @@
       );
       const clickTarget = clickedControl || (e.target instanceof Element ? e.target : e.target?.parentElement);
       if (!clickTarget) return;
-      const isControl = clickTarget.matches("button, a, [role='button']");
-      const findControl = (selector) => clickTarget.matches(selector)
-        ? clickTarget
-        : (isControl ? null : clickTarget.closest(selector));
+
+      // Resolve each action against the complete composed event path. A nested
+      // icon/span or plain button must not hide an actionable parent element.
+      const findControl = (selector) => {
+        const match = eventPath.find((node) =>
+          node instanceof Element && node.matches(selector)
+        );
+        return match || (clickTarget.matches(selector) ? clickTarget : clickTarget.closest(selector));
+      };
       const closeModalBtn = findControl("[data-close-modal]");
       if (closeModalBtn) {
         const modalId = closeModalBtn.getAttribute("data-close-modal");
