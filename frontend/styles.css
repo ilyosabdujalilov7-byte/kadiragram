@@ -5167,3 +5167,26 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
     pointer-events: none;
   }
 }
+
+
+/* Kadiragram camera studio — live capture and beauty-inspired color effects. */
+.camera-capture-panel { display:flex; flex-direction:column; gap:10px; width:100%; padding:12px; border:1px solid var(--border); border-radius:16px; background:var(--surface-soft); }
+.camera-capture-actions { display:flex; align-items:center; justify-content:center; gap:12px; }
+.camera-action-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 18px; border:1px solid rgba(255,255,255,.12); border-radius:999px; background:linear-gradient(135deg,#e879a9,#9b70df); color:#fff; font-weight:750; cursor:pointer; }
+.camera-action-btn span { font-size:1.15rem; }
+.camera-round-btn { width:42px; height:42px; border:1px solid var(--border); border-radius:50%; background:var(--surface); color:var(--text); font-size:1.35rem; cursor:pointer; }
+.camera-record-btn { display:grid; place-items:center; width:48px; height:48px; border:3px solid rgba(232,121,169,.45); border-radius:50%; background:transparent; cursor:pointer; }
+.camera-record-btn span { width:27px; height:27px; border-radius:50%; background:#ef476f; transition:border-radius .2s,transform .2s; }
+.camera-record-btn.recording span { border-radius:7px; transform:scale(.78); }
+.camera-live-preview { display:block; width:100%; max-height: min(52dvh,520px); aspect-ratio:3/4; object-fit:cover; border-radius:13px; background:#08090d; transform:scaleX(-1); }
+.camera-live-tools { color:var(--text-muted); text-align:center; font-size:.76rem; }
+.camera-effect-strip { display:flex; gap:9px; overflow-x:auto; padding:4px 1px 8px; scrollbar-width:thin; }
+.camera-effect-option { display:flex; flex:0 0 68px; flex-direction:column; align-items:center; gap:6px; padding:7px 4px; border:1px solid transparent; border-radius:13px; background:transparent; color:var(--text-muted); font-size:.68rem; font-weight:650; cursor:pointer; }
+.camera-effect-option.active { border-color:#e879a9; background:rgba(232,121,169,.13); color:var(--text); }
+.camera-effect-icon { display:grid; place-items:center; width:48px; height:48px; border:2px solid rgba(232,121,169,.32); border-radius:50%; background:linear-gradient(145deg,#f9c8dc,#b9a1ee); color:#74456d; font-size:1.35rem; box-shadow:0 3px 12px rgba(180,100,160,.2); }
+@media(max-width:600px) {
+ .camera-capture-panel { padding:9px; }
+ .camera-live-preview { max-height:46dvh; }
+ .camera-effect-option { flex-basis:62px; }
+ .camera-effect-icon { width:44px; height:44px; }
+}
