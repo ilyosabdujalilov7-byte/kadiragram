@@ -5709,3 +5709,70 @@ body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
   from { opacity: 0; transform: translateY(4px) scale(.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+
+/* iOS 26-inspired liquid glass controls and message interactions */
+button, .btn, .chat-tool-btn, .chat-send-btn {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s ease,
+    background-color .28s ease, border-color .28s ease, opacity .2s ease;
+}
+button:active, .btn:active, .chat-tool-btn:active, .chat-send-btn:active { transform: scale(.96); }
+.chat-tool-btn, .chat-send-btn, .chat-context-menu, .chat-focus-reactions, .chat-focus-actions {
+  background: color-mix(in srgb, var(--surface) 66%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.65);
+  backdrop-filter: blur(24px) saturate(1.65);
+  box-shadow: 0 12px 34px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.24);
+}
+.chat-message-bubble { position: relative; overflow: visible; }
+.chat-message-reactions { display:flex; gap:4px; flex-wrap:wrap; margin-top:7px; }
+.chat-reaction-chip {
+  display:inline-flex; align-items:center; gap:3px; min-width:27px; height:24px; padding:1px 6px;
+  border:1px solid rgba(255,255,255,.2); border-radius:999px; background:rgba(255,255,255,.16);
+  color:inherit; font-size:14px; cursor:pointer;
+}
+.chat-reaction-chip small { font-size:10px; opacity:.85; }
+.chat-reaction-chip.selected { background:rgba(255,255,255,.3); border-color:rgba(255,255,255,.55); }
+.chat-message-focus-layer {
+  position:fixed; inset:0; z-index:11990; background:rgba(8,12,20,.24);
+  -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); animation:chat-focus-backdrop .2s ease both;
+}
+.chat-message-row.is-focused {
+  position:relative; z-index:11995; filter:drop-shadow(0 16px 28px rgba(0,0,0,.25));
+  animation:chat-focus-pop .24s cubic-bezier(.2,.85,.25,1) both;
+}
+.chat-focus-reactions, .chat-focus-actions {
+  position:fixed; z-index:12000; display:flex; align-items:center; gap:5px;
+  width:max-content; max-width:calc(100vw - 20px); padding:7px; border-radius:22px;
+  animation:chat-focus-pop .24s cubic-bezier(.2,.85,.25,1) both;
+}
+.chat-focus-reactions button {
+  display:grid; place-items:center; width:38px; height:38px; padding:0; border:0;
+  border-radius:50%; background:rgba(255,255,255,.18); font-size:22px; cursor:pointer;
+}
+.chat-focus-reactions .chat-focus-more { background:rgba(255,255,255,.26); color:var(--text); font-size:25px; font-weight:400; }
+.chat-focus-reactions.expanded { flex-wrap:wrap; width:min(290px,calc(100vw - 20px)); }
+.chat-focus-actions { flex-direction:column; align-items:stretch; min-width:210px; border-radius:18px; }
+.chat-focus-actions button {
+  display:flex; align-items:center; gap:10px; min-height:39px; padding:8px 11px;
+  border:0; border-radius:12px; background:transparent; color:var(--text); font:inherit; text-align:left; cursor:pointer;
+}
+.chat-focus-actions button svg { width:18px; height:18px; }
+.chat-focus-actions button.danger { color:#ef6472; }
+.chat-double-heart {
+  position:absolute; z-index:3; left:50%; top:50%; pointer-events:none; font-size:56px;
+  filter:drop-shadow(0 5px 12px rgba(0,0,0,.25)); transform:translate(-50%,-50%) scale(.35);
+  animation:chat-heart-pop .82s cubic-bezier(.18,.85,.25,1) both;
+}
+@keyframes chat-focus-backdrop { from{opacity:0} to{opacity:1} }
+@keyframes chat-focus-pop { from{opacity:0;transform:translateY(9px) scale(.94)} to{opacity:1;transform:translateY(0) scale(1)} }
+@keyframes chat-heart-pop {
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}
+  35%{opacity:1;transform:translate(-50%,-60%) scale(1.18)}
+  75%{opacity:1;transform:translate(-50%,-72%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-95%) scale(.86)}
+}
+@media(prefers-reduced-motion:reduce){
+  .chat-message-focus-layer,.chat-message-row.is-focused,.chat-focus-reactions,.chat-focus-actions,.chat-double-heart{animation-duration:.01ms!important}
+}
