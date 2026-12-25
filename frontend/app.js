@@ -2566,37 +2566,55 @@
   }
 
   async function startCameraCapture() {
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      showToast("Kamera bu brauzerda qo'llab-quvvatlanmaydi. HTTPS orqali oching.", "alert");
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      showToast("Kamera uchun HTTPS va zamonaviy brauzer kerak. Saytni https://kadiragram.onrender.com orqali oching.", "alert");
       return;
     }
+    let videoStream = null;
+    let audioStream = null;
     try {
       stopCameraStream();
-      state.cameraStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 2,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
+      // Ask for the camera first. A denied/missing microphone must not block Story video.
+      videoStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: state.cameraFacingMode },
+          width: { ideal: 1080 },
+          height: { ideal: 1920 },
         },
-        video: { facingMode: state.cameraFacingMode, width: { ideal: 1080 }, height: { ideal: 1920 } },
       });
-      const microphoneTracks = state.cameraStream.getAudioTracks();
-      if (!microphoneTracks.length || microphoneTracks.every((track) => track.readyState !== "live" || !track.enabled)) {
-        throw new Error("Mikrofon topilmadi yoki faol emas. Brauzer sozlamalaridan mikrofonni tanlang.");
+      // Microphone is optional: request it separately and continue silently if unavailable.
+      try {
+        audioStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 2,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+          video: false,
+        });
+      } catch (audioError) {
+        console.warn("Kadiragram microphone unavailable; continuing with camera only:", audioError);
+        showToast("Kamera ochildi. Mikrofon ruxsati yo‘q — video ovozsiz yoziladi.", "info");
       }
+      state.cameraStream = new MediaStream([
+        ...videoStream.getVideoTracks(),
+        ...(audioStream?.getAudioTracks() || []),
+      ]);
       const preview = $("#camera-live-preview");
+      if (!preview) throw new Error("Kamera oynasi topilmadi. Sahifani yangilang.");
       preview.srcObject = state.cameraStream;
       preview.classList.remove("hidden");
       $("#camera-capture-panel")?.classList.add("is-live");
-      $("#dropzone-placeholder").classList.add("hidden");
-      $("#create-preview-img").classList.add("hidden");
-      $("#create-preview-video").classList.add("hidden");
-      $("#camera-start-btn").classList.add("hidden");
-      $("#camera-record-btn").classList.remove("hidden");
-      $("#camera-switch-btn").classList.remove("hidden");
-      $("#camera-live-tools").classList.remove("hidden");
-      $("#camera-effect-strip").classList.remove("hidden");
+      $("#dropzone-placeholder")?.classList.add("hidden");
+      $("#create-preview-img")?.classList.add("hidden");
+      $("#create-preview-video")?.classList.add("hidden");
+      $("#camera-start-btn")?.classList.add("hidden");
+      $("#camera-record-btn")?.classList.remove("hidden");
+      $("#camera-switch-btn")?.classList.remove("hidden");
+      $("#camera-live-tools")?.classList.remove("hidden");
+      $("#camera-effect-strip")?.classList.remove("hidden");
       renderCameraEffects();
       updateCameraSticker();
       $("#camera-live-tools").textContent = "Bir marta bosing — rasm  •  Bosib turing — video";
@@ -2604,13 +2622,21 @@
       applyCameraEffect();
       startFaceOverlayLoop(preview);
       ensureCameraFaceLandmarker().then(() => {
-        if (state.cameraStream && state.cameraFaceOverlay) {
-          state.cameraFaceLastDetectAt = 0;
-        }
+        if (state.cameraStream && state.cameraFaceOverlay) state.cameraFaceLastDetectAt = 0;
       });
     } catch (error) {
+      videoStream?.getTracks().forEach((track) => track.stop());
+      audioStream?.getTracks().forEach((track) => track.stop());
       stopCameraStream();
-      showToast(error.name === "NotAllowedError" ? "Kamera va mikrofonga ruxsat bering." : "Kamera yoki mikrofonni ochib bo'lmadi: " + error.message, "alert");
+      let message = "Kamerani ochib bo‘lmadi: " + (error?.message || "Noma’lum xato");
+      if (error?.name === "NotAllowedError" || error?.name === "SecurityError") {
+        message = "Kamera ruxsati bloklangan. Brauzer manzil satridagi qulf belgisini bosing → Sayt sozlamalari → Kamera: Ruxsat berish. Keyin sahifani yangilang.";
+      } else if (error?.name === "NotFoundError" || error?.name === "OverconstrainedError") {
+        message = "Kamera topilmadi yoki tanlangan kamera mavjud emas. Boshqa kamera tanlang yoki qurilmani tekshiring.";
+      } else if (error?.name === "NotReadableError") {
+        message = "Kamera boshqa dasturda band. Zoom/Meet/Camera dasturini yoping va qayta urinib ko‘ring.";
+      }
+      showToast(message, "alert");
     }
   }
 
