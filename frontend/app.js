@@ -2185,6 +2185,11 @@
   // TikTok-trend-inspired color looks; these are original Kadiragram presets.
   const CAMERA_EFFECTS = [
     { key: "normal", label: "Natural", icon: "✦", filter: "none" },
+    { key: "puppy", label: "Kuchukcha", icon: "🐶", sticker: "🐶", filter: "brightness(1.08) contrast(.94) saturate(1.12)" },
+    { key: "kitty", label: "Mushukcha", icon: "🐱", sticker: "🐱", filter: "brightness(1.10) contrast(.92) saturate(1.08)" },
+    { key: "bunny", label: "Quyoncha", icon: "🐰", sticker: "🐰", filter: "brightness(1.12) contrast(.92) saturate(1.12)" },
+    { key: "angel", label: "Angel", icon: "😇", sticker: "✨", filter: "brightness(1.16) contrast(.88) saturate(1.08)" },
+    { key: "sparkle", label: "Yulduzcha", icon: "✨", sticker: "✨", filter: "brightness(1.12) saturate(1.16)" },
     { key: "soft", label: "Soft Glow", icon: "♡", filter: "brightness(1.10) contrast(.91) saturate(1.10) blur(.25px)" },
     { key: "clean", label: "Clean Girl", icon: "🫧", filter: "brightness(1.12) contrast(.94) saturate(.92) sepia(.04)" },
     { key: "kbeauty", label: "K-Beauty", icon: "💗", filter: "brightness(1.13) contrast(.90) saturate(1.12) sepia(.07) blur(.2px)" },
@@ -2210,6 +2215,14 @@
     return CAMERA_EFFECTS.find((effect) => effect.key === state.createFilter) || CAMERA_EFFECTS[0];
   }
 
+  function updateCameraSticker() {
+    const sticker = $("#camera-sticker-overlay");
+    if (!sticker) return;
+    const effect = selectedCameraEffect();
+    sticker.textContent = effect.sticker || "";
+    sticker.classList.toggle("hidden", !effect.sticker);
+  }
+
   function renderCameraEffects() {
     const strip = $("#camera-effect-strip");
     if (!strip) return;
@@ -2229,6 +2242,8 @@
     state.cameraRecording = false;
     const preview = $("#camera-live-preview");
     if (preview) { preview.pause(); preview.srcObject = null; preview.classList.add("hidden"); }
+    $("#camera-capture-panel")?.classList.remove("is-live");
+    $("#camera-sticker-overlay")?.classList.add("hidden");
     $("#camera-record-btn")?.classList.remove("recording");
     $("#camera-record-btn")?.setAttribute("aria-label", "Yozishni boshlash");
     $("#camera-start-btn")?.classList.remove("hidden");
@@ -2261,6 +2276,7 @@
       const preview = $("#camera-live-preview");
       preview.srcObject = state.cameraStream;
       preview.classList.remove("hidden");
+      $("#camera-capture-panel")?.classList.add("is-live");
       $("#dropzone-placeholder").classList.add("hidden");
       $("#create-preview-img").classList.add("hidden");
       $("#create-preview-video").classList.add("hidden");
@@ -3383,6 +3399,12 @@
 
     $("#pick-file-btn")?.addEventListener("click", () => $("#create-file-input").click());
     $("#camera-start-btn")?.addEventListener("click", startCameraCapture);
+    $("#camera-close-btn")?.addEventListener("click", () => {
+      stopCameraStream();
+      $("#camera-capture-panel")?.classList.remove("is-live");
+    });
+    $("#camera-gallery-btn")?.addEventListener("click", () => $("#create-file-input")?.click());
+    $("#camera-flash-btn")?.addEventListener("click", () => showToast("Chaqnoq ushbu qurilmada kamera tomonidan boshqariladi.", "info"));
     $("#camera-record-btn")?.addEventListener("click", toggleCameraRecording);
     $("#camera-switch-btn")?.addEventListener("click", switchCamera);
     $("#camera-effect-strip")?.addEventListener("click", (event) => {
@@ -3390,6 +3412,7 @@
       if (!button) return;
       state.createFilter = button.dataset.cameraEffect;
       renderCameraEffects();
+      updateCameraSticker();
       applyCameraEffect();
     });
 
