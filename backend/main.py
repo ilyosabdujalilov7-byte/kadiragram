@@ -1476,6 +1476,24 @@ def toggle_story_like(story_id: int, current_user: dict = Depends(get_current_us
 
 
 
+@app.post("/api/posts/{post_id}/bookmark")
+def toggle_post_bookmark(post_id: int, current_user: dict = Depends(get_current_user)):
+    me = int(current_user["id"])
+    with get_db() as conn:
+        post = conn.execute("SELECT id, user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if not post:
+            raise HTTPException(status_code=404, detail="Post topilmadi.")
+        _require_user_content_access(conn, post["user_id"], me)
+        existing = conn.execute("SELECT 1 FROM bookmarks WHERE post_id = ? AND user_id = ?", (post_id, me)).fetchone()
+        if existing:
+            conn.execute("DELETE FROM bookmarks WHERE post_id = ? AND user_id = ?", (post_id, me))
+            is_bookmarked = False
+        else:
+            conn.execute("INSERT INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)", (me, post_id, utc_now_iso()))
+            is_bookmarked = True
+    return {"is_bookmarked": is_bookmarked, "post_id": post_id}
+
+
 @app.post("/api/posts/{post_id}/like")
 async def toggle_post_like(post_id: int, current_user: dict = Depends(get_current_user)):
     me = int(current_user["id"])
@@ -1847,6 +1865,24 @@ def record_reel_watch(reel_id: int, current_user: dict = Depends(get_current_use
             (me, reel_id),
         ).fetchone()["watch_count"]
     return {"watch_count": count}
+
+
+@app.post("/api/reels/{reel_id}/bookmark")
+def toggle_reel_bookmark(reel_id: int, current_user: dict = Depends(get_current_user)):
+    me = int(current_user["id"])
+    with get_db() as conn:
+        reel = conn.execute("SELECT id, user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
+        if not reel:
+            raise HTTPException(status_code=404, detail="Reel topilmadi.")
+        _require_user_content_access(conn, reel["user_id"], me)
+        existing = conn.execute("SELECT 1 FROM reel_bookmarks WHERE reel_id = ? AND user_id = ?", (reel_id, me)).fetchone()
+        if existing:
+            conn.execute("DELETE FROM reel_bookmarks WHERE reel_id = ? AND user_id = ?", (reel_id, me))
+            is_bookmarked = False
+        else:
+            conn.execute("INSERT INTO reel_bookmarks (user_id, reel_id, created_at) VALUES (?, ?, ?)", (me, reel_id, utc_now_iso()))
+            is_bookmarked = True
+    return {"is_bookmarked": is_bookmarked, "reel_id": reel_id}
 
 
 @app.post("/api/reels/{reel_id}/like")
