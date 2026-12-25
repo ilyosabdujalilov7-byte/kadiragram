@@ -3103,6 +3103,7 @@
 
   function setCreateMode(mode) {
     state.createMode = mode;
+    document.body.classList.toggle("seasonal-story-camera", mode === "story");
     $$(".create-mode-tab").forEach((t) => t.classList.toggle("active", t.getAttribute("data-create-mode") === mode));
     const fileInput = $("#create-file-input");
     if (mode === "reel") {
