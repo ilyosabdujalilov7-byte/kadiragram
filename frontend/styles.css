@@ -5177,11 +5177,7 @@ button, input, textarea, select { min-width: 0; }
 }
 
 
-/* Global winter snowfall pauses only while Reels or a Story is open. */
-body:has(#app-view.reels-active) .seasonal-snow-layer,
-body:has(#story-modal:not(.hidden)) .seasonal-snow-layer {
-  display: none !important;
-}
+/* Snow remains visible after a copied link, including in Reels and Stories. */
 .seasonal-winter .brand-logo {
   isolation: isolate;
 }
