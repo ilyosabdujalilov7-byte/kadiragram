@@ -888,6 +888,24 @@
   }
 
   const CALL_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+  let callIceConfigPromise = null;
+  let callTurnEnabled = false;
+  async function getCallIceServers() {
+    if (!callIceConfigPromise) {
+      callIceConfigPromise = api("/api/call-config").then((config) => {
+        const servers = Array.isArray(config.ice_servers) && config.ice_servers.length
+          ? config.ice_servers : CALL_ICE_SERVERS;
+        callTurnEnabled = Boolean(config.turn_enabled);
+        return servers;
+      }).catch((error) => {
+        callIceConfigPromise = null;
+        console.warn("[Kadiragram] TURN config unavailable:", error);
+        callTurnEnabled = false;
+        return CALL_ICE_SERVERS;
+      });
+    }
+    return callIceConfigPromise;
+  }
   let callToneContext = null;
   let callToneTimer = null;
 
@@ -972,7 +990,13 @@
   }
 
   async function createCallPeerConnection(call) {
-    const pc = new RTCPeerConnection({ iceServers: CALL_ICE_SERVERS });
+    const iceServers = await getCallIceServers();
+    const pc = new RTCPeerConnection({
+      iceServers,
+      iceCandidatePoolSize: 10,
+      bundlePolicy: "max-bundle",
+      rtcpMuxPolicy: "require",
+    });
     call.pc = pc;
     pc.onicecandidate = (event) => {
       if (event.candidate && state.activeCall === call) {
@@ -997,7 +1021,9 @@
       if (state.activeCall !== call) return;
       if (pc.connectionState === "connected") updateCallStatus("Ulandi");
       if (pc.connectionState === "failed") {
-        updateCallStatus("Aloqa o‘rnatilmadi. Qayta urinib ko‘ring.");
+        updateCallStatus(callTurnEnabled
+          ? "Tarmoq ulanishi muvaffaqiyatsiz. Qayta qo‘ng‘iroq qiling."
+          : "Tarmoq to‘g‘ridan-to‘g‘ri ulanishga ruxsat bermadi. TURN server sozlanishi kerak.");
       }
       if (pc.connectionState === "disconnected") updateCallStatus("Aloqa uzildi, qayta ulanmoqda…");
     };
