@@ -3790,6 +3790,13 @@
       chatHoldTimer = setTimeout(() => openMessageMenu(row, event.clientX || 24, event.clientY || 24), 520);
     });
     chatMessageList?.addEventListener("click", async (event) => {
+      const reactionChip = event.target.closest("[data-reaction-emoji]");
+      if (reactionChip) {
+        event.preventDefault();
+        const row = reactionChip.closest(".chat-message-row");
+        await reactToChatMessage(row, reactionChip.dataset.reactionEmoji);
+        return;
+      }
       const row = event.target.closest(".chat-message-row");
       if (!row || event.target.closest("button,a,video,audio")) return;
       const now = Date.now(), id = row.dataset.messageId;
