@@ -1260,7 +1260,9 @@
         message = "Kamera yoki mikrofon qurilmaga mos kelmadi. Qayta urinib ko‘ring.";
       }
       showToast(message, "alert");
-      finishCall(true, "reject", "accept_failed");
+      const diagnostic = [name || "Error", error?.message || message]
+        .join(": ").replace(/\s+/g, " ").slice(0, 180);
+      finishCall(true, "reject", "accept_failed: " + diagnostic);
     }
   }
 
@@ -1324,7 +1326,12 @@
         call.pendingIce.push(signal.candidate);
       }
     } else if (kind === "reject") {
-      showToast(signal.reason === "accept_failed" ? "Qabul qilishda texnik xatolik yuz berdi. Mikrofon/kamera ruxsatini tekshiring." : "Foydalanuvchi qo‘ng‘iroqni rad etdi.", "info");
+      const reason = String(signal.reason || "");
+      if (reason.startsWith("accept_failed:")) {
+        showToast("Qabul qiluvchi qurilmadagi xatolik: " + reason.slice("accept_failed:".length), "alert");
+      } else {
+        showToast("Foydalanuvchi qo‘ng‘iroqni rad etdi.", "info");
+      }
       finishCall(false);
     } else if (kind === "busy") {
       showToast("Foydalanuvchi hozir boshqa qo‘ng‘iroqda.", "info");
