@@ -134,6 +134,12 @@
     cameraRecording: false,
     cameraFacingMode: "user",
     cameraTorchEnabled: false,
+    cameraMode: "normal",
+    cameraTextOverlay: "",
+    cameraCollageFrames: [],
+    cameraHoldTimer: null,
+    cameraHoldStarted: false,
+    cameraAutoStopTimer: null,
     ws: null,
     wsReconnectTimer: null,
     wsPingTimer: null,
@@ -2185,12 +2191,12 @@
 
   // TikTok-trend-inspired color looks; these are original Kadiragram presets.
   const CAMERA_EFFECTS = [
+    { key: "sparkle", label: "Zarrin", icon: "✨", filter: "brightness(1.10) saturate(1.18)", glitter: true },
     { key: "normal", label: "Natural", icon: "✦", filter: "none" },
     { key: "puppy", label: "Kuchukcha", icon: "🐶", sticker: "🐶", filter: "brightness(1.08) contrast(.94) saturate(1.12)" },
     { key: "kitty", label: "Mushukcha", icon: "🐱", sticker: "🐱", filter: "brightness(1.10) contrast(.92) saturate(1.08)" },
     { key: "bunny", label: "Quyoncha", icon: "🐰", sticker: "🐰", filter: "brightness(1.12) contrast(.92) saturate(1.12)" },
     { key: "angel", label: "Angel", icon: "😇", sticker: "✨", filter: "brightness(1.16) contrast(.88) saturate(1.08)" },
-    { key: "sparkle", label: "Yulduzcha", icon: "✨", sticker: "✨", filter: "brightness(1.12) saturate(1.16)" },
     { key: "soft", label: "Soft Glow", icon: "♡", filter: "brightness(1.10) contrast(.91) saturate(1.10) blur(.25px)" },
     { key: "clean", label: "Clean Girl", icon: "🫧", filter: "brightness(1.12) contrast(.94) saturate(.92) sepia(.04)" },
     { key: "kbeauty", label: "K-Beauty", icon: "💗", filter: "brightness(1.13) contrast(.90) saturate(1.12) sepia(.07) blur(.2px)" },
@@ -2220,8 +2226,13 @@
     const sticker = $("#camera-sticker-overlay");
     if (!sticker) return;
     const effect = selectedCameraEffect();
-    sticker.textContent = effect.sticker || "";
-    sticker.classList.toggle("hidden", !effect.sticker);
+    sticker.classList.toggle("is-sparkle", !!effect.glitter);
+    if (effect.glitter) {
+      sticker.innerHTML = '<span class="camera-glitter g1">✦</span><span class="camera-glitter g2">✧</span><span class="camera-glitter g3">✦</span><span class="camera-glitter g4">✧</span><span class="camera-glitter g5">✦</span><span class="camera-glitter g6">✧</span>';
+    } else {
+      sticker.textContent = effect.sticker || "";
+    }
+    sticker.classList.toggle("hidden", !effect.sticker && !effect.glitter);
   }
 
   function renderCameraEffects() {
@@ -2234,6 +2245,11 @@
   }
 
   function stopCameraStream() {
+    if (state.cameraHoldTimer) clearTimeout(state.cameraHoldTimer);
+    if (state.cameraAutoStopTimer) clearTimeout(state.cameraAutoStopTimer);
+    state.cameraHoldTimer = null;
+    state.cameraAutoStopTimer = null;
+    state.cameraHoldStarted = false;
     if (state.cameraCanvasFrame) cancelAnimationFrame(state.cameraCanvasFrame);
     state.cameraCanvasFrame = 0;
     if (state.cameraStream) state.cameraStream.getTracks().forEach((track) => track.stop());
@@ -2309,6 +2325,147 @@
     });
   }
 
+  function drawCameraFrame(context, canvas, preview) {
+    const width = canvas.width;
+    const height = canvas.height;
+    context.save();
+    context.filter = selectedCameraEffect().filter;
+    if (state.cameraFacingMode === "user") {
+      context.translate(width, 0);
+      context.scale(-1, 1);
+    }
+    context.drawImage(preview, 0, 0, width, height);
+    context.restore();
+    context.filter = "none";
+    if (selectedCameraEffect().glitter) {
+      const now = performance.now() / 1000;
+      const points = [[.16,.18],[.78,.16],[.88,.38],[.12,.55],[.72,.68],[.34,.82],[.52,.28],[.91,.78],[.25,.36]];
+      points.forEach(([x,y], index) => {
+        const pulse = .45 + .55 * Math.abs(Math.sin(now * 2.1 + index * 1.7));
+        const size = Math.max(5, width * (.006 + (index % 3) * .0015));
+        const px=x*width, py=y*height;
+        context.save();
+        context.globalAlpha = pulse;
+        context.fillStyle = index % 2 ? "#fff3c4" : "#ffd76b";
+        context.shadowColor = "#ffd76b";
+        context.shadowBlur = size * 2.5;
+        context.beginPath();
+        context.moveTo(px, py-size*1.8); context.lineTo(px+size*.42, py-size*.42);
+        context.lineTo(px+size*1.8, py); context.lineTo(px+size*.42, py+size*.42);
+        context.lineTo(px, py+size*1.8); context.lineTo(px-size*.42, py+size*.42);
+        context.lineTo(px-size*1.8, py); context.lineTo(px-size*.42, py-size*.42);
+        context.closePath(); context.fill(); context.restore();
+      });
+    }
+    if (state.cameraTextOverlay) {
+      context.save();
+      context.font = "700 " + Math.round(width * .055) + "px system-ui";
+      context.textAlign = "center";
+      context.lineWidth = Math.max(3, width * .006);
+      context.strokeStyle = "rgba(0,0,0,.55)";
+      context.fillStyle = "#fff";
+      context.strokeText(state.cameraTextOverlay, width/2, height*.22, width*.82);
+      context.fillText(state.cameraTextOverlay, width/2, height*.22, width*.82);
+      context.restore();
+    }
+  }
+
+  function captureCameraPhoto() {
+    const preview = $("#camera-live-preview");
+    if (!state.cameraStream || !preview?.videoWidth) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = preview.videoWidth;
+    canvas.height = preview.videoHeight;
+    const context = canvas.getContext("2d");
+    drawCameraFrame(context, canvas, preview);
+    if (state.cameraMode === "collage") {
+      state.cameraCollageFrames.push(canvas);
+      const count = state.cameraCollageFrames.length;
+      if (count < 4) {
+        showToast(count + "/4 rasm olindi. Yana " + (4-count) + " ta oling.", "info");
+        return;
+      }
+      const collage = document.createElement("canvas");
+      collage.width = canvas.width;
+      collage.height = canvas.height;
+      const ctx = collage.getContext("2d");
+      const halfW = collage.width/2, halfH = collage.height/2;
+      state.cameraCollageFrames.forEach((frame, index) => {
+        ctx.drawImage(frame, (index%2)*halfW, Math.floor(index/2)*halfH, halfW, halfH);
+      });
+      collage.toBlob((blob) => {
+        if (!blob) return showToast("Kollajni tayyorlab bo'lmadi.", "alert");
+        setSelectedFile(new File([blob], "kadiragram-collage-" + Date.now() + ".jpg", {type:"image/jpeg"}));
+        stopCameraStream();
+        showToast("4 ta suratdan kollaj tayyor!", "check");
+      }, "image/jpeg", .94);
+      return;
+    }
+    canvas.toBlob((blob) => {
+      if (!blob) return showToast("Rasmni saqlab bo'lmadi.", "alert");
+      setSelectedFile(new File([blob], "kadiragram-photo-" + Date.now() + ".jpg", {type:"image/jpeg"}));
+      stopCameraStream();
+      showToast("Rasm tayyor! Endi joylashing.", "check");
+    }, "image/jpeg", .94);
+  }
+
+  function setCameraMode(mode) {
+    state.cameraMode = mode;
+    document.querySelectorAll("[data-camera-mode]").forEach((button) => {
+      button.classList.toggle("active", button.dataset.cameraMode === mode);
+    });
+    if (mode === "create") {
+      const value = window.prompt("Rasm yoki videoga yoziladigan matnni kiriting:");
+      if (value !== null) {
+        state.cameraTextOverlay = value.trim().slice(0, 80);
+        showToast(state.cameraTextOverlay ? "Matn kamera kadriga qo'shildi." : "Matn olib tashlandi.", "check");
+      }
+    } else if (mode === "collage") {
+      state.cameraCollageFrames = [];
+      showToast("Kollaj: 4 ta suratni ketma-ket oling.", "info");
+    } else if (mode === "boomerang") {
+      showToast("Bumerang rejimi: qisqa 2 soniyalik video yoziladi.", "info");
+    } else if (mode === "handsfree") {
+      showToast("Erkin qo'l: 3 soniyadan keyin 10 soniyalik video boshlanadi.", "info");
+      window.setTimeout(() => {
+        if (!state.cameraStream || state.cameraMode !== "handsfree" || state.cameraRecording) return;
+        startCameraRecording();
+        state.cameraAutoStopTimer = window.setTimeout(() => {
+          if (state.cameraRecorder?.state === "recording") state.cameraRecorder.stop();
+        }, 10000);
+      }, 3000);
+    } else {
+      showToast("Oddiy kamera rejimi.", "info");
+    }
+  }
+
+  function beginCameraHold() {
+    if (state.cameraHoldTimer || state.cameraRecording) return;
+    state.cameraHoldStarted = false;
+    state.cameraHoldTimer = window.setTimeout(() => {
+      state.cameraHoldTimer = null;
+      state.cameraHoldStarted = true;
+      startCameraRecording();
+      if (state.cameraMode === "boomerang") {
+        state.cameraAutoStopTimer = window.setTimeout(() => {
+          if (state.cameraRecorder?.state === "recording") state.cameraRecorder.stop();
+        }, 2000);
+      }
+    }, 190);
+  }
+
+  function endCameraHold() {
+    if (state.cameraHoldTimer) {
+      clearTimeout(state.cameraHoldTimer);
+      state.cameraHoldTimer = null;
+      if (!state.cameraHoldStarted && !state.cameraRecording) captureCameraPhoto();
+    } else if (state.cameraRecording && state.cameraRecorder?.state === "recording") {
+      if (state.cameraAutoStopTimer) clearTimeout(state.cameraAutoStopTimer);
+      state.cameraAutoStopTimer = null;
+      state.cameraRecorder.stop();
+    }
+  }
+
   function startCameraRecording() {
     const preview = $("#camera-live-preview");
     if (!state.cameraStream || !preview?.videoWidth) return;
@@ -2318,8 +2475,7 @@
     const context = canvas.getContext("2d");
     const draw = () => {
       if (!state.cameraRecording) return;
-      context.filter = selectedCameraEffect().filter;
-      context.drawImage(preview, 0, 0, canvas.width, canvas.height);
+      drawCameraFrame(context, canvas, preview);
       state.cameraCanvasFrame = requestAnimationFrame(draw);
     };
     const canvasStream = canvas.captureStream(30);
@@ -3586,7 +3742,25 @@
     });
     $("#camera-gallery-btn")?.addEventListener("click", () => $("#create-file-input")?.click());
     $("#camera-flash-btn")?.addEventListener("click", toggleCameraTorch);
-    $("#camera-record-btn")?.addEventListener("click", toggleCameraRecording);
+    const cameraShutter = $("#camera-record-btn");
+    cameraShutter?.addEventListener("pointerdown", (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      cameraShutter.setPointerCapture?.(event.pointerId);
+      beginCameraHold();
+    });
+    cameraShutter?.addEventListener("pointerup", (event) => {
+      event.preventDefault();
+      endCameraHold();
+    });
+    cameraShutter?.addEventListener("pointercancel", endCameraHold);
+    cameraShutter?.addEventListener("lostpointercapture", endCameraHold);
+    cameraShutter?.addEventListener("click", (event) => {
+      if (event.detail === 0) captureCameraPhoto();
+    });
+    $("[data-camera-mode]").forEach((button) => {
+      button.addEventListener("click", () => setCameraMode(button.dataset.cameraMode));
+    });
     $("#camera-switch-btn")?.addEventListener("click", switchCamera);
     $("#camera-effect-strip")?.addEventListener("click", (event) => {
       const button = event.target.closest("[data-camera-effect]");
