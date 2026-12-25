@@ -4869,3 +4869,46 @@ button, input, textarea, select { min-width: 0; }
   #view-chat .chat-media-selection { flex:0 0 auto; max-height:130px; overflow:auto; }
   .bottom-nav { z-index:55; }
 }
+
+/* Linked account controls: keep action buttons readable on narrow settings cards. */
+.linked-account-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  width:100%;
+  min-width:0;
+  padding:12px 0;
+  border-bottom:1px solid var(--border);
+}
+.linked-account-info {
+  display:flex;
+  flex:1 1 180px;
+  flex-direction:column;
+  gap:4px;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.linked-account-info strong { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.linked-account-info small { color:var(--text-muted); overflow-wrap:anywhere; }
+.linked-account-actions {
+  display:flex;
+  flex:0 0 auto;
+  flex-wrap:nowrap;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px;
+  min-width:max-content;
+}
+.linked-account-actions .btn {
+  flex:0 0 auto;
+  min-width:64px;
+  white-space:nowrap;
+  padding-inline:12px;
+}
+@media(max-width:480px) {
+  .linked-account-row { align-items:flex-start; flex-wrap:wrap; gap:10px; }
+  .linked-account-info { flex-basis:100%; }
+  .linked-account-actions { width:100%; justify-content:flex-start; }
+  .linked-account-actions .btn { flex:1 1 0; min-width:0; }
+}
