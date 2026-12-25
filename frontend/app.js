@@ -760,7 +760,7 @@
       const message = msg.message;
       const senderId = Number(message.sender_id);
       if (state.currentView === "chat" && Number(state.activeChatUserId) === senderId) {
-        appendChatMessage(message);
+        loadChatThread(senderId);
         loadChatConversations();
       } else {
         loadChatConversations();
@@ -2903,6 +2903,15 @@
       return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
     };
     $("#chat-messages")?.addEventListener("click", (event) => {
+      const wave = event.target.closest(".chat-audio-wave");
+      if (wave) {
+        const audio = wave.closest(".chat-audio-wrap")?.querySelector(".chat-media-audio");
+        if (audio && Number.isFinite(audio.duration)) {
+          const rect = wave.getBoundingClientRect();
+          audio.currentTime = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * audio.duration;
+        }
+        return;
+      }
       const button = event.target.closest(".chat-audio-play");
       if (!button) return;
       const wrap = button.closest(".chat-audio-wrap");
@@ -2932,11 +2941,21 @@
     }, true);
     $("#chat-messages")?.addEventListener("play", (event) => {
       const audio = event.target;
-      if (audio instanceof HTMLAudioElement && audio.classList.contains("chat-media-audio")) audio.closest(".chat-audio-wrap")?.classList.add("is-playing");
+      if (audio instanceof HTMLAudioElement && audio.classList.contains("chat-media-audio")) {
+        const wrap = audio.closest(".chat-audio-wrap");
+        wrap?.classList.add("is-playing");
+        const button = wrap?.querySelector(".chat-audio-play");
+        if (button) { button.setAttribute("aria-label", "Pauza"); button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'; }
+      }
     }, true);
     $("#chat-messages")?.addEventListener("pause", (event) => {
       const audio = event.target;
-      if (audio instanceof HTMLAudioElement && audio.classList.contains("chat-media-audio")) audio.closest(".chat-audio-wrap")?.classList.remove("is-playing");
+      if (audio instanceof HTMLAudioElement && audio.classList.contains("chat-media-audio")) {
+        const wrap = audio.closest(".chat-audio-wrap");
+        wrap?.classList.remove("is-playing");
+        const button = wrap?.querySelector(".chat-audio-play");
+        if (button) { button.setAttribute("aria-label", "Ovozni tinglash"); button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.8c0-.8.9-1.3 1.6-.9l9.1 5.2a1 1 0 0 1 0 1.8l-9.1 5.2a1 1 0 0 1-1.6-.9V5.8Z"/></svg>'; }
+      }
     }, true);
     $("#chat-messages")?.addEventListener("ended", (event) => {
       const audio = event.target;
