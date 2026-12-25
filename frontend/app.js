@@ -35,7 +35,8 @@
       '.post-caption,.comment-text,.comment-body,.comment-content,.message-text,' +
       '.message-body,.message-content,.message-bubble,.chat-bubble,.chat-message,' +
       '.profile-bio,.reel-caption,.story-caption,.username,.user-name,.display-name,' +
-      '.user-handle,.hashtag-link,.activity-user-content,[data-user-content],[data-no-translate],#chat-messages'
+      '.user-handle,.hashtag-link,.activity-user-content,[data-user-content],[data-no-translate],' +
+      '.logo,.logo-box,.brand-bottom,.foot-note,.mobile-brand-title,.sidebar-brand,.sidebar-brand-text,.desktop-brand-logo,.chat-mobile-header strong,#chat-messages'
     ));
   }
 
