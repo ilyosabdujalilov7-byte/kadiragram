@@ -127,6 +127,12 @@
     createFile: null,
     createPreviewUrl: null,
     createFilter: "normal",
+    cameraStream: null,
+    cameraRecorder: null,
+    cameraChunks: [],
+    cameraCanvasFrame: 0,
+    cameraRecording: false,
+    cameraFacingMode: "user",
     ws: null,
     wsReconnectTimer: null,
     wsPingTimer: null,
@@ -2176,6 +2182,142 @@
     }, 1900);
   }
 
+  const CAMERA_EFFECTS = [
+    { key: "normal", label: "Natural", icon: "✦", filter: "none" },
+    { key: "soft", label: "Soft Glow", icon: "♡", filter: "brightness(1.08) contrast(.94) saturate(1.12) blur(.15px)" },
+    { key: "rose", label: "Rose", icon: "🌸", filter: "brightness(1.06) contrast(.96) saturate(1.22) sepia(.12) hue-rotate(325deg)" },
+    { key: "peach", label: "Peach", icon: "🍑", filter: "brightness(1.08) saturate(1.18) sepia(.16) hue-rotate(345deg)" },
+    { key: "glow", label: "Golden", icon: "☀", filter: "brightness(1.12) contrast(.92) saturate(1.28) sepia(.2)" },
+    { key: "dream", label: "Dream", icon: "✧", filter: "brightness(1.12) contrast(.88) saturate(1.16) hue-rotate(12deg)" },
+    { key: "cool", label: "Lavender", icon: "☾", filter: "brightness(1.04) saturate(1.12) hue-rotate(18deg)" },
+    { key: "bw", label: "Mono", icon: "◐", filter: "grayscale(1) contrast(1.08)" },
+  ];
+
+  function selectedCameraEffect() {
+    return CAMERA_EFFECTS.find((effect) => effect.key === state.createFilter) || CAMERA_EFFECTS[0];
+  }
+
+  function renderCameraEffects() {
+    const strip = $("#camera-effect-strip");
+    if (!strip) return;
+    strip.innerHTML = CAMERA_EFFECTS.map((effect) => `
+      <button type="button" class="camera-effect-option ${effect.key === state.createFilter ? "active" : ""}" data-camera-effect="${effect.key}">
+        <span class="camera-effect-icon">${effect.icon}</span><span>${effect.label}</span>
+      </button>`).join("");
+  }
+
+  function stopCameraStream() {
+    if (state.cameraCanvasFrame) cancelAnimationFrame(state.cameraCanvasFrame);
+    state.cameraCanvasFrame = 0;
+    if (state.cameraStream) state.cameraStream.getTracks().forEach((track) => track.stop());
+    state.cameraStream = null;
+    state.cameraRecorder = null;
+    state.cameraChunks = [];
+    state.cameraRecording = false;
+    const preview = $("#camera-live-preview");
+    if (preview) { preview.pause(); preview.srcObject = null; preview.classList.add("hidden"); }
+    $("#camera-record-btn")?.classList.remove("recording");
+    $("#camera-record-btn")?.setAttribute("aria-label", "Yozishni boshlash");
+    $("#camera-start-btn")?.classList.remove("hidden");
+    $("#camera-record-btn")?.classList.add("hidden");
+    $("#camera-switch-btn")?.classList.add("hidden");
+    $("#camera-effect-strip")?.classList.add("hidden");
+    $("#camera-live-tools")?.classList.add("hidden");
+  }
+
+  async function startCameraCapture() {
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      showToast("Kamera bu brauzerda qo'llab-quvvatlanmaydi. HTTPS orqali oching.", "alert");
+      return;
+    }
+    try {
+      stopCameraStream();
+      state.cameraStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: { facingMode: state.cameraFacingMode, width: { ideal: 1080 }, height: { ideal: 1920 } },
+      });
+      const preview = $("#camera-live-preview");
+      preview.srcObject = state.cameraStream;
+      preview.classList.remove("hidden");
+      $("#dropzone-placeholder").classList.add("hidden");
+      $("#create-preview-img").classList.add("hidden");
+      $("#create-preview-video").classList.add("hidden");
+      $("#camera-start-btn").classList.add("hidden");
+      $("#camera-record-btn").classList.remove("hidden");
+      $("#camera-switch-btn").classList.remove("hidden");
+      $("#camera-live-tools").classList.remove("hidden");
+      $("#camera-effect-strip").classList.remove("hidden");
+      renderCameraEffects();
+      await preview.play();
+      applyCameraEffect();
+    } catch (error) {
+      stopCameraStream();
+      showToast(error.name === "NotAllowedError" ? "Kameraga ruxsat bering." : "Kamerani ochib bo'lmadi: " + error.message, "alert");
+    }
+  }
+
+  function applyCameraEffect() {
+    const effect = selectedCameraEffect();
+    const preview = $("#camera-live-preview");
+    const video = $("#create-preview-video");
+    if (preview) preview.style.filter = effect.filter;
+    if (video && !video.classList.contains("hidden")) video.style.filter = effect.filter;
+    $("#camera-effect-strip [data-camera-effect]").forEach((button) => button.classList.toggle("active", button.dataset.cameraEffect === effect.key));
+  }
+
+  function startCameraRecording() {
+    const preview = $("#camera-live-preview");
+    if (!state.cameraStream || !preview?.videoWidth) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = preview.videoWidth;
+    canvas.height = preview.videoHeight;
+    const context = canvas.getContext("2d");
+    const draw = () => {
+      if (!state.cameraRecording) return;
+      context.filter = selectedCameraEffect().filter;
+      context.drawImage(preview, 0, 0, canvas.width, canvas.height);
+      state.cameraCanvasFrame = requestAnimationFrame(draw);
+    };
+    const canvasStream = canvas.captureStream(30);
+    state.cameraStream.getAudioTracks().forEach((track) => canvasStream.addTrack(track.clone()));
+    const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
+    const recorder = new MediaRecorder(canvasStream, mimeType ? { mimeType } : undefined);
+    state.cameraChunks = [];
+    state.cameraRecorder = recorder;
+    state.cameraRecording = true;
+    recorder.ondataavailable = (event) => { if (event.data.size) state.cameraChunks.push(event.data); };
+    recorder.onstop = () => {
+      state.cameraRecording = false;
+      if (state.cameraCanvasFrame) cancelAnimationFrame(state.cameraCanvasFrame);
+      state.cameraCanvasFrame = 0;
+      canvasStream.getTracks().forEach((track) => track.stop());
+      const blob = new Blob(state.cameraChunks, { type: recorder.mimeType || "video/webm" });
+      const file = new File([blob], `kadiragram-${Date.now()}.webm`, { type: "video/webm" });
+      stopCameraStream();
+      if (blob.size > 45 * 1024 * 1024) {
+        showToast("Video 45 MB dan katta. Qisqaroq video yozing.", "alert");
+        return;
+      }
+      setSelectedFile(file);
+      showToast("Video tayyor! Endi joylashing.", "check");
+    };
+    draw();
+    recorder.start(250);
+    $("#camera-record-btn").classList.add("recording");
+    $("#camera-record-btn").setAttribute("aria-label", "Yozishni tugatish");
+    $("#camera-start-btn").classList.add("hidden");
+  }
+
+  function toggleCameraRecording() {
+    if (state.cameraRecording && state.cameraRecorder?.state === "recording") state.cameraRecorder.stop();
+    else startCameraRecording();
+  }
+
+  async function switchCamera() {
+    state.cameraFacingMode = state.cameraFacingMode === "user" ? "environment" : "user";
+    await startCameraCapture();
+  }
+
   function openCreateModal(mode = "post") {
     state.createMode = mode;
     setCreateMode(mode);
@@ -2219,6 +2361,9 @@
       $("#caption-label").textContent = "Izoh";
       $("#create-submit-btn").textContent = "Ulashish";
     }
+    const cameraEnabled = mode === "reel" || mode === "story";
+    $("#camera-capture-panel")?.classList.toggle("hidden", !cameraEnabled);
+    if (!cameraEnabled) stopCameraStream();
     updateReelScaleControl();
   }
 
@@ -2259,6 +2404,7 @@
 
     const img = $("#create-preview-img");
     const vid = $("#create-preview-video");
+    stopCameraStream();
     $("#dropzone-placeholder").classList.add("hidden");
     $("#clear-preview-btn").classList.remove("hidden");
 
@@ -2267,6 +2413,9 @@
       vid.src = state.createPreviewUrl;
       vid.classList.remove("hidden");
       $("#filter-strip").classList.add("hidden");
+      $("#camera-effect-strip")?.classList.add("hidden");
+      vid.className = "create-preview-video";
+      vid.style.filter = selectedCameraEffect().filter;
     } else {
       vid.pause();
       vid.removeAttribute("src");
@@ -2291,6 +2440,7 @@
   }
 
   function clearSelectedFile() {
+    stopCameraStream();
     state.createFile = null;
     if (state.createPreviewUrl) URL.revokeObjectURL(state.createPreviewUrl);
     state.createPreviewUrl = null;
@@ -2305,6 +2455,8 @@
     vid.classList.add("hidden");
     $("#clear-preview-btn").classList.add("hidden");
     $("#filter-strip").classList.add("hidden");
+    $("#camera-effect-strip")?.classList.add("hidden");
+    $("#camera-capture-panel")?.classList.toggle("hidden", !(state.createMode === "reel" || state.createMode === "story"));
     $("#dropzone-placeholder").classList.remove("hidden");
     updateReelScaleControl();
   }
@@ -3200,6 +3352,17 @@
     });
 
     $("#pick-file-btn")?.addEventListener("click", () => $("#create-file-input").click());
+    $("#camera-start-btn")?.addEventListener("click", startCameraCapture);
+    $("#camera-record-btn")?.addEventListener("click", toggleCameraRecording);
+    $("#camera-switch-btn")?.addEventListener("click", switchCamera);
+    $("#camera-effect-strip")?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-camera-effect]");
+      if (!button) return;
+      state.createFilter = button.dataset.cameraEffect;
+      renderCameraEffects();
+      applyCameraEffect();
+    });
+
     $("#create-file-input")?.addEventListener("change", (e) => {
       if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
     });
@@ -3231,6 +3394,7 @@
       btn.disabled = true;
       btn.textContent = "Yuklanmoqda...";
       try {
+        stopCameraStream();
         const fd = new FormData();
         fd.append("file", state.createFile);
         fd.append("caption", $("#create-caption").value);
@@ -3504,7 +3668,8 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeAllDrawers();
-        $$(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
+        stopCameraStream();
+        $(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
         state.activePostId = null;
         closeStoryViewer();
       }
@@ -3513,7 +3678,9 @@
     document.addEventListener("click", async (e) => {
       const closeModalBtn = e.target.closest("[data-close-modal]");
       if (closeModalBtn) {
-        closeModal(closeModalBtn.getAttribute("data-close-modal"));
+        const modalId = closeModalBtn.getAttribute("data-close-modal");
+        if (modalId === "create-modal") stopCameraStream();
+        closeModal(modalId);
         return;
       }
 
