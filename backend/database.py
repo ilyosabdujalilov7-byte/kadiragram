@@ -38,12 +38,19 @@ def _to_postgres(sql: str) -> str:
     """Koddagi SQLite so'rovini Postgres yozuviga o'giradi."""
     ignore = "INSERT OR IGNORE" in sql
     sql = sql.replace("INSERT OR IGNORE", "INSERT")
+    # SQLite AUTOINCREMENT syntax is not valid in PostgreSQL.
+    sql = re.sub(
+        r"\bINTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT\b",
+        "SERIAL PRIMARY KEY",
+        sql,
+        flags=re.IGNORECASE,
+    )
     sql = sql.replace("COLLATE NOCASE", "")
     sql = re.sub(r"\bLIKE\b", "ILIKE", sql)
     sql = sql.replace("%", "%%").replace("?", "%s")
     if ignore:
         sql += " ON CONFLICT DO NOTHING"
-    if re.match(r"\s*INSERT INTO (users|posts|comments|follow_requests|stories|notifications|reels|reel_comments|direct_messages)\b", sql):
+    if re.match(r"\s*INSERT INTO (users|posts|comments|follow_requests|stories|notifications|reels|reel_comments|direct_messages|comment_replies)\b", sql):
         sql += " RETURNING id"
     return sql
 
