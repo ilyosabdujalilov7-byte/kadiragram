@@ -2246,9 +2246,18 @@
     try {
       stopCameraStream();
       state.cameraStream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
+        audio: {
+          channelCount: 2,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
         video: { facingMode: state.cameraFacingMode, width: { ideal: 1080 }, height: { ideal: 1920 } },
       });
+      const microphoneTracks = state.cameraStream.getAudioTracks();
+      if (!microphoneTracks.length || microphoneTracks.every((track) => track.readyState !== "live" || !track.enabled)) {
+        throw new Error("Mikrofon topilmadi yoki faol emas. Brauzer sozlamalaridan mikrofonni tanlang.");
+      }
       const preview = $("#camera-live-preview");
       preview.srcObject = state.cameraStream;
       preview.classList.remove("hidden");
@@ -2265,7 +2274,7 @@
       applyCameraEffect();
     } catch (error) {
       stopCameraStream();
-      showToast(error.name === "NotAllowedError" ? "Kameraga ruxsat bering." : "Kamerani ochib bo'lmadi: " + error.message, "alert");
+      showToast(error.name === "NotAllowedError" ? "Kamera va mikrofonga ruxsat bering." : "Kamera yoki mikrofonni ochib bo'lmadi: " + error.message, "alert");
     }
   }
 
@@ -2292,8 +2301,14 @@
       state.cameraCanvasFrame = requestAnimationFrame(draw);
     };
     const canvasStream = canvas.captureStream(30);
-    state.cameraStream.getAudioTracks().forEach((track) => canvasStream.addTrack(track.clone()));
+    const microphoneTracks = state.cameraStream.getAudioTracks().filter((track) => track.readyState === "live" && track.enabled);
+    microphoneTracks.forEach((track) => canvasStream.addTrack(track));
     const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
+    if (!microphoneTracks.length) {
+      canvasStream.getTracks().forEach((track) => track.stop());
+      showToast("Mikrofon ishlamayapti. Brauzer sozlamalaridan mikrofonni yoqing.", "alert");
+      return;
+    }
     const recorder = new MediaRecorder(canvasStream, mimeType ? { mimeType } : undefined);
     state.cameraChunks = [];
     state.cameraRecorder = recorder;
