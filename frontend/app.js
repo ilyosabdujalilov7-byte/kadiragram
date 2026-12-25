@@ -5147,7 +5147,10 @@
         try {
           const res = await api(`/api/reels/${rid}/bookmark`, { method: "POST" });
           actionEl.classList.toggle("bookmarked", res.is_bookmarked);
-          actionEl.querySelector(".reel-action-icon").innerHTML = res.is_bookmarked ? ICONS.bookmarkFilled : ICONS.bookmark;
+          const icon = actionEl.querySelector(".reel-action-icon");
+          if (icon) icon.innerHTML = res.is_bookmarked ? ICONS.bookmarkFilled : ICONS.bookmark;
+          const reel = state.reels.find((item) => Number(item.id) === rid);
+          if (reel) reel.is_bookmarked = res.is_bookmarked;
           showToast(res.is_bookmarked ? "Reel saqlandi" : "Saqlanganlardan olib tashlandi", "bookmark");
         } catch (err) {
           showToast(err.message, "alert");
