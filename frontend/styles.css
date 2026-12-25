@@ -4758,3 +4758,20 @@ button, input, textarea, select { min-width: 0; }
   .chat-audio-wrap { min-width: 220px; max-width: 72vw; }
   .chat-media-video { width: min(100%, 300px); }
 }
+
+/* Voice notes: waveform player and unread/read appearance. */
+.chat-message-bubble:has(.chat-audio-wrap) { padding:7px 10px !important; background:transparent !important; border:0 !important; box-shadow:none !important; color:var(--text) !important; }
+.chat-message-bubble:has(.chat-audio-wrap) .chat-message-meta { padding:3px 2px 0 !important; color:var(--text-muted) !important; }
+.chat-audio-wrap { display:flex; align-items:center; gap:12px; width:min(390px,65vw); min-width:260px; padding:10px 13px; border-radius:17px; background:var(--surface-soft); border:1px solid var(--border); transition:background .2s,border-color .2s; }
+.chat-audio-wrap.is-unread { background:#168bff; border-color:#168bff; color:#fff; }
+.chat-audio-play { display:grid; flex:0 0 42px; width:42px; height:42px; place-items:center; border:0; border-radius:50%; background:#168bff; color:#fff; cursor:pointer; }
+.chat-audio-wrap.is-unread .chat-audio-play { background:#fff; color:#168bff; }
+.chat-audio-play svg { width:23px; height:23px; fill:currentColor; }
+.chat-audio-main { flex:1; min-width:0; }
+.chat-audio-wave { display:flex; align-items:center; justify-content:space-between; gap:2px; height:31px; overflow:hidden; cursor:pointer; }
+.chat-wave-bar { flex:1 1 2px; min-width:2px; max-width:4px; height:var(--bar-height); border-radius:3px; background:linear-gradient(to right,#168bff var(--audio-progress),currentColor var(--audio-progress)); opacity:.88; }
+.chat-audio-wrap.is-unread .chat-wave-bar { background:linear-gradient(to right,#fff var(--audio-progress),rgba(255,255,255,.48) var(--audio-progress)); }
+.chat-audio-details { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--text-muted); font-size:.68rem; font-variant-numeric:tabular-nums; }
+.chat-audio-wrap.is-unread .chat-audio-details { color:rgba(255,255,255,.9); }
+.chat-media-audio { display:none !important; }
+@media(max-width:520px) { .chat-audio-wrap { min-width:220px; width:min(320px,72vw); padding:8px 10px; gap:9px; } .chat-audio-play { width:38px; height:38px; flex-basis:38px; } }
