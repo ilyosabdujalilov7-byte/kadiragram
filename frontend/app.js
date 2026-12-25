@@ -888,6 +888,51 @@
   }
 
   const CALL_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+  let callToneContext = null;
+  let callToneTimer = null;
+
+  function stopCallTone() {
+    if (callToneTimer) window.clearInterval(callToneTimer);
+    callToneTimer = null;
+    if (callToneContext) { try { callToneContext.close(); } catch (_) {} }
+    callToneContext = null;
+  }
+
+  function startCallTone(kind = "incoming") {
+    stopCallTone();
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    try {
+      callToneContext = new AudioContextClass();
+      const ctx = callToneContext;
+      const playBurst = () => {
+        if (!callToneContext || ctx.state === "closed") return;
+        const now = ctx.currentTime;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + 0.04);
+        gain.gain.setValueAtTime(0.12, now + 0.72);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.86);
+        gain.connect(ctx.destination);
+        [kind === "outgoing" ? 440 : 480, kind === "outgoing" ? 480 : 620].forEach((frequency) => {
+          const oscillator = ctx.createOscillator();
+          oscillator.type = "sine";
+          oscillator.frequency.value = frequency;
+          oscillator.connect(gain);
+          oscillator.start(now);
+          oscillator.stop(now + 0.88);
+        });
+      };
+      ctx.resume().then(() => {
+        playBurst();
+        callToneTimer = window.setInterval(playBurst, kind === "outgoing" ? 3000 : 1800);
+      }).catch(() => {});
+    } catch (error) { console.warn("[Kadiragram] Call tone unavailable:", error); }
+  }
+
+  function plainSessionDescription(description) {
+    return description ? { type: description.type, sdp: description.sdp } : null;
+  }
 
   function sendCallSignal(signal) {
     const call = state.activeCall;
@@ -1009,10 +1054,11 @@
       call.localStream.getTracks().forEach((track) => pc.addTrack(track, call.localStream));
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      if (!sendCallSignal({ kind: "offer", sdp: pc.localDescription })) {
+      if (!sendCallSignal({ kind: "offer", sdp: plainSessionDescription(pc.localDescription) })) {
         throw new Error("Qo‘ng‘iroq signalini yuborib bo‘lmadi.");
       }
       updateCallStatus("Chaqirilmoqda…");
+      startCallTone("outgoing");
     } catch (error) {
       console.error("[Kadiragram] Call start failed:", error);
       showToast(error?.message || "Qo‘ng‘iroqni boshlash imkoni bo‘lmadi. Mikrofon/kamera ruxsatini tekshiring.", "alert");
@@ -1022,9 +1068,14 @@
 
   async function acceptIncomingCall() {
     const call = state.activeCall;
-    if (!call?.incoming || !call.pendingOffer) return;
+    if (!call?.incoming || !call.pendingOffer || call.accepting) return;
+    call.accepting = true;
+    stopCallTone();
     try {
       updateCallStatus("Mikrofon va kamera ruxsati kutilmoqda…");
+      if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
+        throw new Error("Qo‘ng‘iroq uchun sayt HTTPS orqali ochilishi va brauzerda mikrofon/kamera mavjud bo‘lishi kerak.");
+      }
       call.localStream = await navigator.mediaDevices.getUserMedia({
         audio: true,
         video: call.mode === "video",
@@ -1047,10 +1098,11 @@
       }
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      if (!sendCallSignal({ kind: "answer", sdp: pc.localDescription })) {
+      if (!sendCallSignal({ kind: "answer", sdp: plainSessionDescription(pc.localDescription) })) {
         throw new Error("Javob signalini yuborib bo‘lmadi.");
       }
       call.incoming = false;
+      call.accepting = false;
       $("#call-accept-btn").classList.add("hidden");
       $("#call-reject-btn").classList.add("hidden");
       $("#call-end-btn").classList.remove("hidden");
@@ -1060,7 +1112,7 @@
     } catch (error) {
       console.error("[Kadiragram] Accept call failed:", error);
       showToast(error?.message || "Qo‘ng‘iroqqa ulanib bo‘lmadi. Ruxsatlarni tekshiring.", "alert");
-      finishCall(true, "reject");
+      finishCall(true, "reject", "accept_failed");
     }
   }
 
@@ -1096,12 +1148,14 @@
       };
       showCallOverlay();
       updateCallStatus("Kiruvchi qo‘ng‘iroq…");
+      startCallTone("incoming");
       return;
     }
 
     const call = state.activeCall;
     if (!call || call.id !== String(message.call_id) || call.peerId !== fromId) return;
     if (kind === "answer" && call.pc) {
+      stopCallTone();
       call.pc.setRemoteDescription(new RTCSessionDescription(signal.sdp)).then(async () => {
         for (const candidate of call.pendingIce.splice(0)) {
           try { await call.pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch (_) {}
@@ -1119,7 +1173,7 @@
         call.pendingIce.push(signal.candidate);
       }
     } else if (kind === "reject") {
-      showToast("Foydalanuvchi qo‘ng‘iroqni rad etdi.", "info");
+      showToast(signal.reason === "accept_failed" ? "Qabul qilishda texnik xatolik yuz berdi. Mikrofon/kamera ruxsatini tekshiring." : "Foydalanuvchi qo‘ng‘iroqni rad etdi.", "info");
       finishCall(false);
     } else if (kind === "busy") {
       showToast("Foydalanuvchi hozir boshqa qo‘ng‘iroqda.", "info");
@@ -1130,11 +1184,12 @@
     }
   }
 
-  function finishCall(notifyPeer = true, signalKind = "end") {
+  function finishCall(notifyPeer = true, signalKind = "end", reason = null) {
     const call = state.activeCall;
     if (!call) return;
+    stopCallTone();
     if (notifyPeer && !call.incoming) sendCallSignal({ kind: signalKind });
-    else if (notifyPeer && call.incoming) sendCallSignal({ kind: "reject" });
+    else if (notifyPeer && call.incoming) sendCallSignal({ kind: "reject", ...(reason ? { reason } : {}) });
     call.pc?.close();
     call.localStream?.getTracks().forEach((track) => track.stop());
     call.remoteStream?.getTracks().forEach((track) => track.stop());
