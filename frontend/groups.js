@@ -240,7 +240,7 @@
       if (mine && !m.mime && m.body) actions.append(btn("Tahrirlash", async () => {
         const next = prompt("Xabarni tahrirlash:", m.body);
         if (next === null || !next.trim() || next.trim() === m.body) return layer.remove();
-        try { await json(`/api/group-messages/${m.id}/edit`, formData({ body: next.trim() })); layer.remove(); await load(); }
+        try { await json(`/api/group-messages/${m.id}/edit`, formData({ body: next.trim() })); layer.remove(); row.remove(); rows.delete(m.id); seen.delete(m.id); await load(); }
         catch (e) { status.textContent = e.message; }
       }));
       if (mine || admin) actions.append(btn("O‘chirish", async () => {
