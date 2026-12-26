@@ -7453,3 +7453,34 @@ body.kg-camera-page-open #camera-capture-panel .camera-studio-bottom {
   z-index:2147483001 !important;
   bottom:max(10px,env(safe-area-inset-bottom)) !important;
 }
+
+
+/* Keep live camera mode labels directly below the back control on the left. */
+body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes {
+  position:fixed !important;
+  top:calc(max(10px, env(safe-area-inset-top)) + 66px) !important;
+  left:max(12px, env(safe-area-inset-left)) !important;
+  right:auto !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  gap:12px !important;
+  z-index:2147483001 !important;
+}
+body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes button {
+  min-height:38px;
+  justify-content:flex-start;
+  text-align:left;
+  white-space:nowrap;
+}
+@media (max-width:390px) {
+  body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes {
+    top:calc(max(8px, env(safe-area-inset-top)) + 62px) !important;
+    left:max(10px, env(safe-area-inset-left)) !important;
+    gap:8px !important;
+  }
+  body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes button {
+    min-height:34px;
+    font-size:13px;
+  }
+}
