@@ -1343,8 +1343,40 @@ async def send_message_media(
     return {"message": msg_data}
 
 
+
+
+
+async def _deliver_mention_messages(conn, text: str, actor: dict, kind: str, content_id: int, media_url: str = ""):
+    """Send a contextual DM card to each account explicitly mentioned with @username."""
+    usernames = list(dict.fromkeys(re.findall(r"(?<![A-Za-z0-9._])@([A-Za-z0-9._]{2,30})", text or "")))
+    targets = []
+    for username in usernames:
+        target = conn.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", (username,)).fetchone()
+        if not target or int(target["id"]) == int(actor["id"]):
+            continue
+        if _is_blocked(conn, int(actor["id"]), int(target["id"])):
+            continue
+        payload = {"kind": kind, "id": int(content_id), "media_url": media_url or "",
+                   "text": (text or "")[:600], "username": actor.get("username", "")}
+        body = "__KADIRAGRAM_MENTION__:" + json.dumps(payload, ensure_ascii=False)
+        created_at = utc_now_iso()
+        cursor = conn.execute(
+            "INSERT INTO direct_messages (sender_id, recipient_id, body, created_at) VALUES (?, ?, ?, ?)",
+            (actor["id"], target["id"], body, created_at),
+        )
+        targets.append({"id": int(target["id"]), "message": {
+            "id": cursor.lastrowid, "sender_id": int(actor["id"]), "recipient_id": int(target["id"]),
+            "sender_username": actor.get("username", ""), "body": body, "created_at": created_at,
+        }})
+    return targets
+
+
+async def _push_mention_messages(targets):
+    for target in targets or []:
+        await ws_manager.send_to_user(target["id"], {"type": "dm_message", "message": target["message"]})
+
 @app.post("/api/posts", status_code=status.HTTP_201_CREATED)
-def create_post(
+async def create_post(
     file: UploadFile = File(...),
     caption: str = Form(default=""),
     location: str = Form(default=""),
@@ -1367,11 +1399,13 @@ def create_post(
         )
         post_id = cursor.lastrowid
         post = _fetch_post_dict(conn, post_id, current_user["id"], preview_comments=2)
+        mention_targets = await _deliver_mention_messages(conn, caption, current_user, "post", post_id, media_url)
+    await _push_mention_messages(mention_targets)
     return {"post": post}
 
 
 @app.post("/api/reels", status_code=status.HTTP_201_CREATED)
-def create_reel(
+async def create_reel(
     file: UploadFile = File(...),
     caption: str = Form(default=""),
     audio_name: str = Form(default="Original audio"),
@@ -1394,6 +1428,8 @@ def create_reel(
         )
         reel_id = cursor.lastrowid
         reel = _fetch_reel_dict(conn, reel_id, current_user["id"])
+        mention_targets = await _deliver_mention_messages(conn, caption, current_user, "reel", reel_id, media_url)
+    await _push_mention_messages(mention_targets)
     return {"reel": reel}
 
 
@@ -1432,7 +1468,7 @@ def delete_reel(reel_id: int, current_user: dict = Depends(get_current_user)):
 
 
 @app.post("/api/stories", status_code=status.HTTP_201_CREATED)
-def create_story(
+async def create_story(
     file: UploadFile = File(...),
     caption: str = Form(default=""),
     filter_name: str = Form(default="normal"),
@@ -1456,6 +1492,8 @@ def create_story(
             (current_user["id"], media_url, caption.strip()[:500], clean_filter, now.isoformat(), expires_at),
         )
         story_id = cursor.lastrowid
+        mention_targets = await _deliver_mention_messages(conn, caption, current_user, "story", story_id, media_url)
+    await _push_mention_messages(mention_targets)
     return {"story": {"id": story_id, "image_url": media_url, "caption": caption.strip()[:500], "expires_at": expires_at}}
 
 
@@ -1915,6 +1953,11 @@ async def create_post_comment(post_id: int, payload: ReelCommentRequest, current
     comment = {**dict(row), "is_verified": bool(row["is_verified"])}
     if notification_payload:
         await ws_manager.send_to_user(owner_id, {"type": "notification", "notification": notification_payload})
+    with get_db() as mention_conn:
+        post_media = mention_conn.execute("SELECT image_url FROM posts WHERE id = ?", (post_id,)).fetchone()
+        mention_targets = await _deliver_mention_messages(mention_conn, body, current_user, "post", post_id,
+            post_media["image_url"] if post_media else "")
+    await _push_mention_messages(mention_targets)
     return {"comment": comment, "comments_count": comments_count}
 
 
@@ -2147,6 +2190,11 @@ async def create_reel_comment(reel_id: int, payload: ReelCommentRequest, current
     comment = {**dict(row), "is_verified": bool(row["is_verified"])}
     if notification_payload:
         await ws_manager.send_to_user(owner_id, {"type": "notification", "notification": notification_payload})
+    with get_db() as mention_conn:
+        reel_media = mention_conn.execute("SELECT media_url FROM reels WHERE id = ?", (reel_id,)).fetchone()
+        mention_targets = await _deliver_mention_messages(mention_conn, body, current_user, "reel", reel_id,
+            reel_media["media_url"] if reel_media else "")
+    await _push_mention_messages(mention_targets)
     return {"comment": comment, "comments_count": comments_count}
 
 
