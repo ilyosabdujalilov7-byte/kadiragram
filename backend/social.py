@@ -132,13 +132,18 @@ def inbox(me: dict = Depends(get_current_user)):
         # Har bir momentning muallifga tegishli nusxasi barcha obunachilar uchun manba bo'ladi.
         # Shu yo'l bilan eski joylangan momentlar ham yangi obunachilarga ko'rinadi.
         rows = conn.execute(
-            "SELECT i.id, u.username, u.avatar_url FROM instants i JOIN users u ON u.id = i.sender_id "
+            "SELECT i.id, i.image, u.username, u.avatar_url FROM instants i JOIN users u ON u.id = i.sender_id "
             "WHERE i.recipient_id = i.sender_id AND i.created_at > ? "
             "AND i.sender_id IN (SELECT following_id FROM follows WHERE follower_id = ?) "
             "AND NOT EXISTS (SELECT 1 FROM instant_views v WHERE v.instant_id = i.id AND v.viewer_id = ?) "
-            "ORDER BY i.created_at",
+            "ORDER BY i.created_at DESC",
             (_since(), me["id"], me["id"])).fetchall()
-    return {"instants": [dict(r) for r in rows]}
+        instants = []
+        for row in rows:
+            item = dict(row)
+            item["preview"] = _data_url(item.pop("image"), conn)
+            instants.append(item)
+    return {"instants": instants}
 
 
 @router.delete("/api/instants/{instant_id}")
