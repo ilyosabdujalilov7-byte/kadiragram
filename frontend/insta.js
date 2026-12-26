@@ -152,14 +152,14 @@
       const { instants, unavailable_count = 0 } = await call("/api/instants/mine");
       if (!instants.length && !unavailable_count) list.append(el("p", "insta-gallery-empty", "Oxirgi 24 soatda surat yo‘q."));
       instants.forEach((item) => {
-        const tile = button("insta-gallery-tile", "", () => showMoment(item));
+        let holdTimer, longPressed = false;
+        const tile = button("insta-gallery-tile", "", () => { if (!longPressed) showMoment(item); });
         const video = item.media.startsWith("data:video");
         const media = Object.assign(el(video ? "video" : "img", "insta-gallery-thumb"), { src: item.media, alt: "Moment" });
         if (video) Object.assign(media, { muted: true, playsInline: true, preload: "metadata" });
         tile.append(media);
         const reactions = item.reactions || [];
         if (reactions.length) tile.append(el("span", "insta-gallery-reaction-count", (reactions[reactions.length - 1].emoji || "❤️") + " " + reactions.length));
-        let holdTimer, longPressed = false;
         const showDelete = () => {
           longPressed = true;
           const menu = el("div", "insta-gallery-delete-pop");
