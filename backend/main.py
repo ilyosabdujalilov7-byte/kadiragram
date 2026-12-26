@@ -59,6 +59,7 @@ from .models import (
     LoginRequest,
     ProfileUpdateRequest,
 )
+from . import social
 from .seed import seed_if_empty, seed_reels_if_empty
 
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -194,12 +195,15 @@ async def lifespan(_: FastAPI):
             "UPDATE stories SET expires_at = ?",
             ("9999-12-31T23:59:59+00:00",),
         )
+    social.init()
     seed_if_empty()
     seed_reels_if_empty()
     yield
 
 
 app = FastAPI(title="Kadiragram API", version="2.0.0", lifespan=lifespan)
+
+app.include_router(social.router)
 
 app.add_middleware(
     CORSMiddleware,
