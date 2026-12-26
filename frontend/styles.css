@@ -7484,3 +7484,51 @@ body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes button
     font-size:13px;
   }
 }
+
+
+/* Give the live camera mode labels a clear, roomy column under the back arrow. */
+body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes {
+  top:calc(max(12px, env(safe-area-inset-top)) + 70px) !important;
+  left:max(14px, env(safe-area-inset-left)) !important;
+  width:min(48vw, 190px);
+  max-width:calc(100vw - 28px);
+  gap:14px !important;
+  align-items:stretch !important;
+}
+body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes button {
+  width:100%;
+  min-height:44px;
+  gap:12px;
+  padding:5px 8px;
+  white-space:normal;
+  line-height:1.3;
+  text-align:left;
+  overflow-wrap:anywhere;
+}
+body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes button span {
+  flex:0 0 30px;
+  width:30px;
+}
+@media (max-width:390px) {
+  body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes {
+    top:calc(max(10px, env(safe-area-inset-top)) + 68px) !important;
+    left:max(12px, env(safe-area-inset-left)) !important;
+    width:min(52vw, 178px);
+    gap:12px !important;
+  }
+  body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes button {
+    min-height:42px;
+    padding:5px 6px;
+    gap:10px;
+    font-size:13px;
+  }
+}
+@media (max-height:700px) and (max-width:600px) {
+  body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes {
+    top:calc(max(8px, env(safe-area-inset-top)) + 64px) !important;
+    gap:8px !important;
+  }
+  body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes button {
+    min-height:38px;
+  }
+}
