@@ -92,3 +92,16 @@
 .insta-sheet .call-tile video { max-width:none; max-height:none; border-radius:0; }
 .group-log .chat-audio-wave { display:flex; align-items:center; gap:2px; height:32px; min-width:150px; }
 .group-log .chat-wave-bar { display:block; flex:none; width:3px; height:var(--bar-height); border-radius:2px; background:currentColor; }
+
+
+/* Direct-message camera: still-photo snapshots alongside video. */
+#chat-camera-photo-preview { display:block; width:100%; height:100%; object-fit:contain; background:#08090d; }
+#chat-camera-photo-preview.hidden { display:none !important; }
+.chat-camera-snapshot-btn { display:grid; place-items:center; width:54px; height:54px; flex:0 0 54px; border:2px solid rgba(255,255,255,.9); border-radius:50%; background:rgba(255,255,255,.12); cursor:pointer; }
+.chat-camera-snapshot-btn span { display:block; width:38px; height:38px; border:3px solid #fff; border-radius:50%; background:transparent; }
+.chat-camera-snapshot-btn.hidden { display:none !important; }
+
+/* One scroll surface for group creation, notes/tabs and direct conversations. */
+#view-chat .chat-list-scroll { display:flex; flex:1 1 0; flex-direction:column; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
+#view-chat #group-area { flex:0 0 auto; max-height:none; overflow:visible; }
+#view-chat #chat-conversations-list { flex:0 0 auto; min-height:0; overflow:visible; }

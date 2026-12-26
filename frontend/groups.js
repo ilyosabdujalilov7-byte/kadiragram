@@ -264,8 +264,15 @@
   async function refresh() {
     const list = $("#chat-conversations-list");
     if (!list || $("#view-chat").classList.contains("hidden")) return;
+    let scroll = $("#chat-list-scroll");
+    if (!scroll) {
+      scroll = el("div", { id: "chat-list-scroll", className: "chat-list-scroll" });
+      list.before(scroll);
+      scroll.append(list);
+    }
     let area = $("#group-area");
-    if (!area) { area = el("div", { id: "group-area" }); list.before(area); }
+    if (!area) area = el("div", { id: "group-area" });
+    if (area.parentElement !== scroll) scroll.prepend(area);
     try {
       const { groups } = await json("/api/groups");
       const add = btn("", () => form(), "insta-snap group-add");
