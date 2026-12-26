@@ -27,6 +27,8 @@ def init():
         conn.execute("CREATE TABLE IF NOT EXISTS close_friends (owner_id INTEGER NOT NULL, friend_id INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(owner_id, friend_id), FOREIGN KEY(owner_id) REFERENCES users(id) ON DELETE CASCADE, FOREIGN KEY(friend_id) REFERENCES users(id) ON DELETE CASCADE)")
         try: conn.execute("ALTER TABLE notes ADD COLUMN close_friends_only INTEGER NOT NULL DEFAULT 0")
         except Exception: pass
+        try: conn.execute("ALTER TABLE stories ADD COLUMN close_friends_only INTEGER NOT NULL DEFAULT 0")
+        except Exception: pass
         conn.execute("CREATE TABLE IF NOT EXISTS instants (id TEXT PRIMARY KEY, sender_id INTEGER NOT NULL, "
                      "recipient_id INTEGER NOT NULL, image TEXT NOT NULL, caption TEXT, created_at TEXT NOT NULL)")
         # Kamera suratlari diskka bog'lanib qolmasin: rasmning o'zi bazada saqlanadi.
