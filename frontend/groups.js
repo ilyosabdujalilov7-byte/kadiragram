@@ -13,6 +13,13 @@
   const json = async (path, body) => (await request(path, body)).json();
   const formData = (fields) => { const f = new FormData(); Object.entries(fields).forEach(([k, v]) => v && f.append(k, v)); return f; };
 
+  function icon(name, label, onclick, className = "group-icon") {
+    const b = btn("", onclick, className);
+    b.innerHTML = window.kgIcon(name);
+    b.ariaLabel = b.title = label;
+    return b;
+  }
+
   function sheet(onClose) {
     const box = el("div", { className: "insta-sheet" });
     const close = () => { onClose?.(); box.remove(); };
@@ -68,7 +75,7 @@
       return file;
     };
     const gallery = picker(false), live = picker(true);
-    const mic = btn("🎤", async () => {
+    const mic = icon("mic", "Ovozli xabar", async () => {
       if (recorder?.state === "recording") return recorder.stop();
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -78,11 +85,11 @@
         recorder.ondataavailable = (e) => chunks.push(e.data);
         recorder.onstop = () => {
           stream.getTracks().forEach((t) => t.stop());
-          mic.textContent = "🎤";
+          mic.innerHTML = window.kgIcon("mic");
           send({ file: new File(chunks, "voice", { type: recorder.mimeType }) });
         };
         recorder.start();
-        mic.textContent = "⏹";
+        mic.innerHTML = window.kgIcon("stop");
       } catch (_) { status.textContent = "Mikrofonga ruxsat bering."; }
     });
 
@@ -113,10 +120,15 @@
     }
 
     const submit = async () => { const text = input.value.trim(); if (text && await send({ body: text })) input.value = ""; };
-    input.onkeydown = (e) => e.key === "Enter" && submit();
+    input.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") submit(); };
+    const vv = window.visualViewport;
+    // klaviatura ochilganda input uning ustida qoladi
+    const fit = () => { if (!box.isConnected) return vv.removeEventListener("resize", fit); Object.assign(box.style, { height: `${vv.height}px`, top: `${vv.offsetTop}px` }); log.scrollTop = log.scrollHeight; };
+    vv?.addEventListener("resize", fit);
     const title = btn("", () => { close(); form(group); }, "group-title");
-    title.append(user("strong", group.name), " ⚙");
-    box.append(title, log, status, el("div", { className: "group-bar" }, btn("🖼", () => gallery.click()), btn("📷", () => live.click()), mic, input, btn("➤", submit), gallery, live));
+    title.append(user("strong", group.name), " ");
+    title.insertAdjacentHTML("beforeend", window.kgIcon("edit"));
+    box.append(title, log, status, el("div", { className: "group-bar" }, input, icon("send", "Yuborish", submit), icon("image", "Rasm yoki video", () => gallery.click()), icon("camera", "Suratga olish", () => live.click()), mic, gallery, live));
     poll();
   }
 
@@ -127,7 +139,10 @@
     if (!area) { area = el("div", { id: "group-area" }); list.before(area); }
     try {
       const { groups } = await json("/api/groups");
-      area.replaceChildren(btn("👥 Guruh yaratish", () => form()), ...groups.map((g) => {
+      const add = btn("", () => form(), "insta-snap group-add");
+      add.innerHTML = window.kgIcon("users");
+      add.append(el("span", { textContent: "Guruh yaratish" }));
+      area.replaceChildren(add, ...groups.map((g) => {
         const row = btn("", () => chat(g), "group-row");
         row.append(el("img", { src: g.avatar || "favicon.svg", alt: "" }), user("span", g.name));
         return row;

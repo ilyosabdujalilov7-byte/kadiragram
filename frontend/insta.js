@@ -1,4 +1,15 @@
 (() => {
+  const paths = {
+    send: '<path d="M21 3 10 14M21 3l-7 18-4-7-7-4Z"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
+    camera: '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
+    mic: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    flip: '<path d="M20 11a8 8 0 0 0-14-5L4 8m0-5v5h5M4 13a8 8 0 0 0 14 5l2-2m0 5v-5h-5"/>',
+    users: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 15a6 6 0 0 1 4 6"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16ZM13 7l4 4"/>',
+  };
+  window.kgIcon = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
   const $ = (s) => document.querySelector(s);
   const base = ["5500", "5501"].includes(location.port) ? "https://kadiragram.onrender.com" : "";
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || "", textContent: text || "" });
@@ -73,7 +84,9 @@
     const stage = el("div", "insta-center");
     const tools = el("div", "insta-tools");
     const open = (fn) => () => { close(); fn(); };
-    const gallery = button("", "🖼", open(mine)), cam = button("", "📷", open(camera));
+    const gallery = button("", "", open(mine)), cam = button("", "", open(camera));
+    gallery.innerHTML = kgIcon("image");
+    cam.innerHTML = kgIcon("camera");
     gallery.ariaLabel = "Mening suratlarim";
     cam.ariaLabel = "Suratga olish";
     tools.append(gallery, cam);
@@ -107,6 +120,17 @@
     let stream, recorder, timer, limit, facing = "user", closed = false, pressed = false;
     const stop = () => stream?.getTracks().forEach((t) => t.stop());
     const { box, close } = sheet(() => {
+  const paths = {
+    send: '<path d="M21 3 10 14M21 3l-7 18-4-7-7-4Z"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
+    camera: '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
+    mic: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    flip: '<path d="M20 11a8 8 0 0 0-14-5L4 8m0-5v5h5M4 13a8 8 0 0 0 14 5l2-2m0 5v-5h-5"/>',
+    users: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 15a6 6 0 0 1 4 6"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16ZM13 7l4 4"/>',
+  };
+  window.kgIcon = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
       closed = true;
       clearTimeout(timer); clearTimeout(limit);
       if (recorder?.state === "recording") { recorder.onstop = null; recorder.stop(); }
@@ -172,7 +196,8 @@
     };
     shoot.onpointercancel = () => { pressed = false; clearTimeout(timer); timer = null; finish(); };
     shoot.oncontextmenu = (e) => e.preventDefault();
-    const flip = button("insta-flip", "🔄", () => { facing = facing === "user" ? "environment" : "user"; start(); });
+    const flip = button("insta-flip", "", () => { facing = facing === "user" ? "environment" : "user"; start(); });
+    flip.innerHTML = kgIcon("flip");
     flip.ariaLabel = "Old yoki orqa kamera";
     const controls = el("div", "insta-controls");
     controls.append(shoot, flip);
@@ -187,7 +212,9 @@
     if (!pile) { pile = button("", "", null); pile.id = "insta-stack"; pile.ariaLabel = "Momental suratlar"; side.append(pile); }
     pile.onclick = () => viewer([...instants]);
     const cards = instants.slice(0, 3).map((i) => Object.assign(el("img"), { src: avatar(i.avatar_url), alt: "" }));
-    pile.replaceChildren(...(cards.length ? cards : [el("span", "", "📷")]));
+    const empty = el("span");
+    empty.innerHTML = kgIcon("camera");
+    pile.replaceChildren(...(cards.length ? cards : [empty]));
   }
 
   async function refresh() {
