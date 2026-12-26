@@ -588,20 +588,32 @@
   }
 
   function showApp() {
-    $("#auth-view")?.classList.add("hidden");
-    $("#app-view")?.classList.remove("hidden");
-    syncMyAvatars();
-    updateNotifBadge();
-    updateMessagesBadge();
-    loadChatConversations();
-    connectWs();
+    // Reveal the authenticated shell first. A failure in any secondary widget
+    // must never leave the user stuck on the login form.
+    const authView = $("#auth-view");
+    const appView = $("#app-view");
+    authView?.classList.add("hidden");
+    appView?.classList.remove("hidden");
+    try { syncMyAvatars(); } catch (error) { console.error("[Kadiragram] Avatar sync failed:", error); }
+    try { updateNotifBadge(); } catch (error) { console.error("[Kadiragram] Notification badge failed:", error); }
+    try { updateMessagesBadge(); } catch (error) { console.error("[Kadiragram] Message badge failed:", error); }
+    try { loadChatConversations(); } catch (error) { console.error("[Kadiragram] Chat list failed:", error); }
+    try { connectWs(); } catch (error) { console.error("[Kadiragram] WebSocket startup failed:", error); }
     const params = new URLSearchParams(location.search);
     const sharedProfile = params.get("profile");
     const sharedPostId = Number(params.get("post"));
     const sharedReelId = Number(params.get("reel"));
-    if (sharedReelId) navigate("reels", sharedReelId);
-    else navigate(sharedProfile ? "profile" : "home", sharedProfile);
-    if (sharedPostId) setTimeout(() => openPostModal(sharedPostId), 300);
+    try {
+      if (sharedReelId) navigate("reels", sharedReelId);
+      else navigate(sharedProfile ? "profile" : "home", sharedProfile);
+    } catch (error) {
+      console.error("[Kadiragram] Initial page navigation failed:", error);
+      // Always provide a usable home screen even if a page-specific loader fails.
+      $(".page-view").forEach((el) => el.classList.add("hidden"));
+      $("#view-home")?.classList.remove("hidden");
+      $("#app-view")?.classList.remove("hidden");
+    }
+    if (sharedPostId) setTimeout(() => { try { openPostModal(sharedPostId); } catch (error) { console.error(error); } }, 300);
   }
 
   // Login credentials were already verified by POST /api/auth/login.
