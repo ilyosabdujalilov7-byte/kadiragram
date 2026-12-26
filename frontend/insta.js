@@ -21,15 +21,37 @@
     return { box, close };
   }
 
-  function editNote(current) {
-    const { box, close } = sheet();
-    const input = Object.assign(el("input"), { maxLength: 60, value: current, placeholder: "Fikringizni yozing..." });
+  function editNote(current, src) {
+    const vv = window.visualViewport;
+    let box;
+    // tugmalar klaviatura ustida qolishi uchun
+    const fit = () => { if (vv) Object.assign(box.style, { height: `${vv.height}px`, top: `${vv.offsetTop}px` }); };
+    const opened = sheet(() => vv?.removeEventListener("resize", fit));
+    box = opened.box;
+    box.classList.add("insta-editor");
+    const close = opened.close;
+    const x = box.querySelector(".insta-close");
+    x.textContent = "✕";
+    x.ariaLabel = "Yopish";
+
+    const input = Object.assign(el("textarea"), { maxLength: 60, rows: 2, value: current, placeholder: "Zametka qoldiring..." });
     const error = el("p");
-    box.append(input, el("p", "", "Faqat o‘zaro obunachilar 24 soat davomida ko‘radi."),
-      button("insta-main", "Ulashish", async () => {
-        try { await call("/api/notes", { method: "PUT", body: JSON.stringify({ body: input.value }) }); close(); refresh(); }
-        catch (e) { error.textContent = e.message; }
-      }), error);
+    const share = button("insta-share", "Ulashish", async () => {
+      share.disabled = true;
+      try { await call("/api/notes", { method: "PUT", body: JSON.stringify({ body: input.value }) }); close(); refresh(); }
+      catch (e) { error.textContent = e.message; share.disabled = false; }
+    });
+    // bo‘sh matn faqat eski zametkani o‘chirish uchun yuboriladi
+    input.oninput = () => { share.disabled = !input.value.trim() && !current; };
+    input.oninput();
+
+    const person = el("div", "insta-person");
+    person.append(input, Object.assign(el("img"), { src, alt: "" }));
+    const footer = el("div", "insta-footer");
+    footer.append(el("span", "", "Do‘stlar bilan ulashish"), share);
+    box.append(person, error, footer);
+    vv?.addEventListener("resize", fit);
+    fit();
     input.focus();
   }
 
@@ -81,7 +103,7 @@
       notes.sort((a, b) => (b.id === me) - (a.id === me));
       row.replaceChildren(...notes.map((n) => {
         const mine = n.id === me;
-        const item = button("insta-note", "", () => mine && editNote(n.body || ""));
+        const item = button("insta-note", "", () => mine && editNote(n.body || "", item.querySelector("img").src));
         const src = n.avatar_url?.startsWith("/") ? base + n.avatar_url : n.avatar_url || "favicon.svg";
         const bubble = el("span", "insta-bubble", n.body || "Zametka...");
         const name = el("small", "", mine ? "Sizning zametkangiz" : n.username);

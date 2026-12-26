@@ -22,3 +22,12 @@
   #profile-tabs { display:flex; }
   #profile-tabs .profile-tab { flex:1; justify-content:center; font-size:24px; }
 }
+
+.insta-sheet.insta-editor { bottom:auto; height:100dvh; justify-content:space-between; }
+.insta-editor .insta-close { font-size:28px; }
+.insta-person { margin:auto 0; display:flex; flex-direction:column; align-items:center; }
+.insta-sheet .insta-person textarea { width:170px; resize:none; text-align:center; font-size:18px; padding:14px; border:0; border-radius:22px; background:var(--surface-soft); color:var(--text); margin-bottom:-14px; position:relative; }
+.insta-sheet .insta-person img { width:150px; height:150px; border-radius:50%; object-fit:cover; }
+.insta-footer { width:100%; display:flex; justify-content:space-between; align-items:center; gap:12px; font-weight:600; }
+.insta-share { border:0; border-radius:999px; padding:14px 26px; background:#4f5bff; color:#fff; font-weight:600; }
+.insta-share:disabled { opacity:.45; }
