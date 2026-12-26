@@ -7133,3 +7133,137 @@ button.icon-btn:active,
   left:14px; right:74px; top:-6px; height:9px;
 }
 .seasonal-snow-host.chat-form > .seasonal-snow-cap.is-rolling { left:35%; right:auto; top:-6px; }
+
+/* Settings account identity and linked-account rows: resilient email wrapping. */
+#view-settings .settings-account-meta {
+  width:100%;
+  min-width:0;
+  align-items:flex-start;
+  gap:5px;
+  padding:2px 0 12px;
+}
+#view-settings #settings-username {
+  max-width:100%;
+  font-size:1rem;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+#view-settings #settings-email {
+  display:block;
+  max-width:100%;
+  color:var(--text-muted);
+  font-size:.82rem;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+}
+#linked-accounts-list > .linked-account-row {
+  border-color:var(--border) !important;
+  background:var(--surface-soft) !important;
+  color:var(--text);
+  box-shadow:none;
+}
+#linked-accounts-list .linked-account-info small {
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+  text-overflow:clip;
+}
+#linked-accounts-list .linked-account-actions .btn {
+  min-width:0;
+  padding-inline:clamp(7px,2.5vw,12px) !important;
+}
+#link-account-form { min-width:0; }
+#link-account-form input { min-width:0; max-width:100%; }
+
+@media (max-width:420px) {
+  #view-settings .settings-container { width:calc(100% - 20px); padding-left:0; padding-right:0; }
+  #view-settings .settings-card { min-width:0; padding:13px; }
+  #linked-accounts-list > .linked-account-row {
+    flex-direction:column !important;
+    align-items:stretch !important;
+    gap:10px !important;
+    padding:12px !important;
+  }
+  #linked-accounts-list .linked-account-info { width:100%; flex:1 1 auto !important; }
+  #linked-accounts-list .linked-account-info small { font-size:.78rem; }
+  #linked-accounts-list .linked-account-actions {
+    display:grid !important;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    width:100%;
+    gap:8px;
+  }
+  #linked-accounts-list .linked-account-actions .btn {
+    width:100%;
+    min-height:40px;
+    min-width:0;
+    padding:8px 6px !important;
+    font-size:.8rem;
+  }
+}
+
+/* Story live-effects camera: persistent back arrow and safe-area-aware layout. */
+#camera-capture-panel.is-live {
+  left:0;
+  right:0;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  min-height:100svh;
+  height:100dvh;
+  box-sizing:border-box;
+}
+.camera-studio-header {
+  top:max(10px,env(safe-area-inset-top));
+  left:max(12px,env(safe-area-inset-left));
+  right:max(12px,env(safe-area-inset-right));
+  z-index:20;
+  min-height:46px;
+  pointer-events:none;
+}
+.camera-studio-header > button { pointer-events:auto; }
+.camera-top-btn.camera-back-btn {
+  display:grid !important;
+  flex:0 0 44px;
+  width:44px;
+  height:44px;
+  min-width:44px;
+  padding:0;
+  visibility:visible !important;
+  opacity:1 !important;
+  position:relative;
+  z-index:21;
+}
+.camera-top-btn.camera-back-btn svg { display:block; width:24px; height:24px; }
+#camera-flash-btn { flex:0 0 44px; }
+#camera-capture-panel.is-live .camera-live-preview { z-index:0; }
+#camera-capture-panel.is-live .camera-face-overlay { z-index:2; }
+#camera-capture-panel.is-live .camera-sticker-overlay { z-index:3; }
+#camera-capture-panel.is-live .camera-studio-header { z-index:20; }
+
+@media (max-width:390px) {
+  #camera-capture-panel.is-live .camera-studio-header {
+    left:max(9px,env(safe-area-inset-left));
+    right:max(9px,env(safe-area-inset-right));
+  }
+  #camera-capture-panel.is-live .camera-studio-bottom { padding-left:7px; padding-right:7px; }
+  #camera-capture-panel.is-live .camera-shutter-row {
+    grid-template-columns:32px 58px minmax(0,1fr) 34px;
+    gap:5px;
+    min-height:76px;
+    padding:7px 6px;
+  }
+  #camera-capture-panel.is-live .camera-gallery-btn { width:32px; height:32px; font-size:19px; }
+  #camera-capture-panel.is-live .camera-record-btn { width:56px; height:56px; }
+  #camera-capture-panel.is-live .camera-record-btn span { width:44px; height:44px; }
+  #camera-capture-panel.is-live .camera-effect-option { flex:0 0 43px; min-width:0; font-size:8px; }
+  #camera-capture-panel.is-live .camera-effect-icon { width:34px; height:34px; font-size:18px; }
+  #camera-capture-panel.is-live .camera-bottom-switch-btn { width:32px; height:32px; }
+}
+@media (max-height:700px) and (max-width:600px) {
+  #camera-capture-panel.is-live .camera-side-modes { top:30%; gap:7px; }
+  #camera-capture-panel.is-live .camera-side-modes button { font-size:8px; }
+  #camera-capture-panel.is-live .camera-side-modes button span { font-size:20px; }
+  #camera-capture-panel.is-live #camera-effect-strip { height:66px; }
+  #camera-capture-panel.is-live .camera-studio-bottom { bottom:max(8px,env(safe-area-inset-bottom)); }
+}
