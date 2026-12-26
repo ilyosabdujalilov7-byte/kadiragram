@@ -1817,7 +1817,7 @@
     (data.users || []).forEach(user => {
       const label = document.createElement("label");
       label.style.cssText = "display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--border)";
-      const cb = document.createElement("input"); cb.type = "checkbox"; cb.value = user.id; cb.checked = selected.has(Number(user.id));
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "kg-close-friends-checkbox"; cb.value = user.id; cb.checked = selected.has(Number(user.id));
       const img = document.createElement("img"); img.src = avatarUrl(user); img.style.cssText = "width:34px;height:34px;border-radius:50%;object-fit:cover";
       const name = document.createElement("span"); name.textContent = "@" + user.username;
       label.append(cb, img, name); panel.append(label);
