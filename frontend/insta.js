@@ -145,33 +145,53 @@
 
   async function mine() {
     const { box } = sheet();
-    const list = el("div", "insta-list");
-    box.append(el("strong", "", "Mening suratlarim"), list);
+    const heading = el("strong", "insta-gallery-heading", "Mening momentlarim");
+    const list = el("div", "insta-gallery-grid");
+    box.append(heading, list);
     try {
       const { instants, unavailable_count = 0 } = await call("/api/instants/mine");
-      list.append(...instants.map((i) => {
-        const item = el("div", "insta-own-moment");
-        const content = card(i, "", true);
-        const remove = button("insta-moment-delete", "O‘chirish", async () => {
-          if (!confirm("Bu moment butunlay o‘chirilsinmi?")) return;
-          remove.disabled = true;
-          try { await call("/api/instants/" + i.id, { method: "DELETE" }); item.remove(); }
-          catch (e) { remove.disabled = false; alert(e.message); }
-        });
-        remove.hidden = true;
-        let hold;
-        const reveal = () => { clearTimeout(hold); remove.hidden = false; };
-        content.addEventListener("pointerdown", () => { hold = setTimeout(reveal, 550); });
-        ["pointerup", "pointerleave", "pointercancel"].forEach((event) => content.addEventListener(event, () => clearTimeout(hold)));
-        content.addEventListener("contextmenu", (event) => { event.preventDefault(); reveal(); });
-        item.append(content, remove);
-        return item;
-      }));
-      if (!instants.length && !unavailable_count) list.append(el("p", "", "Oxirgi 24 soatda surat yo‘q."));
-      if (unavailable_count) list.append(el("p", "", `${unavailable_count} ta eski surat fayli serverda topilmadi. Yangi olingan suratlar endi bazada saqlanadi.`));
-    } catch (e) { list.append(el("p", "", e.message)); }
-  }
+      if (!instants.length && !unavailable_count) list.append(el("p", "insta-gallery-empty", "Oxirgi 24 soatda surat yo‘q."));
+      instants.forEach((item) => {
+        const tile = button("insta-gallery-tile", "", () => showMoment(item));
+        const video = item.media.startsWith("data:video");
+        const media = Object.assign(el(video ? "video" : "img", "insta-gallery-thumb"), { src: item.media, alt: "Moment" });
+        if (video) Object.assign(media, { muted: true, playsInline: true, preload: "metadata" });
+        tile.append(media);
+        const reactions = item.reactions || [];
+        if (reactions.length) tile.append(el("span", "insta-gallery-reaction-count", (reactions[reactions.length - 1].emoji || "❤️") + " " + reactions.length));
+        let holdTimer, longPressed = false;
+        const showDelete = () => {
+          longPressed = true;
+          const menu = el("div", "insta-gallery-delete-pop");
+          const del = button("insta-gallery-delete-btn", "O‘chirish", async (event) => {
+            event.stopPropagation();
+            if (!confirm("Bu moment butunlay o‘chirilsinmi?")) return;
+            del.disabled = true;
+            try { await call("/api/instants/" + item.id, { method: "DELETE" }); tile.remove(); menu.remove(); }
+            catch (e) { del.disabled = false; alert(e.message); }
+          });
+          menu.append(del, button("", "Bekor qilish", () => menu.remove()));
+          tile.append(menu);
+        };
+        tile.addEventListener("pointerdown", () => { longPressed = false; holdTimer = setTimeout(showDelete, 600); });
+        ["pointerup", "pointerleave", "pointercancel"].forEach((event) => tile.addEventListener(event, () => clearTimeout(holdTimer)));
+        tile.addEventListener("contextmenu", (event) => { event.preventDefault(); showDelete(); });
+        tile.addEventListener("click", (event) => { if (longPressed) { event.preventDefault(); event.stopPropagation(); } });
+        list.append(tile);
+      });
+      if (unavailable_count) list.append(el("p", "insta-gallery-empty", `${unavailable_count} ta eski surat fayli serverda topilmadi.`));
 
+      function showMoment(item) {
+        heading.textContent = "Moment";
+        list.className = "insta-moment-detail-list";
+        const back = button("insta-gallery-back", "‹  Orqaga", () => { heading.textContent = "Mening momentlarim"; list.className = "insta-gallery-grid"; list.replaceChildren(...Array.from(list._tiles || [])); });
+        const detail = card(item, "", true);
+        detail.classList.add("insta-moment-detail");
+        list._tiles = Array.from(list.children);
+        list.replaceChildren(back, detail);
+      }
+    } catch (e) { list.append(el("p", "insta-gallery-empty", e.message)); }
+  }
   async function camera() {
     let stream, recorder, timer, limit, facing = "user", closed = false, pressed = false;
     const stop = () => stream?.getTracks().forEach((t) => t.stop());
