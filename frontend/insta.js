@@ -292,7 +292,7 @@
     let pile = $("#insta-stack");
     if (!pile) { pile = button("", "", null); pile.id = "insta-stack"; pile.ariaLabel = "Momental suratlar"; side.append(pile); }
     pile.onclick = () => viewer([...instants]);
-    const cards = instants.slice(0, 3).map((i) => Object.assign(el("img"), { src: avatar(i.avatar_url), alt: "" }));
+    const cards = instants.slice(0, 3).filter((i) => i.preview).map((i) => Object.assign(el("img"), { src: i.preview, alt: "Moment rasmi" }));
     const empty = el("span");
     empty.innerHTML = kgIcon("camera");
     pile.replaceChildren(...(cards.length ? cards : [empty]));
