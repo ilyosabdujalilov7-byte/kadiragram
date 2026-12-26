@@ -1,5 +1,5 @@
 """Guruh chatlari: faqat a'zolar o'qiydi va yozadi."""
-import base64, io, uuid
+import base64, io, json, time, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -19,10 +19,18 @@ MUTUAL = ("SELECT u.id, u.username FROM users u JOIN follows f ON f.following_id
 
 def init():
     with get_db() as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS group_admins (group_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS group_call (group_id TEXT NOT NULL, user_id INTEGER NOT NULL, session TEXT NOT NULL, seen DOUBLE PRECISION NOT NULL, PRIMARY KEY (group_id, user_id))")
+        conn.execute("CREATE TABLE IF NOT EXISTS group_signals (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, sender_id INTEGER NOT NULL, recipient_id INTEGER NOT NULL, data TEXT NOT NULL)")
         conn.execute("CREATE TABLE IF NOT EXISTS chat_groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT, created_at TEXT NOT NULL)")
         conn.execute("CREATE TABLE IF NOT EXISTS group_members (group_id TEXT NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (group_id, user_id))")
         conn.execute("CREATE TABLE IF NOT EXISTS group_messages (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, sender_id INTEGER NOT NULL, "
                      "body TEXT, media TEXT, mime TEXT, created_at TEXT NOT NULL)")
+
+
+def _admin(conn, group_id):
+    row = conn.execute("SELECT user_id FROM group_admins WHERE group_id = ?", (group_id,)).fetchone()
+    return row["user_id"] if row else None
 
 
 def _now():
@@ -68,6 +76,7 @@ def create(name: str = Form(...), members: str = Form(...), avatar: UploadFile =
             raise HTTPException(400, "Nom yozing va kamida bitta do'st tanlang.")
         group_id = uuid.uuid4().hex
         conn.execute("INSERT INTO chat_groups VALUES (?, ?, ?, ?)", (group_id, name, _avatar(avatar) if avatar else "", _now()))
+        conn.execute("INSERT INTO group_admins VALUES (?, ?)", (group_id, me["id"]))
         for user_id in chosen | {me["id"]}:
             conn.execute("INSERT INTO group_members VALUES (?, ?)", (group_id, user_id))
     return {"id": group_id}
@@ -97,7 +106,9 @@ def messages(group_id: str, me: dict = Depends(get_current_user)):
         _member(conn, group_id, me["id"])
         rows = conn.execute("SELECT g.id, g.sender_id, u.username, g.body, g.mime FROM group_messages g JOIN users u ON u.id = g.sender_id "
                             "WHERE g.group_id = ? ORDER BY g.created_at DESC LIMIT 100", (group_id,)).fetchall()
-    return {"me": me["id"], "messages": [dict(r) for r in rows][::-1]}
+        admin = _admin(conn, group_id)
+        live = conn.execute("SELECT COUNT(*) FROM group_call WHERE group_id = ? AND seen > ?", (group_id, time.time() - 10)).fetchone()[0]
+    return {"me": me["id"], "admin": admin, "live": live, "messages": [dict(r) for r in rows][::-1]}
 
 
 @router.post("/api/groups/{group_id}/messages")
@@ -120,6 +131,74 @@ def send(group_id: str, body: str = Form(""), file: UploadFile = File(None), me:
         conn.execute("INSERT INTO group_messages VALUES (?, ?, ?, ?, ?, ?, ?)",
                      (uuid.uuid4().hex, group_id, me["id"], body, media, mime, _now()))
     return {"ok": True}
+
+
+@router.post("/api/group-messages/{message_id}/delete")
+def delete_message(message_id: str, me: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        row = conn.execute("SELECT group_id, sender_id, media FROM group_messages WHERE id = ?", (message_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Xabar topilmadi.")
+        _member(conn, row["group_id"], me["id"])
+        if me["id"] not in (row["sender_id"], _admin(conn, row["group_id"])):
+            raise HTTPException(403, "Faqat o'z xabaringizni o'chira olasiz.")
+        conn.execute("DELETE FROM group_messages WHERE id = ?", (message_id,))
+    if row["media"]:
+        (UPLOADS_DIR / "groups" / row["media"]).unlink(missing_ok=True)
+    return {"ok": True}
+
+
+@router.get("/api/groups/{group_id}/members")
+def members(group_id: str, me: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        _member(conn, group_id, me["id"])
+        rows = conn.execute("SELECT u.id, u.username FROM users u JOIN group_members m ON m.user_id = u.id WHERE m.group_id = ?", (group_id,)).fetchall()
+        admin = _admin(conn, group_id)
+    return {"me": me["id"], "admin": admin, "members": [dict(r) for r in rows]}
+
+
+@router.post("/api/groups/{group_id}/remove/{user_id}")
+def remove(group_id: str, user_id: int, me: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        _member(conn, group_id, me["id"])
+        if _admin(conn, group_id) != me["id"] or user_id == me["id"]:
+            raise HTTPException(403, "Faqat admin boshqalarni chiqara oladi.")
+        conn.execute("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", (group_id, user_id))
+        conn.execute("DELETE FROM group_call WHERE group_id = ? AND user_id = ?", (group_id, user_id))
+    return {"ok": True}
+
+
+@router.post("/api/groups/{group_id}/call")
+def call(group_id: str, session: str = Form(...), signals: str = Form("[]"), leave: str = Form(""), me: dict = Depends(get_current_user)):
+    where, key = "group_id = ? AND user_id = ?", (group_id, me["id"])
+    with get_db() as conn:
+        _member(conn, group_id, me["id"])
+        conn.execute("DELETE FROM group_call WHERE seen <= ?", (time.time() - 10,))
+        mine = conn.execute(f"SELECT session FROM group_call WHERE {where}", key).fetchone()
+        if leave:
+            conn.execute(f"DELETE FROM group_call WHERE {where}", key)
+            return {"ok": True}
+        if not mine or mine["session"] != session:
+            others = conn.execute("SELECT COUNT(*) FROM group_call WHERE group_id = ? AND user_id <> ?", key).fetchone()[0]
+            if others >= 6:
+                raise HTTPException(400, "Qo'ng'iroq to'la (6 kishi).")
+            if not others:
+                conn.execute("INSERT INTO group_messages VALUES (?, ?, ?, ?, '', '', ?)",
+                             (uuid.uuid4().hex, group_id, me["id"], "Video qo'ng'iroq boshlandi", _now()))
+            conn.execute(f"DELETE FROM group_call WHERE {where}", key)
+            conn.execute("DELETE FROM group_signals WHERE group_id = ? AND recipient_id = ?", key)
+            conn.execute("INSERT INTO group_call VALUES (?, ?, ?, ?)", (group_id, me["id"], session, time.time()))
+        conn.execute(f"UPDATE group_call SET seen = ? WHERE {where}", (time.time(), *key))
+        for item in json.loads(signals)[:12]:
+            conn.execute("INSERT INTO group_signals VALUES (?, ?, ?, ?, ?)",
+                         (uuid.uuid4().hex, group_id, me["id"], int(item["to"]), json.dumps(item["data"])[:60000]))
+        peers = conn.execute("SELECT c.user_id AS id, c.session, u.username FROM group_call c JOIN users u ON u.id = c.user_id "
+                             "WHERE c.group_id = ? AND c.user_id <> ?", key).fetchall()
+        inbox = conn.execute("SELECT id, sender_id, data FROM group_signals WHERE group_id = ? AND recipient_id = ?", key).fetchall()
+        for row in inbox:
+            conn.execute("DELETE FROM group_signals WHERE id = ?", (row["id"],))
+    return {"me": me["id"], "peers": [dict(r) for r in peers],
+            "signals": [{"from": r["sender_id"], "data": json.loads(r["data"])} for r in inbox]}
 
 
 @router.get("/api/group-media/{message_id}")
