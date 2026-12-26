@@ -107,9 +107,18 @@ def messages(group_id: str, me: dict = Depends(get_current_user)):
         _member(conn, group_id, me["id"])
         rows = conn.execute("SELECT g.id, g.sender_id, u.username, g.body, g.mime FROM group_messages g JOIN users u ON u.id = g.sender_id "
                             "WHERE g.group_id = ? ORDER BY g.created_at DESC LIMIT 100", (group_id,)).fetchall()
+        messages = [dict(r) for r in rows][::-1]
+        for item in messages:
+            item["reactions"] = [dict(r) for r in conn.execute(
+                "SELECT r.emoji, r.user_id, u.username FROM group_message_reactions r "
+                "JOIN users u ON u.id = r.user_id WHERE r.message_id = ? ORDER BY r.created_at",
+                (item["id"],)).fetchall()]
+            mine = conn.execute("SELECT emoji FROM group_message_reactions WHERE message_id = ? AND user_id = ?",
+                                (item["id"], me["id"])).fetchone()
+            item["my_reaction"] = mine["emoji"] if mine else None
         admin = _admin(conn, group_id)
         live = conn.execute("SELECT COUNT(*) FROM group_call WHERE group_id = ? AND seen > ?", (group_id, time.time() - 10)).fetchone()[0]
-    return {"me": me["id"], "admin": admin, "live": live, "messages": [dict(r) for r in rows][::-1]}
+    return {"me": me["id"], "admin": admin, "live": live, "messages": messages}
 
 
 @router.post("/api/groups/{group_id}/messages")
