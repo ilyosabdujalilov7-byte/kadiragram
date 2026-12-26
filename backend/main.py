@@ -1381,6 +1381,7 @@ async def create_post(
     caption: str = Form(default=""),
     location: str = Form(default=""),
     filter_name: str = Form(default="normal"),
+    close_friends_only: bool = Form(default=False),
     current_user: dict = Depends(get_current_user),
 ):
     content_type = (file.content_type or "").lower()
@@ -1487,9 +1488,13 @@ async def create_story(
     allowed_filters = {"normal", "warm", "cool", "vintage", "bw", "vivid", "fade", "dramatic"}
     clean_filter = filter_name if filter_name in allowed_filters else "normal"
     with get_db() as conn:
+        try:
+            conn.execute("ALTER TABLE stories ADD COLUMN close_friends_only INTEGER NOT NULL DEFAULT 0")
+        except Exception:
+            pass
         cursor = conn.execute(
-            "INSERT INTO stories (user_id, image_url, caption, filter_name, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (current_user["id"], media_url, caption.strip()[:500], clean_filter, now.isoformat(), expires_at),
+            "INSERT INTO stories (user_id, image_url, caption, filter_name, created_at, expires_at, close_friends_only) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (current_user["id"], media_url, caption.strip()[:500], clean_filter, now.isoformat(), expires_at, int(close_friends_only)),
         )
         story_id = cursor.lastrowid
         mention_targets = await _deliver_mention_messages(conn, caption, current_user, "story", story_id, media_url)
@@ -1520,6 +1525,9 @@ def list_stories(current_user: dict = Depends(get_current_user)):
                   SELECT 1 FROM follows f
                   WHERE f.follower_id = ? AND f.following_id = s.user_id
               ))
+              AND (COALESCE(s.close_friends_only, 0) = 0 OR s.user_id = ? OR EXISTS (
+                  SELECT 1 FROM close_friends cf WHERE cf.owner_id = s.user_id AND cf.friend_id = ?
+              ))
               AND NOT EXISTS (
                   SELECT 1 FROM blocked_users b
                   WHERE (b.blocker_id = ? AND b.blocked_id = s.user_id)
@@ -1527,7 +1535,7 @@ def list_stories(current_user: dict = Depends(get_current_user)):
               )
             ORDER BY s.created_at ASC
             """,
-            (me, me, now, me, me, me, me),
+            (me, me, now, me, me, me, me, me, me),
         ).fetchall()
 
         groups_by_user = {}
