@@ -2782,7 +2782,7 @@
               if (host.isConnected && [11, 0, 1].includes(new Date().getMonth())) {
                 window.setTimeout(() => attach(host), 900);
               }
-            }, 2900);
+            }, 3500);
           } else {
             cap.style.removeProperty("--snow-push-x");
           }
