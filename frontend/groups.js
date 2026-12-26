@@ -215,31 +215,78 @@
     }
 
     const rows = new Map();
+    const groupQuickReactions = ["❤️", "😂", "😮", "😢", "🔥", "👍"];
+    let holdTimer = null;
+    function showGroupMessageFocus(m, row, mine, admin) {
+      document.querySelector(".group-focus-layer")?.remove();
+      const layer = el("div", { className: "group-focus-layer" });
+      const card = el("div", { className: "group-focus-card" });
+      const bubble = row.querySelector(".chat-message-bubble").cloneNode(true);
+      bubble.classList.add("group-focus-bubble");
+      card.append(bubble);
+      const reactions = el("div", { className: "group-focus-reactions" });
+      groupQuickReactions.forEach((emoji) => {
+        const b = btn(emoji, async () => {
+          try {
+            const result = await json(`/api/group-messages/${m.id}/reaction`, formData({ emoji }));
+            renderGroupReactions(row, result.reactions, result.my_reaction);
+            layer.remove();
+          } catch (e) { status.textContent = e.message; }
+        }, "group-reaction-choice");
+        reactions.append(b);
+      });
+      card.append(reactions);
+      const actions = el("div", { className: "group-focus-actions" });
+      if (mine && !m.mime && m.body) actions.append(btn("Tahrirlash", async () => {
+        const next = prompt("Xabarni tahrirlash:", m.body);
+        if (next === null || !next.trim() || next.trim() === m.body) return layer.remove();
+        try { await json(`/api/group-messages/${m.id}/edit`, formData({ body: next.trim() })); layer.remove(); await load(); }
+        catch (e) { status.textContent = e.message; }
+      }));
+      if (mine || admin) actions.append(btn("O‘chirish", async () => {
+        if (!confirm("Bu xabar o‘chirilsinmi?")) return;
+        try { await json(`/api/group-messages/${m.id}/delete`, new FormData()); layer.remove(); await load(); }
+        catch (e) { status.textContent = e.message; }
+      }, "group-focus-delete"));
+      actions.append(btn("Yopish", () => layer.remove()));
+      card.append(actions);
+      layer.append(card);
+      layer.addEventListener("click", (e) => { if (e.target === layer) layer.remove(); });
+      document.body.append(layer);
+    }
+    function renderGroupReactions(row, reactions = [], mine = null) {
+      let strip = row.querySelector(".group-reaction-strip");
+      if (!strip) { strip = el("div", { className: "group-reaction-strip" }); row.append(strip); }
+      strip.replaceChildren(...reactions.map((r) => el("span", { className: r.emoji === mine ? "mine-reaction" : "", textContent: r.emoji + " " + r.username })));
+    }
     async function load() {
       const data = await json(`/api/groups/${group.id}/messages`);
       const ids = new Set(data.messages.map((m) => m.id));
       rows.forEach((row, id) => { if (!ids.has(id)) { row.remove(); rows.delete(id); seen.delete(id); } });
       join.hidden = !data.live;
-      data.messages.filter((m) => !seen.has(m.id)).forEach((m) => {
-        seen.add(m.id);
+      data.messages.forEach((m) => {
         const mine = m.sender_id === data.me;
+        let row = rows.get(m.id);
+        if (row) { renderGroupReactions(row, m.reactions || [], m.my_reaction); return; }
+        seen.add(m.id);
         const bubble = el("div", { className: "chat-message-bubble" });
         if (!mine) bubble.append(user("small", m.username));
         if (m.body) bubble.append(user("div", m.body));
         if (m.mime) media(m, bubble);
-        const row = el("div", { className: `chat-message-row ${mine ? "mine" : "theirs"}` }, bubble);
-        if (mine || data.me === data.admin) bubble.append(btn("O‘chirish", async () => {
-          try { await json(`/api/group-messages/${m.id}/delete`, new FormData()); row.remove(); }
-          catch (e) { status.textContent = e.message; }
-        }, "group-del"));
-        // o'chirish tugmasi xabar bosilganda chiqadi
-        bubble.onclick = () => bubble.classList.toggle("picked");
+        row = el("div", { className: `chat-message-row group-message-row ${mine ? "mine" : "theirs"}` }, bubble);
+        bubble.addEventListener("pointerdown", (e) => {
+          if (e.target.closest("button,video,audio")) return;
+          clearTimeout(holdTimer);
+          holdTimer = setTimeout(() => showGroupMessageFocus(m, row, mine, data.me === data.admin), 520);
+        });
+        ["pointerup", "pointerleave", "pointercancel"].forEach((event) => bubble.addEventListener(event, () => clearTimeout(holdTimer)));
+        bubble.addEventListener("contextmenu", (e) => { e.preventDefault(); showGroupMessageFocus(m, row, mine, data.me === data.admin); });
         rows.set(m.id, row);
         log.append(row);
+        renderGroupReactions(row, m.reactions || [], m.my_reaction);
         log.scrollTop = log.scrollHeight;
       });
-    }
-    async function poll() {
+    }    async function poll() {
       try { await load(); } catch (e) { status.textContent = e.message; }
       if (open) timer = setTimeout(poll, 3000);
     }
