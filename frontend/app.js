@@ -2723,7 +2723,84 @@
       layer.appendChild(flake);
     }
     document.body.appendChild(layer);
+    initSeasonalSnowCaps();
   }
+  // Interactive snow caps for the wordmark, Notes, direct chats and group chats.
+  let seasonalSnowCapObserver = null;
+  function initSeasonalSnowCaps() {
+    const winter = [11, 0, 1].includes(new Date().getMonth());
+    if (!winter || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      document.querySelectorAll(".seasonal-snow-cap").forEach((cap) => cap.remove());
+      seasonalSnowCapObserver?.disconnect();
+      seasonalSnowCapObserver = null;
+      return;
+    }
+    const selectors = [
+      ".sidebar-brand", ".auth-brand-row", ".chat-mobile-header",
+      "#insta-notes", ".insta-person", ".insta-note-reply",
+      ".chat-form", "#group-area", "#group-create-form",
+      ".group-create-form", ".group-chat-form"
+    ];
+    const attach = (root = document) => {
+      if (!winter) return;
+      const hosts = [];
+      if (root instanceof Element && root.matches(selectors.join(","))) hosts.push(root);
+      if (root.querySelectorAll) hosts.push(...root.querySelectorAll(selectors.join(",")));
+      hosts.forEach((host) => {
+        if (host.querySelector(":scope > .seasonal-snow-cap")) return;
+        if (getComputedStyle(host).position === "static") host.style.position = "relative";
+        host.classList.add("seasonal-snow-host");
+        const cap = document.createElement("span");
+        cap.className = "seasonal-snow-cap";
+        cap.setAttribute("aria-hidden", "true");
+        cap.innerHTML = '<i></i><i></i><i></i>';
+        let startX = 0, startY = 0, dragging = false;
+        cap.addEventListener("pointerdown", (event) => {
+          if (event.button !== undefined && event.button !== 0) return;
+          startX = event.clientX; startY = event.clientY; dragging = true;
+          cap.setPointerCapture?.(event.pointerId);
+          cap.classList.add("is-grabbed");
+          event.preventDefault();
+        });
+        cap.addEventListener("pointermove", (event) => {
+          if (!dragging) return;
+          const dx = event.clientX - startX;
+          cap.style.setProperty("--snow-push-x", Math.max(-130, Math.min(130, dx)) + "px");
+        });
+        const release = (event) => {
+          if (!dragging) return;
+          dragging = false;
+          const dx = event.clientX - startX, dy = event.clientY - startY;
+          cap.classList.remove("is-grabbed");
+          if (Math.abs(dx) + Math.abs(dy) > 18) {
+            cap.classList.add("is-rolling");
+            cap.style.setProperty("--snow-roll-x", Math.max(-170, Math.min(170, dx || (event.clientX - startX))) + "px");
+            window.setTimeout(() => {
+              cap.remove();
+              if (host.isConnected && [11, 0, 1].includes(new Date().getMonth())) {
+                window.setTimeout(() => attach(host), 650);
+              }
+            }, 1050);
+          } else {
+            cap.style.removeProperty("--snow-push-x");
+          }
+        };
+        cap.addEventListener("pointerup", release);
+        cap.addEventListener("pointercancel", release);
+        host.appendChild(cap);
+      });
+    };
+    attach();
+    if (!seasonalSnowCapObserver) {
+      seasonalSnowCapObserver = new MutationObserver((records) => {
+        records.forEach((record) => record.addedNodes.forEach((node) => {
+          if (node.nodeType === Node.ELEMENT_NODE) attach(node);
+        }));
+      });
+      seasonalSnowCapObserver.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
   function openShareModal(type, contentId) {
     const isReel = type === "reel";
     state.shareSelectedUserIds = new Set();
