@@ -915,6 +915,9 @@
               if (result?.ok) {
                 loginMsg.className = "msg ok";
                 loginMsg.textContent = "Muvaffaqiyatli kirdingiz.";
+                // Start a clean authenticated app boot after the token and profile are saved.
+                // This avoids leaving the visitor on the auth screen if an earlier UI init raced.
+                window.setTimeout(() => window.location.reload(), 250);
               } else {
                 loginMsg.className = "msg err";
                 loginMsg.textContent = result?.message || "Akkauntga kirib bo'lmadi.";
@@ -952,6 +955,8 @@
               if (result?.ok) {
                 regMsg.className = "msg ok";
                 regMsg.textContent = "Akkount yaratildi.";
+                // Reboot once with the newly saved session so the app opens from its normal startup path.
+                window.setTimeout(() => window.location.reload(), 250);
               } else {
                 regMsg.className = "msg err";
                 regMsg.textContent = result?.message || "Akkauntga kirib bo'lmadi.";
