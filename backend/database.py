@@ -260,6 +260,7 @@ SCHEMA = """
                 type TEXT NOT NULL,
                 post_id INTEGER,
                 reel_id INTEGER,
+                instant_id TEXT,
                 message TEXT DEFAULT '',
                 is_read INTEGER DEFAULT 0,
                 created_at TEXT NOT NULL,
@@ -396,6 +397,7 @@ def _init_postgres() -> None:
             if statement.strip():
                 pg.execute(statement)
         pg.execute("ALTER TABLE notifications ADD COLUMN IF NOT EXISTS reel_id INTEGER")
+        pg.execute("ALTER TABLE notifications ADD COLUMN IF NOT EXISTS instant_id TEXT")
         pg.execute("ALTER TABLE direct_messages ADD COLUMN IF NOT EXISTS read_at TEXT")
         pg.execute("ALTER TABLE direct_messages ADD COLUMN IF NOT EXISTS edited_at TEXT")
         pg.execute("ALTER TABLE direct_messages ADD COLUMN IF NOT EXISTS deleted_for_sender INTEGER NOT NULL DEFAULT 0")
