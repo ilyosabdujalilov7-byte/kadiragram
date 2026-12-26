@@ -115,9 +115,10 @@
     const list = el("div", "insta-list");
     box.append(el("strong", "", "Mening suratlarim"), list);
     try {
-      const { instants } = await call("/api/instants/mine");
+      const { instants, unavailable_count = 0 } = await call("/api/instants/mine");
       list.append(...instants.map((i) => card(i, "")));
-      if (!instants.length) list.append(el("p", "", "Oxirgi 24 soatda surat yo‘q."));
+      if (!instants.length && !unavailable_count) list.append(el("p", "", "Oxirgi 24 soatda surat yo‘q."));
+      if (unavailable_count) list.append(el("p", "", `${unavailable_count} ta eski surat fayli serverda topilmadi. Yangi olingan suratlar endi bazada saqlanadi.`));
     } catch (e) { list.append(el("p", "", e.message)); }
   }
 
