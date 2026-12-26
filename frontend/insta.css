@@ -46,11 +46,11 @@
 .group-bar .insta-snap { padding:8px 10px; }
 .insta-sheet .group-bar input { flex:1; width:auto; min-width:0; }
 
-#insta-stack { position:fixed; right:12px; bottom:calc(100px + env(safe-area-inset-bottom)); z-index:50; width:76px; height:100px; padding:0; border:0; background:none; }
+#insta-stack { position:fixed; right:30px; bottom:calc(100px + env(safe-area-inset-bottom)); z-index:50; width:100px; height:100px; padding:0; border:0; background:none; overflow:visible; }
 #insta-stack img, #insta-stack span { position:absolute; inset:0; width:68px; height:90px; object-fit:cover; border-radius:15px; border:2px solid var(--text); background:var(--surface-soft); box-shadow:0 5px 18px rgba(0,0,0,.35); }
 #insta-stack img:nth-child(1) { z-index:3; transform:rotate(-5deg); }
-#insta-stack img:nth-child(2) { z-index:2; transform:translate(-9px,-5px) rotate(5deg); filter:brightness(.72); }
-#insta-stack img:nth-child(3) { z-index:1; transform:translate(-17px,-10px) rotate(12deg); filter:brightness(.52); }
+#insta-stack img:nth-child(2) { z-index:2; transform:translate(24px,-5px) rotate(5deg); filter:brightness(.72); }
+#insta-stack img:nth-child(3) { z-index:1; transform:translate(42px,-10px) rotate(12deg); filter:brightness(.52); }
 #insta-stack span { display:flex; align-items:center; justify-content:center; font-size:22px; }
 .insta-center { display:flex; flex-direction:column; align-items:center; gap:8px; width:100%; }
 .insta-sheet .insta-card { width:min(100%,360px); height:min(55vh,480px); object-fit:cover; border-radius:15px; background:#000; }
@@ -206,3 +206,9 @@
 .group-member-remove { flex:0 0 auto; padding:8px 12px; border:0; border-radius:18px; background:#df3548; color:#fff; font-size:13px; font-weight:650; }
 .group-member-remove[hidden], .group-members-edit[hidden] { display:none !important; }
 .group-members-empty { padding:24px; color:var(--muted,#999); text-align:center; }
+
+.insta-note-reply { justify-content:center; }
+.insta-note-quote { width:min(100%,380px); padding:12px 14px; border-radius:14px; background:var(--surface-soft); overflow-wrap:anywhere; }
+.insta-note-reply-input { width:min(100%,380px); min-height:84px; resize:vertical; padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--surface-soft); color:var(--text); font:inherit; }
+.insta-note-reply-status { min-height:18px; color:var(--text-muted); }
+.insta-note-reply .insta-main { width:min(100%,380px); }
