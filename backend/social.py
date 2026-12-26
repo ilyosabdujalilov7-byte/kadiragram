@@ -26,6 +26,8 @@ def init():
         conn.execute("CREATE TABLE IF NOT EXISTS notes (user_id INTEGER PRIMARY KEY, body TEXT NOT NULL, created_at TEXT NOT NULL)")
         conn.execute("CREATE TABLE IF NOT EXISTS instants (id TEXT PRIMARY KEY, sender_id INTEGER NOT NULL, "
                      "recipient_id INTEGER NOT NULL, image TEXT NOT NULL, caption TEXT, created_at TEXT NOT NULL)")
+        # Kamera suratlari diskka bog'lanib qolmasin: rasmning o'zi bazada saqlanadi.
+        conn.execute("CREATE TABLE IF NOT EXISTS instant_media (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL)")
 
 
 def _since():
@@ -60,13 +62,19 @@ def save_note(note: Note, me: dict = Depends(get_current_user)):
     return {"ok": True}
 
 
-def _data_url(value):
+def _data_url(value, conn):
+    if value.startswith("db|"):
+        name = value.split("|", 1)[1]
+        row = conn.execute("SELECT mime, data FROM instant_media WHERE id = ?", (name,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Surat fayli topilmadi.")
+        return f"data:{row['mime']};base64,{row['data']}"
     if "|" not in value:  # eski yozuvlar bazada base64 holida
         return "data:image/jpeg;base64," + value
     mime, name = value.split("|", 1)
     path = UPLOADS_DIR / "instants" / name
     if not path.is_file():
-        raise HTTPException(404, "Fayl topilmadi.")
+        raise HTTPException(404, "Eski surat fayli serverda topilmadi.")
     return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
 
 
@@ -91,17 +99,27 @@ def send_instant(file: UploadFile = File(...), caption: str = Form(""), me: dict
         friends = [r[0] for r in conn.execute(MUTUAL, (me["id"],)).fetchall()]
         if not friends:
             raise HTTPException(400, "Hozircha o'zaro obunachingiz yo'q.")
-        folder.mkdir(parents=True, exist_ok=True)
-        for old in folder.iterdir():
-            if time.time() - old.stat().st_mtime > 86400:
-                old.unlink(missing_ok=True)
         conn.execute("DELETE FROM instants WHERE created_at <= ?", (_since(),))
         name = uuid.uuid4().hex
-        (folder / name).write_bytes(raw)
-        # o'zimga yozilgan qator: "Mening suratlarim" uchun
+        if mime.startswith("video/"):
+            # Video fayllar hozircha mavjud media saqlash yo'lida qoladi.
+            folder.mkdir(parents=True, exist_ok=True)
+            for old in folder.iterdir():
+                if time.time() - old.stat().st_mtime > 86400:
+                    old.unlink(missing_ok=True)
+            (folder / name).write_bytes(raw)
+            image_ref = f"{mime}|{name}"
+        else:
+            # Suratlar Postgres/SQLite bazasida saqlanadi; Render qayta ishga tushsa ham yo'qolmaydi.
+            encoded = base64.b64encode(raw).decode("ascii")
+            conn.execute("INSERT INTO instant_media (id, mime, data) VALUES (?, ?, ?)", (name, mime, encoded))
+            image_ref = f"db|{name}"
+        # Har bir qabul qiluvchi uchun ko'rish qatori, rasmning o'zi esa bazada bir marta.
         for user_id in friends + [me["id"]]:
             conn.execute("INSERT INTO instants VALUES (?, ?, ?, ?, ?, ?)",
-                         (uuid.uuid4().hex, me["id"], user_id, f"{mime}|{name}", caption.strip()[:100], now))
+                         (uuid.uuid4().hex, me["id"], user_id, image_ref, caption.strip()[:100], now))
+        conn.execute("DELETE FROM instant_media WHERE id NOT IN "
+                     "(SELECT SUBSTR(image, 4) FROM instants WHERE image LIKE 'db|%')")
     return {"sent": len(friends)}
 
 
@@ -120,7 +138,13 @@ def mine(me: dict = Depends(get_current_user)):
     with get_db() as conn:
         rows = conn.execute("SELECT image, caption FROM instants WHERE sender_id = ? AND recipient_id = ? AND created_at > ? "
                             "ORDER BY created_at DESC LIMIT 12", (me["id"], me["id"], _since())).fetchall()
-    return {"instants": [{"media": _data_url(r["image"]), "caption": r["caption"]} for r in rows]}
+        items, unavailable = [], 0
+        for row in rows:
+            try:
+                items.append({"media": _data_url(row["image"], conn), "caption": row["caption"]})
+            except HTTPException:
+                unavailable += 1
+    return {"instants": items, "unavailable_count": unavailable}
 
 
 @router.post("/api/instants/{instant_id}/open")
@@ -135,7 +159,8 @@ def open_instant(instant_id: str, me: dict = Depends(get_current_user)):
         # O'z suratini ko'rish esa "Mening suratlarim" arxividan o'chirmasligi kerak.
         if int(row["sender_id"]) != int(row["recipient_id"]):
             conn.execute("DELETE FROM instants WHERE id = ? AND recipient_id = ?", (instant_id, me["id"]))
-    return {"media": _data_url(row["image"]), "caption": row["caption"]}
+        media = _data_url(row["image"], conn)
+    return {"media": media, "caption": row["caption"]}
 
 
 @router.get("/insta.js")
