@@ -51,18 +51,58 @@
   }
 
   async function members(group, onClose) {
-    const { box } = sheet(onClose);
-    const list = el("div", { className: "group-friends" });
-    box.append(user("strong", group.name), list);
+    const { box, close } = sheet(onClose);
+    box.classList.add("group-members-sheet");
+    const head = el("div", { className: "group-members-head" });
+    const title = user("strong", group.name);
+    const subtitle = el("small", { className: "group-members-subtitle", textContent: "A'zolar" });
+    const edit = btn("Tahrir", () => { close(); form(group); }, "group-members-edit");
+    const list = el("div", { className: "group-members-list" });
+    const tabs = el("div", { className: "group-members-tabs" }, btn("A'zolar", () => setTab("members"), "active"), btn("Media", () => setTab("media")), btn("Ovozlar", () => setTab("audio")), btn("Havolalar", () => setTab("links")));
+    head.append(el("div", { className: "group-members-title-wrap" }, title, subtitle));
+    box.append(head, tabs, list);
+    let dataCache = null;
+    function setTab(tab) {
+      [...tabs.children].forEach((b, i) => b.classList.toggle("active", ["members", "media", "audio", "links"][i] === tab));
+      if (tab === "members") return renderMembers();
+      list.replaceChildren(el("p", { className: "group-members-empty", textContent: "Bu bo'lim hozircha bo'sh." }));
+    }
+    function renderMembers() {
+      if (!dataCache) return;
+      edit.hidden = dataCache.me !== dataCache.admin;
+      list.replaceChildren(...dataCache.members.map((m) => {
+        const row = el("div", { className: "group-member-card" });
+        const avatar = el("img", { className: "group-member-avatar", src: m.avatar_url || "favicon.svg", alt: "" });
+        const info = el("div", { className: "group-member-info" }, user("strong", m.username), el("small", { textContent: m.id === dataCache.admin ? "Guruh admini" : "A'zo" }));
+        const remove = btn("Chiqarish", async (event) => {
+          event.stopPropagation();
+          if (!confirm(m.username + " guruhdan chiqarilsinmi?")) return;
+          remove.disabled = true;
+          try {
+            await json(`/api/groups/${group.id}/remove/${m.id}`, new FormData());
+            await load();
+          } catch (e) { remove.disabled = false; alert(e.message); }
+        }, "group-member-remove");
+        remove.hidden = true;
+        row.append(avatar, info);
+        if (m.id === dataCache.admin) row.append(el("span", { className: "group-member-owner", textContent: "Admin" }));
+        else if (dataCache.me === dataCache.admin) row.append(remove);
+        row.addEventListener("click", () => {
+          if (dataCache.me !== dataCache.admin || m.id === dataCache.admin) return;
+          const wasOpen = !remove.hidden;
+          list.querySelectorAll(".group-member-remove").forEach((b) => { b.hidden = true; });
+          remove.hidden = wasOpen;
+          row.classList.toggle("selected", !wasOpen);
+        });
+        return row;
+      }));
+    }
     async function load() {
       try {
-        const data = await json(`/api/groups/${group.id}/members`);
-        list.replaceChildren(...data.members.map((m) => {
-          const row = el("div", { className: "group-member" }, user("span", m.username));
-          if (m.id === data.admin) row.append(el("small", { textContent: "Admin" }));
-          else if (data.me === data.admin) row.append(btn("Chiqarish", async () => { await json(`/api/groups/${group.id}/remove/${m.id}`, new FormData()); load(); }));
-          return row;
-        }));
+        dataCache = await json(`/api/groups/${group.id}/members`);
+        subtitle.textContent = dataCache.members.length + " ta a'zo";
+        if (dataCache.me === dataCache.admin && !head.contains(edit)) head.append(edit);
+        renderMembers();
       } catch (e) { list.textContent = e.message; }
     }
     load();
