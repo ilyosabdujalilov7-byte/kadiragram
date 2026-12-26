@@ -133,3 +133,31 @@
 .insta-reaction-person { display:flex; align-items:center; gap:9px; padding:5px 0; font-size:14px; }
 .insta-reaction-person img { width:30px; height:30px; border-radius:50%; object-fit:cover; }
 .insta-reaction-person b { margin-left:auto; font-size:20px; }
+
+
+/* Group member names and exit/remove actions stay on separate readable sides. */
+.group-member { width:100%; min-width:0; gap:12px; }
+.group-member > span { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+.group-member > button, .group-member > small { flex:0 0 auto; white-space:nowrap; }
+.group-head .group-title { display:flex; align-items:center; gap:9px; min-width:0; flex:1 1 auto; overflow:hidden; }
+.group-head .group-title strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.group-head > .group-icon { flex:0 0 40px; }
+
+/* Telegram-like focused group message menu. */
+.group-focus-layer { position:fixed; inset:0; z-index:10020; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(0,0,0,.22); -webkit-backdrop-filter:blur(9px); backdrop-filter:blur(9px); }
+.group-focus-card { width:min(440px,100%); display:grid; gap:12px; padding:14px; border:1px solid rgba(255,255,255,.13); border-radius:20px; background:var(--surface,#17181d); color:var(--text); box-shadow:0 18px 60px rgba(0,0,0,.32); }
+.group-focus-bubble { display:block; max-width:100%; padding:12px; border-radius:16px; background:var(--surface-soft); overflow-wrap:anywhere; }
+.group-focus-bubble img, .group-focus-bubble video { max-width:100%; max-height:40vh; object-fit:contain; }
+.group-focus-reactions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+.group-reaction-choice { min-width:40px; min-height:40px; border:1px solid var(--border-color,rgba(128,128,128,.25)); border-radius:50%; background:var(--surface-soft); font-size:21px; }
+.group-focus-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+.group-focus-actions button { min-height:38px; padding:8px 13px; border:1px solid var(--border-color,rgba(128,128,128,.2)); border-radius:12px; background:var(--surface-soft); color:var(--text); }
+.group-focus-actions .group-focus-delete { color:#ff5364; }
+.group-reaction-strip { display:flex; flex-wrap:wrap; gap:5px; padding:2px 8px; font-size:12px; }
+.group-reaction-strip span { padding:3px 7px; border-radius:12px; background:var(--surface-soft); }
+.group-reaction-strip .mine-reaction { outline:1px solid var(--accent,#3985ff); }
+
+/* Long-press deletion for the owner's moment gallery. */
+.insta-own-moment { position:relative; width:100%; }
+.insta-moment-delete { display:block; margin:8px auto 14px; padding:9px 18px; border:0; border-radius:999px; background:#df3548; color:#fff; font-weight:650; }
+.insta-moment-delete[hidden] { display:none; }
