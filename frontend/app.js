@@ -609,7 +609,7 @@
     } catch (error) {
       console.error("[Kadiragram] Initial page navigation failed:", error);
       // Always provide a usable home screen even if a page-specific loader fails.
-      $(".page-view").forEach((el) => el.classList.add("hidden"));
+      $$(".page-view").forEach((el) => el.classList.add("hidden"));
       $("#view-home")?.classList.remove("hidden");
       $("#app-view")?.classList.remove("hidden");
     }
@@ -1748,7 +1748,7 @@
     $("#mobile-header-default")?.classList.toggle("hidden", isProfileView);
     $("#mobile-profile-header")?.classList.toggle("hidden", !isProfileView);
 
-    $$(".page-view").forEach((el) => el.classList.add("hidden"));
+    $$$(".page-view").forEach((el) => el.classList.add("hidden"));
     $(`#view-${view}`)?.classList.remove("hidden");
 
     $$("[data-nav]").forEach((btn) => {
