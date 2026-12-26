@@ -52,9 +52,14 @@
 
     const input = Object.assign(el("textarea"), { maxLength: 60, rows: 2, value: current, placeholder: "Zametka qoldiring..." });
     const error = el("p");
+    const privacy = el("div", "insta-close-friends-row");
+    const closeOnly = el("input"); closeOnly.type = "checkbox";
+    const privacyLabel = el("label", "", "💚 Faqat yaqin do‘stlar"); privacyLabel.prepend(closeOnly);
+    const manageFriends = button("insta-friends-manage", "Ro‘yxatni tanlash", () => window.kgChooseCloseFriends && window.kgChooseCloseFriends());
+    privacy.append(privacyLabel, manageFriends);
     const share = button("insta-share", "Ulashish", async () => {
       share.disabled = true;
-      try { await call("/api/notes", { method: "PUT", body: JSON.stringify({ body: input.value }) }); close(); refresh(); }
+      try { await call("/api/notes", { method: "PUT", body: JSON.stringify({ body: input.value, close_friends_only: closeOnly.checked }) }); close(); refresh(); }
       catch (e) { error.textContent = e.message; share.disabled = false; }
     });
     // bo‘sh matn faqat eski zametkani o‘chirish uchun yuboriladi
@@ -65,7 +70,7 @@
     person.append(input, Object.assign(el("img"), { src, alt: "" }));
     const footer = el("div", "insta-footer");
     footer.append(el("span", "", "Do‘stlar bilan ulashish"), share);
-    box.append(person, error, footer);
+    box.append(person, privacy, error, footer);
     vv?.addEventListener("resize", fit);
     fit();
     input.focus();
