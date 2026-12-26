@@ -2492,6 +2492,8 @@
       $("#chat-user-avatar").src = avatarUrl(data.user);
       $("#chat-user-avatar").alt = data.user.username;
       $("#chat-user-name").textContent = data.user.username;
+      $("#chat-user-name").dataset.openProfile = data.user.username;
+      $("#chat-user-name").setAttribute("aria-label", `@${data.user.username} profilini ochish`);
       $("#chat-user-status").textContent = data.user.is_online ? "Onlayn" : data.user.full_name;
       const messages = data.messages || [];
       $("#chat-messages").innerHTML = messages.length
@@ -4175,10 +4177,9 @@
       .join("");
 
     const authorInfo = $("#story-author-info");
-    authorInfo.dataset.openProfile = group.user.username;
     authorInfo.innerHTML = `
       <img class="avatar xs" src="${esc(avatarUrl(group.user))}" alt="" />
-      <span data-user-content>${esc(group.user.username)}</span>
+      <span class="story-author-username" data-open-profile="${esc(group.user.username)}" data-user-content>${esc(group.user.username)}</span>
       <span style="font-weight:400;opacity:0.8;font-size:0.78rem;">${timeAgo(story.created_at)}</span>
     `;
     const img = $("#story-img");
