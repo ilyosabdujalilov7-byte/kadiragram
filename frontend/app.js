@@ -2560,15 +2560,53 @@
 
   async function sendChatMedia(file) {
     const recipientId = state.activeChatUserId;
-    if (!recipientId || !file) return;
+    if (!recipientId || !file) return false;
     const form = new FormData();
     form.append("file", file, file.name || (file.type.startsWith("audio/") ? "voice-message.webm" : "chat-media"));
+
+    // Show the selected media immediately inside the conversation while it uploads.
+    const list = $("#chat-messages");
+    const pendingRow = document.createElement("div");
+    pendingRow.className = "chat-message-row mine chat-upload-pending";
+    const bubble = document.createElement("div");
+    bubble.className = "chat-message-bubble chat-upload-bubble";
+    let previewUrl = null;
+    if (file.type.startsWith("image/") || file.type.startsWith("video/")) {
+      previewUrl = URL.createObjectURL(file);
+      const preview = document.createElement(file.type.startsWith("video/") ? "video" : "img");
+      preview.className = "chat-upload-preview-media";
+      preview.src = previewUrl;
+      if (preview instanceof HTMLVideoElement) {
+        preview.muted = true;
+        preview.playsInline = true;
+        preview.preload = "metadata";
+      }
+      const overlay = document.createElement("span");
+      overlay.className = "chat-upload-overlay";
+      overlay.innerHTML = '<span class="chat-upload-spinner" aria-hidden="true"></span><small>Yuklanmoqda...</small>';
+      bubble.append(preview, overlay);
+    } else {
+      bubble.textContent = "Fayl yuborilmoqda...";
+    }
+    pendingRow.append(bubble);
+    if (list) {
+      list.querySelector(".chat-start-hint")?.remove();
+      list.append(pendingRow);
+      list.scrollTop = list.scrollHeight;
+    }
+
     try {
       const result = await api(`/api/messages/${recipientId}/media`, { method: "POST", body: form });
-      appendChatMessage(result.message);
+      pendingRow.remove();
+      if (Number(state.activeChatUserId) === Number(recipientId)) appendChatMessage(result.message);
       loadChatConversations();
+      return true;
     } catch (err) {
+      pendingRow.remove();
       showToast(err.message, "alert");
+      return false;
+    } finally {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
     }
   }
 
@@ -5784,33 +5822,14 @@
       closeChatCamera();
       await sendChatMedia(file);
     });
-    $("#chat-media-input")?.addEventListener("change", (e) => {
-      const files = Array.from(e.target.files || []);
-      selectedChatMediaFiles = [...selectedChatMediaFiles, ...files.filter((file) => file.type.startsWith("image/") || file.type.startsWith("video/"))];
+    $("#chat-media-input")?.addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []).filter((file) =>
+        file.type.startsWith("image/") || file.type.startsWith("video/")
+      );
       e.target.value = "";
-      renderChatMediaSelection();
-    });
-    $("#chat-media-selection")?.addEventListener("click", async (event) => {
-      if (event.target.closest("[data-chat-media-clear]")) {
-        selectedChatMediaFiles = [];
-        renderChatMediaSelection();
-        return;
-      }
-      const remove = event.target.closest("[data-chat-media-remove]");
-      if (remove) {
-        selectedChatMediaFiles.splice(Number(remove.dataset.chatMediaRemove), 1);
-        renderChatMediaSelection();
-        return;
-      }
-      if (!event.target.closest("[data-chat-media-send]")) return;
-      const button = event.target.closest("[data-chat-media-send]");
-      const files = [...selectedChatMediaFiles];
       if (!files.length || !state.activeChatUserId) return;
-      button.disabled = true;
-      button.textContent = "Yuborilmoqda...";
+      // Gallery selection sends immediately; each item shows its own in-chat upload preview.
       for (const file of files) await sendChatMedia(file);
-      selectedChatMediaFiles = [];
-      renderChatMediaSelection();
     });
 
     let chatRecorder = null;
