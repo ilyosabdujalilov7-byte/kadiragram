@@ -8,10 +8,12 @@ from fastapi.responses import FileResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel
 
+from . import groups
 from .auth import get_current_user
 from .database import get_db
 
 router = APIRouter()
+router.include_router(groups.router)
 FRONT = Path(__file__).resolve().parent.parent / "frontend"
 # men unga obunaman va u ham menga obuna
 MUTUAL = ("SELECT f.following_id FROM follows f JOIN follows b ON b.follower_id = f.following_id "
@@ -19,6 +21,7 @@ MUTUAL = ("SELECT f.following_id FROM follows f JOIN follows b ON b.follower_id 
 
 
 def init():
+    groups.init()
     with get_db() as conn:
         conn.execute("CREATE TABLE IF NOT EXISTS notes (user_id INTEGER PRIMARY KEY, body TEXT NOT NULL, created_at TEXT NOT NULL)")
         conn.execute("CREATE TABLE IF NOT EXISTS instants (id TEXT PRIMARY KEY, sender_id INTEGER NOT NULL, "
