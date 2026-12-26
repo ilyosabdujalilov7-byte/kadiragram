@@ -636,8 +636,21 @@
     } catch (error) {
       console.warn("[Kadiragram] Session storage unavailable:", error);
     }
-    showApp();
-    finish({ ok: true });
+    try {
+      showApp();
+      // Guarantee the authenticated shell is visible even if a page module
+      // throws while initializing its first view.
+      $("#auth-view")?.classList.add("hidden");
+      $("#app-view")?.classList.remove("hidden");
+      if ($("#view-home")) $("#view-home").classList.remove("hidden");
+      finish({ ok: true });
+    } catch (error) {
+      console.error("[Kadiragram] Could not initialize home after login:", error);
+      $("#auth-view")?.classList.add("hidden");
+      $("#app-view")?.classList.remove("hidden");
+      $("#view-home")?.classList.remove("hidden");
+      finish({ ok: true });
+    }
     api("/api/auth/me").then((session) => {
       if (session?.user?.id) {
         state.user = session.user;
