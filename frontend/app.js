@@ -2428,7 +2428,7 @@
               <strong data-user-content>${esc(user.username || "user")}${verifiedHtml(user.is_verified)}</strong>
               <time>${timeAgo(conversation.last_message_at)}</time>
             </span>
-            <span class="chat-conversation-preview">${esc(String(conversation.last_message || "").startsWith("__KADIRAGRAM_REEL__:") ? "🎬 Reels yuborildi" : (conversation.last_message || ""))}</span>
+            <span class="chat-conversation-preview">${esc(String(conversation.last_message || "").startsWith("__KADIRAGRAM_REEL__:") ? "🎬 Reels yuborildi" : String(conversation.last_message || "").startsWith("__KADIRAGRAM_MENTION__:") ? "📌 Sizni media ichida belgiladi" : (conversation.last_message || ""))}</span>
           </span>
           ${conversation.unread_count ? `<span class="chat-unread-pill">${conversation.unread_count}</span>` : ""}
         </button>
