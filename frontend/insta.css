@@ -105,3 +105,19 @@
 #view-chat .chat-list-scroll { display:flex; flex:1 1 0; flex-direction:column; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
 #view-chat #group-area { flex:0 0 auto; max-height:none; overflow:visible; }
 #view-chat #chat-conversations-list { flex:0 0 auto; min-height:0; overflow:visible; }
+
+
+/* Upload selected chat photos/videos immediately with progress over the preview. */
+.chat-upload-pending { opacity: 1; }
+.chat-upload-bubble { position: relative; overflow: hidden; padding: 0 !important; background: #101116; }
+.chat-upload-preview-media { display: block; width: min(280px, 65vw); max-height: 340px; object-fit: contain; opacity: .72; }
+.chat-upload-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; color: #fff; background: rgba(0,0,0,.38); font-size: 12px; font-weight: 650; }
+.chat-upload-spinner { width: 28px; height: 28px; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: chat-upload-spin .8s linear infinite; }
+@keyframes chat-upload-spin { to { transform: rotate(360deg); } }
+
+/* Notes, group creation and chats must all move together when scrolling. */
+#view-chat .chat-list-scroll { width: 100%; flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+#view-chat .chat-list-scroll #insta-notes,
+#view-chat .chat-list-scroll #group-area,
+#view-chat .chat-list-scroll #chat-conversations-list { flex: 0 0 auto; min-height: 0; max-height: none; overflow: visible; }
+#view-chat .chat-list-scroll #insta-notes { width: 100%; }
