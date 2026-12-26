@@ -7267,3 +7267,153 @@ button.icon-btn:active,
   #camera-capture-panel.is-live #camera-effect-strip { height:66px; }
   #camera-capture-panel.is-live .camera-studio-bottom { bottom:max(8px,env(safe-area-inset-bottom)); }
 }
+
+
+/* iPhone XS and other narrow phones: separate camera actions and keep touch targets generous. */
+.camera-studio-header {
+  display:flex !important;
+  flex-direction:row;
+  justify-content:flex-start !important;
+  align-items:center;
+  gap:12px;
+  width:auto;
+  min-height:52px;
+  pointer-events:none;
+  isolation:isolate;
+}
+.camera-studio-header > #camera-close-btn,
+.camera-studio-header > #camera-flash-btn {
+  position:relative;
+  z-index:22;
+  pointer-events:auto;
+  flex:0 0 48px !important;
+  width:48px !important;
+  min-width:48px !important;
+  height:48px !important;
+  min-height:48px !important;
+  margin:0;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+.camera-studio-header > #camera-close-btn { order:0; }
+.camera-studio-header > #camera-flash-btn { order:1; }
+#camera-close-btn svg, #camera-flash-btn svg {
+  display:block;
+  width:25px;
+  height:25px;
+  pointer-events:none;
+}
+#camera-capture-panel.is-live .camera-side-modes {
+  left:max(16px,env(safe-area-inset-left));
+  gap:18px;
+}
+#camera-capture-panel.is-live .camera-side-modes button {
+  min-height:42px;
+  gap:12px;
+  font-size:14px;
+  white-space:nowrap;
+}
+#camera-capture-panel.is-live .camera-side-modes button span {
+  width:32px;
+  font-size:27px;
+}
+#camera-capture-panel.is-live #camera-effect-strip {
+  left:10px;
+  right:10px;
+  min-height:104px;
+  gap:9px;
+  padding:8px 6px 10px;
+  scroll-padding-inline:10px;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+}
+#camera-capture-panel.is-live .camera-effect-option {
+  flex:0 0 62px;
+  min-width:62px;
+  min-height:76px;
+  gap:5px;
+  font-size:10px;
+  line-height:1.2;
+}
+#camera-capture-panel.is-live .camera-effect-icon {
+  width:50px;
+  height:50px;
+  flex:0 0 50px;
+}
+#camera-capture-panel.is-live .camera-shutter-row {
+  min-height:100px;
+  padding:0 8px;
+  gap:12px;
+}
+#camera-capture-panel.is-live .camera-gallery-btn,
+#camera-capture-panel.is-live .camera-bottom-switch-btn {
+  flex:0 0 48px;
+  width:48px;
+  min-width:48px;
+  height:48px;
+  min-height:48px;
+}
+#camera-capture-panel.is-live .camera-record-btn {
+  flex:0 0 88px;
+  width:88px;
+  height:88px;
+}
+#camera-capture-panel.is-live .camera-record-btn span {
+  width:72px;
+  height:72px;
+}
+@media (max-width:390px) {
+  #camera-capture-panel.is-live .camera-studio-header {
+    left:max(12px,env(safe-area-inset-left));
+    right:max(12px,env(safe-area-inset-right));
+    gap:12px;
+  }
+  #camera-capture-panel.is-live .camera-studio-header > #camera-close-btn,
+  #camera-capture-panel.is-live .camera-studio-header > #camera-flash-btn {
+    flex-basis:48px !important;
+    width:48px !important;
+    min-width:48px !important;
+    height:48px !important;
+    min-height:48px !important;
+  }
+  #camera-capture-panel.is-live .camera-shutter-row {
+    display:flex;
+    min-height:96px;
+    grid-template-columns:none;
+    gap:10px;
+    padding:6px 4px;
+  }
+  #camera-capture-panel.is-live .camera-gallery-btn,
+  #camera-capture-panel.is-live .camera-bottom-switch-btn {
+    flex-basis:46px;
+    width:46px;
+    min-width:46px;
+    height:46px;
+    min-height:46px;
+  }
+  #camera-capture-panel.is-live .camera-record-btn {
+    flex-basis:82px;
+    width:82px;
+    height:82px;
+  }
+  #camera-capture-panel.is-live .camera-record-btn span {
+    width:66px;
+    height:66px;
+  }
+  #camera-capture-panel.is-live .camera-effect-option {
+    flex-basis:60px;
+    min-width:60px;
+    min-height:74px;
+    font-size:9px;
+  }
+  #camera-capture-panel.is-live .camera-effect-icon {
+    width:48px;
+    height:48px;
+    flex-basis:48px;
+  }
+}
+@media (max-height:700px) and (max-width:600px) {
+  #camera-capture-panel.is-live .camera-side-modes { top:29%; gap:10px; }
+  #camera-capture-panel.is-live .camera-side-modes button { min-height:38px; font-size:12px; }
+  #camera-capture-panel.is-live #camera-effect-strip { min-height:88px; bottom:106px; }
+}
