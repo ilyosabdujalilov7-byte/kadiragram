@@ -1,0 +1,24 @@
+#insta-notes { display:flex; flex:none; gap:14px; align-items:flex-end; overflow-x:auto; padding:10px 14px; }
+.insta-note { flex:none; width:84px; display:grid; justify-items:center; gap:4px; border:0; background:none; color:var(--text); padding:0; }
+.insta-note img { width:66px; height:66px; border-radius:50%; object-fit:cover; }
+.insta-note small { max-width:84px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.insta-bubble { max-width:84px; padding:6px 8px; border-radius:14px; background:var(--surface-soft); font-size:12px; overflow-wrap:anywhere; margin-bottom:-12px; position:relative; }
+.insta-snap, .insta-main { flex:none; border:1px solid var(--border); border-radius:12px; padding:10px 14px; background:var(--surface-soft); color:var(--text); }
+.insta-sheet { position:fixed; inset:0; z-index:200; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:20px; background:var(--surface); color:var(--text); }
+.insta-sheet video, .insta-sheet img { max-width:100%; max-height:60vh; border-radius:18px; }
+.insta-sheet input { width:min(100%,360px); padding:12px; border-radius:12px; border:1px solid var(--border); background:var(--surface-soft); color:var(--text); }
+.insta-close { position:absolute; top:calc(12px + env(safe-area-inset-top)); left:12px; border:0; background:none; color:var(--text); }
+.insta-shutter { width:70px; height:70px; border-radius:50%; border:5px solid var(--border); background:var(--text); }
+
+@media (max-width: 768px) {
+  #profile-header.profile-header { display:grid; grid-template-columns:auto 1fr; gap:10px 16px; align-items:center; text-align:left; }
+  #profile-header .profile-info-col, #profile-header .profile-top-row { display:contents; }
+  #profile-header .profile-avatar-col { grid-area:1 / 1; }
+  #profile-header .profile-stats { grid-area:1 / 2; display:flex; justify-content:space-around; border:0; margin:0; padding:0; }
+  #profile-header .profile-stats > * { display:flex; flex-direction:column; align-items:flex-start; }
+  #profile-header .profile-name-stack, #profile-header .profile-bio-block, #profile-header .profile-actions { grid-column:1 / -1; text-align:left; }
+  #profile-header .profile-actions { grid-row:4; display:flex; gap:6px; width:100%; }
+  #profile-header .profile-actions > .btn { flex:1; }
+  #profile-tabs { display:flex; }
+  #profile-tabs .profile-tab { flex:1; justify-content:center; font-size:24px; }
+}

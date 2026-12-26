@@ -491,6 +491,7 @@
       .media-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
     }
   </style>
+  <link rel="stylesheet" href="insta.css?v=1" />
 </head>
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -567,7 +568,7 @@
         <h1 id="mobile-profile-username" class="mobile-brand-title">Kadiragram</h1>
       </div>
       <div class="mobile-header-actions">
-        <button type="button" class="icon-btn" data-nav="chat" aria-label="Xabarlar"><span class="nav-svg" data-icon="messages"></span><span id="mobile-message-badge" class="mobile-dot hidden"></span></button>
+        <button type="button" class="icon-btn" data-action="open-create" aria-label="Post yoki Reels qo‘shish"><span class="nav-svg" data-icon="plus-square"></span></button>
         <button type="button" class="icon-btn" data-action="toggle-notifications" aria-label="Bildirishnomalar">
           <span class="nav-svg" data-icon="bell"></span>
           <span id="mobile-notif-badge" class="mobile-dot hidden"></span>
@@ -579,7 +580,7 @@
       <div class="mobile-header-actions">
         <button type="button" class="icon-btn profile-create-reel-btn" data-action="open-create-reel" aria-label="Reel yoki post qo'shish" title="Reel yoki post qo'shish"><span class="nav-svg" data-icon="plus"></span></button>
         <h1 class="profile-header-brand mobile-brand-title"><span class="seasonal-wordmark-k">K</span>adiragram</h1>
-        <button type="button" class="icon-btn" data-nav="chat" aria-label="Xabarlar"><span class="nav-svg" data-icon="messages"></span><span id="mobile-profile-message-badge" class="mobile-dot hidden"></span></button>
+        <button type="button" class="icon-btn" data-action="open-create" aria-label="Post yoki Reels qo‘shish"><span class="nav-svg" data-icon="plus-square"></span></button>
         <button type="button" class="icon-btn" data-action="toggle-notifications" aria-label="Bildirishnomalar"><span class="nav-svg" data-icon="bell"></span><span id="mobile-profile-notif-badge" class="mobile-dot hidden"></span></button>
         <button type="button" class="icon-btn" data-action="open-settings" aria-label="Sozlamalar"><span class="nav-svg" data-icon="menu"></span></button>
       </div>
@@ -782,7 +783,7 @@
     <nav class="bottom-nav" aria-label="Asosiy menyu">
       <button type="button" class="bottom-nav-item active" data-nav="home" aria-label="Asosiy"><span class="nav-svg" data-icon="home"></span></button>
       <button type="button" class="bottom-nav-item" data-nav="reels" aria-label="Reels"><span class="nav-svg" data-icon="reels"></span></button>
-      <button type="button" class="bottom-nav-item" data-action="open-create" aria-label="Post yoki Reels qo‘shish"><span class="nav-svg" data-icon="plus-square"></span></button>
+      <button type="button" class="bottom-nav-item" data-nav="chat" aria-label="Xabarlar"><span class="nav-svg" data-icon="messages"></span><span id="mobile-message-badge" class="mobile-dot hidden"></span></button>
       <button type="button" class="bottom-nav-item" data-nav="search" aria-label="Qidiruv"><span class="nav-svg" data-icon="search"></span></button>
       <button type="button" class="bottom-nav-item" data-nav="profile" aria-label="Profil"><img id="bottom-avatar" class="avatar xs" src="" alt="Profil" /></button>
     </nav>
@@ -852,6 +853,7 @@
   <div id="story-modal" class="story-modal hidden"><div id="story-frame" class="story-frame"><div id="story-progress" class="story-progress"></div><header class="story-header"><div id="story-author-info" class="story-author-info"></div><div class="story-controls"><button id="story-pause-btn" type="button" class="story-icon-btn" aria-label="Pauza"></button><button id="story-mute-btn" type="button" class="story-icon-btn hidden" aria-label="Ovoz"></button><button id="story-delete-btn" type="button" class="story-icon-btn hidden" aria-label="O'chirish"><span class="nav-svg" data-icon="trash"></span></button><button id="story-close-btn" type="button" class="story-icon-btn" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div></header><button id="story-prev" type="button" class="story-nav-zone prev" aria-label="Oldingi hikoya"></button><button id="story-next" type="button" class="story-nav-zone next" aria-label="Keyingi hikoya"></button><img id="story-img" class="story-img hidden" alt="Hikoya" /><video id="story-video" class="story-video hidden" playsinline></video><div id="story-text-overlay" class="story-text-overlay hidden"></div><div id="story-caption" class="story-caption hidden"></div><footer class="story-footer"><button id="story-views" type="button" class="story-views-btn"></button><button id="story-like-btn" type="button" class="story-like-btn hidden" aria-label="Hikoyaga like"></button></footer><div id="story-viewers-panel" class="story-viewers-panel hidden"><div class="story-viewers-header"><strong>Hikoya faolligi</strong><button id="story-viewers-close" type="button" class="icon-btn" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div><div class="story-activity-section"><strong>Ko'rganlar</strong><div id="story-viewers-list" class="story-viewers-list"></div></div></div></div></div>
 
   <script src="app.js?v=20261226-48"></script>
+  <script src="insta.js?v=1" defer></script>
   <script>
   (() => {
     const API = /^55\d\d$/.test(location.port) ? "https://kadiragram.onrender.com" : location.origin;

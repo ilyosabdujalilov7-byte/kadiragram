@@ -2806,7 +2806,7 @@
             <div class="profile-actions">
               ${
                 isMe
-                  ? `<button type="button" class="btn btn-secondary btn-sm" id="open-edit-profile-btn" data-action="open-edit-profile">Profilni tahrirlash</button>`
+                  ? `<button type="button" class="btn btn-secondary btn-sm" id="open-edit-profile-btn" data-action="open-edit-profile">Profilni tahrirlash</button><button type="button" class="btn btn-secondary btn-sm" data-action="share-profile">Profilni ulashish</button>`
                   : `<button type="button" class="btn btn-secondary btn-sm" data-action="open-chat-user" data-user-id="${u.id}">Xabar</button>
                      <button type="button" class="btn ${u.is_following || u.follow_request_pending ? "btn-secondary" : "btn-primary"} btn-sm" data-follow-btn="${esc(u.username)}" data-profile-follow="1">${u.is_following ? "Obuna bo'lingan" : u.follow_request_pending ? "So'rov yuborildi" : "Obuna bo'lish"}</button>`
               }
