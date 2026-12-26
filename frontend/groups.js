@@ -292,6 +292,12 @@
 
   const view = $("#view-chat");
   if (view) new MutationObserver(refresh).observe(view, { attributes: true, attributeFilter: ["class"] });
+  const sidebar = $("#view-chat .chat-sidebar");
+  if (sidebar) new MutationObserver(() => {
+    const scroll = $("#chat-list-scroll");
+    const notes = $("#insta-notes");
+    if (notes && notes.parentElement !== scroll) refresh();
+  }).observe(sidebar, { childList: true });
   setInterval(() => !document.hidden && refresh(), 30000);
   refresh();
 })();
