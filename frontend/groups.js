@@ -268,11 +268,15 @@
     if (!scroll) {
       scroll = el("div", { id: "chat-list-scroll", className: "chat-list-scroll" });
       list.before(scroll);
-      scroll.append(list);
     }
+    let notes = $("#insta-notes");
     let area = $("#group-area");
     if (!area) area = el("div", { id: "group-area" });
-    if (area.parentElement !== scroll) scroll.prepend(area);
+
+    // Keep notes, group controls and conversations in one vertical scroll region.
+    if (notes) scroll.append(notes);
+    scroll.append(area, list);
+
     try {
       const { groups } = await json("/api/groups");
       const add = btn("", () => form(), "insta-snap group-add");
