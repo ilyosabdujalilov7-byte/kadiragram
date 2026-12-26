@@ -339,8 +339,11 @@
     vv?.addEventListener("resize", fit);
     const who = btn("", () => members(group), "group-title");
     who.append(el("img", { src: group.avatar || "favicon.svg", alt: "" }), user("strong", group.name));
+    const editGroup = icon("edit", "Guruhni tahrirlash", () => { close(); form(group); });
+    editGroup.hidden = true;
+    json(`/api/groups/${group.id}/members`).then((data) => { editGroup.hidden = data.me !== data.admin; }).catch(() => {});
     const title = el("div", { className: "group-head" }, who,
-      icon("edit", "Guruhni tahrirlash", () => { close(); form(group); }),
+      editGroup,
       icon("video", "Video qo‘ng‘iroq", () => videoCall(group)));
     const join = btn("Video qo‘ng‘iroqqa qo‘shilish", () => videoCall(group));
     join.hidden = true;
