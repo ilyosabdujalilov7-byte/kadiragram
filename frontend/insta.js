@@ -149,7 +149,24 @@
     box.append(el("strong", "", "Mening suratlarim"), list);
     try {
       const { instants, unavailable_count = 0 } = await call("/api/instants/mine");
-      list.append(...instants.map((i) => card(i, "", true)));
+      list.append(...instants.map((i) => {
+        const item = el("div", "insta-own-moment");
+        const content = card(i, "", true);
+        const remove = button("insta-moment-delete", "O‘chirish", async () => {
+          if (!confirm("Bu moment butunlay o‘chirilsinmi?")) return;
+          remove.disabled = true;
+          try { await call("/api/instants/" + i.id, { method: "DELETE" }); item.remove(); }
+          catch (e) { remove.disabled = false; alert(e.message); }
+        });
+        remove.hidden = true;
+        let hold;
+        const reveal = () => { clearTimeout(hold); remove.hidden = false; };
+        content.addEventListener("pointerdown", () => { hold = setTimeout(reveal, 550); });
+        ["pointerup", "pointerleave", "pointercancel"].forEach((event) => content.addEventListener(event, () => clearTimeout(hold)));
+        content.addEventListener("contextmenu", (event) => { event.preventDefault(); reveal(); });
+        item.append(content, remove);
+        return item;
+      }));
       if (!instants.length && !unavailable_count) list.append(el("p", "", "Oxirgi 24 soatda surat yo‘q."));
       if (unavailable_count) list.append(el("p", "", `${unavailable_count} ta eski surat fayli serverda topilmadi. Yangi olingan suratlar endi bazada saqlanadi.`));
     } catch (e) { list.append(el("p", "", e.message)); }
