@@ -601,14 +601,35 @@
     if (sharedPostId) setTimeout(() => openPostModal(sharedPostId), 300);
   }
 
-  // Complete password login/registration in the running app without a page reload.
-  window.addEventListener("kadiragram:login", (event) => {
+  // Complete login only after the freshly issued token is accepted by /api/auth/me.
+  // This prevents the form from reporting success while the app remains on the login screen.
+  window.addEventListener("kadiragram:login", async (event) => {
     const data = event.detail || {};
-    if (!data.token || !data.user) return;
+    const finish = (result) => {
+      try { data.onResult?.(result); } catch (_) {}
+    };
+    if (!data.token || !data.user) {
+      finish({ ok: false, message: "Serverdan kirish ma'lumotlari to'liq kelmadi." });
+      return;
+    }
     state.token = data.token;
-    state.user = data.user;
-    localStorage.setItem("pixgram_token", data.token);
-    showApp();
+    state.user = null;
+    try {
+      localStorage.setItem("pixgram_token", data.token);
+      const session = await api("/api/auth/me");
+      if (!session?.user?.id) throw new Error("Sessiya tasdiqlanmadi. Qayta urinib ko'ring.");
+      state.user = session.user;
+      state.unreadNotifs = session.unread_notifications || 0;
+      state.onlineIds = new Set((session.online_user_ids || []).map(Number));
+      showApp();
+      finish({ ok: true });
+    } catch (error) {
+      state.user = null;
+      state.token = "";
+      localStorage.removeItem("pixgram_token");
+      showAuth();
+      finish({ ok: false, message: error?.message || "Akkauntga kirib bo'lmadi. Qayta urinib ko'ring." });
+    }
   });
 
   function syncMyAvatars() {
