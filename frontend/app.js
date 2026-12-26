@@ -3937,6 +3937,7 @@
         if (!blob) return showToast("Kollajni tayyorlab bo'lmadi.", "alert");
         setSelectedFile(new File([blob], "kadiragram-collage-" + Date.now() + ".jpg", {type:"image/jpeg"}));
         stopCameraStream();
+        closeCameraCapturePage();
         showToast("4 ta suratdan kollaj tayyor!", "check");
       }, "image/jpeg", .94);
       return;
@@ -3945,6 +3946,7 @@
       if (!blob) return showToast("Rasmni saqlab bo'lmadi.", "alert");
       setSelectedFile(new File([blob], "kadiragram-photo-" + Date.now() + ".jpg", {type:"image/jpeg"}));
       stopCameraStream();
+      closeCameraCapturePage();
       showToast("Rasm tayyor! Endi joylashing.", "check");
     }, "image/jpeg", .94);
   }
