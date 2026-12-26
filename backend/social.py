@@ -52,15 +52,20 @@ def notes(me: dict = Depends(get_current_user)):
 
 
 @router.put("/api/notes")
-def save_note(note: Note, me: dict = Depends(get_current_user)):
+async def save_note(note: Note, me: dict = Depends(get_current_user)):
     body = note.body.strip()[:60]
     with get_db() as conn:
         if body:
             conn.execute("INSERT INTO notes (user_id, body, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id) "
                          "DO UPDATE SET body = excluded.body, created_at = excluded.created_at",
                          (me["id"], body, datetime.now(timezone.utc).isoformat()))
+            from . import main as app_main
+            mention_targets = await app_main._deliver_mention_messages(conn, body, me, "note", me["id"], "")
         else:
             conn.execute("DELETE FROM notes WHERE user_id = ?", (me["id"],))
+            mention_targets = []
+    from . import main as app_main
+    await app_main._push_mention_messages(mention_targets)
     return {"ok": True}
 
 
