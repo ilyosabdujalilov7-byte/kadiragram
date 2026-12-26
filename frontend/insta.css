@@ -121,3 +121,15 @@
 #view-chat .chat-list-scroll #group-area,
 #view-chat .chat-list-scroll #chat-conversations-list { flex: 0 0 auto; min-height: 0; max-height: none; overflow: visible; }
 #view-chat .chat-list-scroll #insta-notes { width: 100%; }
+
+
+/* Moment reactions sit directly below the photo/video. */
+.insta-reaction-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:9px; width:100%; padding:12px 8px 4px; }
+.insta-reaction-bar > span { flex-basis:100%; text-align:center; color:var(--muted,#999); font-size:12px; }
+.insta-reaction-btn { min-width:42px; min-height:40px; border:1px solid var(--border-color,rgba(128,128,128,.25)); border-radius:22px; background:var(--surface-2,rgba(128,128,128,.12)); font-size:21px; cursor:pointer; }
+.insta-reaction-btn.selected { border-color:var(--accent,#3897f0); background:rgba(56,151,240,.18); transform:scale(1.08); }
+.insta-reaction-list { width:min(100%,460px); margin:12px auto 0; padding:12px; border-top:1px solid var(--border-color,rgba(128,128,128,.2)); text-align:left; }
+.insta-reaction-list > strong { display:block; margin-bottom:8px; }
+.insta-reaction-person { display:flex; align-items:center; gap:9px; padding:5px 0; font-size:14px; }
+.insta-reaction-person img { width:30px; height:30px; border-radius:50%; object-fit:cover; }
+.insta-reaction-person b { margin-left:auto; font-size:20px; }
