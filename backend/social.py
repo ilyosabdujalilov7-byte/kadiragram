@@ -1,5 +1,5 @@
 """Zametkalar va bir martalik (momental) suratlar. Faqat o'zaro obunachilar ko'radi."""
-import base64, io, uuid
+import base64, io, time, uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from . import groups
 from .auth import get_current_user
-from .database import get_db
+from .database import UPLOADS_DIR, get_db
 
 router = APIRouter()
 router.include_router(groups.router)
@@ -60,28 +60,48 @@ def save_note(note: Note, me: dict = Depends(get_current_user)):
     return {"ok": True}
 
 
+def _data_url(value):
+    if "|" not in value:  # eski yozuvlar bazada base64 holida
+        return "data:image/jpeg;base64," + value
+    mime, name = value.split("|", 1)
+    path = UPLOADS_DIR / "instants" / name
+    if not path.is_file():
+        raise HTTPException(404, "Fayl topilmadi.")
+    return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
+
+
 @router.post("/api/instants")
 def send_instant(file: UploadFile = File(...), caption: str = Form(""), me: dict = Depends(get_current_user)):
-    raw = file.file.read(8_000_001)
-    if len(raw) > 8_000_000:
-        raise HTTPException(400, "Surat juda katta.")
-    try:
-        img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
-    except Exception:
-        raise HTTPException(400, "Surat yaroqsiz.")
-    img.thumbnail((1080, 1080))
-    out = io.BytesIO()
-    img.save(out, "JPEG", quality=80)
-    data = base64.b64encode(out.getvalue()).decode()
+    raw = file.file.read(12_000_001)
+    if len(raw) > 12_000_000:
+        raise HTTPException(400, "Fayl juda katta.")
+    mime = (file.content_type or "").split(";")[0].lower()
+    if mime not in ("video/mp4", "video/webm", "video/quicktime"):
+        try:
+            img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
+        except Exception:
+            raise HTTPException(400, "Surat yaroqsiz.")
+        img.thumbnail((1080, 1080))
+        out = io.BytesIO()
+        img.save(out, "JPEG", quality=80)
+        raw, mime = out.getvalue(), "image/jpeg"
+    folder = UPLOADS_DIR / "instants"
     now = datetime.now(timezone.utc).isoformat()
     with get_db() as conn:
         friends = [r[0] for r in conn.execute(MUTUAL, (me["id"],)).fetchall()]
         if not friends:
             raise HTTPException(400, "Hozircha o'zaro obunachingiz yo'q.")
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.iterdir():
+            if time.time() - old.stat().st_mtime > 86400:
+                old.unlink(missing_ok=True)
         conn.execute("DELETE FROM instants WHERE created_at <= ?", (_since(),))
-        for friend in friends:
+        name = uuid.uuid4().hex
+        (folder / name).write_bytes(raw)
+        # o'zimga yozilgan qator: "Mening suratlarim" uchun
+        for user_id in friends + [me["id"]]:
             conn.execute("INSERT INTO instants VALUES (?, ?, ?, ?, ?, ?)",
-                         (uuid.uuid4().hex, me["id"], friend, data, caption.strip()[:100], now))
+                         (uuid.uuid4().hex, me["id"], user_id, f"{mime}|{name}", caption.strip()[:100], now))
     return {"sent": len(friends)}
 
 
@@ -89,10 +109,18 @@ def send_instant(file: UploadFile = File(...), caption: str = Form(""), me: dict
 def inbox(me: dict = Depends(get_current_user)):
     with get_db() as conn:
         rows = conn.execute(
-            "SELECT i.id, u.username FROM instants i JOIN users u ON u.id = i.sender_id "
+            "SELECT i.id, u.username, u.avatar_url FROM instants i JOIN users u ON u.id = i.sender_id "
             f"WHERE i.recipient_id = ? AND i.created_at > ? AND i.sender_id IN ({MUTUAL}) ORDER BY i.created_at",
             (me["id"], _since(), me["id"])).fetchall()
     return {"instants": [dict(r) for r in rows]}
+
+
+@router.get("/api/instants/mine")
+def mine(me: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        rows = conn.execute("SELECT image, caption FROM instants WHERE sender_id = ? AND recipient_id = ? AND created_at > ? "
+                            "ORDER BY created_at DESC LIMIT 12", (me["id"], me["id"], _since())).fetchall()
+    return {"instants": [{"media": _data_url(r["image"]), "caption": r["caption"]} for r in rows]}
 
 
 @router.post("/api/instants/{instant_id}/open")
@@ -104,7 +132,7 @@ def open_instant(instant_id: str, me: dict = Depends(get_current_user)):
         # faqat birinchi so'rov o'chira oladi, shuning uchun surat bir marta ochiladi
         if not row or conn.execute("DELETE FROM instants WHERE id = ?", (instant_id,)).rowcount != 1:
             raise HTTPException(404, "Surat endi mavjud emas.")
-    return {"image": "data:image/jpeg;base64," + row["image"], "caption": row["caption"]}
+    return {"media": _data_url(row["image"]), "caption": row["caption"]}
 
 
 @router.get("/insta.js")
