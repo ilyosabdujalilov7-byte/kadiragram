@@ -3447,6 +3447,40 @@
       </button>`).join("");
   }
 
+  // Move the live story/reel camera out of the creation dialog so it behaves like a real page.
+  function openCameraCapturePage() {
+    const panel = $("#camera-capture-panel");
+    if (!panel) return;
+    const createModal = $("#create-modal");
+    if (!panel.__kgCameraHomeParent) {
+      panel.__kgCameraHomeParent = panel.parentNode;
+      panel.__kgCameraHomeNext = panel.nextSibling;
+      panel.__kgCreateModalWasOpen = !!createModal && !createModal.classList.contains("hidden");
+    }
+    document.body.appendChild(panel);
+    panel.classList.remove("hidden");
+    createModal?.classList.add("hidden");
+    document.body.classList.add("kg-camera-page-open");
+  }
+
+  function closeCameraCapturePage() {
+    const panel = $("#camera-capture-panel");
+    if (!panel) return;
+    const parent = panel.__kgCameraHomeParent;
+    const next = panel.__kgCameraHomeNext;
+    const reopenModal = panel.__kgCreateModalWasOpen;
+    if (parent) {
+      if (next && next.parentNode === parent) parent.insertBefore(panel, next);
+      else parent.appendChild(panel);
+    }
+    delete panel.__kgCameraHomeParent;
+    delete panel.__kgCameraHomeNext;
+    delete panel.__kgCreateModalWasOpen;
+    panel.classList.remove("is-live");
+    document.body.classList.remove("kg-camera-page-open");
+    if (reopenModal) $("#create-modal")?.classList.remove("hidden");
+  }
+
   function stopCameraStream() {
     if (state.cameraHoldTimer) clearTimeout(state.cameraHoldTimer);
     if (state.cameraAutoStopTimer) clearTimeout(state.cameraAutoStopTimer);
@@ -3489,6 +3523,7 @@
     let videoStream = null;
     let audioStream = null;
     try {
+      openCameraCapturePage();
       stopCameraStream();
       // Ask for the camera first. A denied/missing microphone must not block Story video.
       videoStream = await navigator.mediaDevices.getUserMedia({
@@ -3544,6 +3579,7 @@
       videoStream?.getTracks().forEach((track) => track.stop());
       audioStream?.getTracks().forEach((track) => track.stop());
       stopCameraStream();
+      closeCameraCapturePage();
       let message = "Kamerani ochib bo‘lmadi: " + (error?.message || "Noma’lum xato");
       if (error?.name === "NotAllowedError" || error?.name === "SecurityError") {
         message = "Kamera ruxsati bloklangan. Brauzer manzil satridagi qulf belgisini bosing → Sayt sozlamalari → Kamera: Ruxsat berish. Keyin sahifani yangilang.";
@@ -4011,6 +4047,7 @@
       const blob = new Blob(state.cameraChunks, { type: recorder.mimeType || "video/webm" });
       const file = new File([blob], `kadiragram-${Date.now()}.webm`, { type: "video/webm" });
       stopCameraStream();
+      closeCameraCapturePage();
       if (blob.size > 45 * 1024 * 1024) {
         showToast("Video 45 MB dan katta. Qisqaroq video yozing.", "alert");
         return;
@@ -6161,7 +6198,7 @@
     $("#camera-start-btn")?.addEventListener("click", startCameraCapture);
     $("#camera-close-btn")?.addEventListener("click", () => {
       stopCameraStream();
-      $("#camera-capture-panel")?.classList.remove("is-live");
+      closeCameraCapturePage();
     });
     $("#camera-gallery-btn")?.addEventListener("click", () => $("#create-file-input")?.click());
     $("#camera-flash-btn")?.addEventListener("click", toggleCameraTorch);
@@ -6458,7 +6495,8 @@
       if (e.key === "Escape") {
         closeAllDrawers();
         stopCameraStream();
-        $$(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
+        closeCameraCapturePage();
+        $(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
         state.activePostId = null;
         closeStoryViewer();
       }
