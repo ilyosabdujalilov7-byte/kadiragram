@@ -127,11 +127,14 @@ def mine(me: dict = Depends(get_current_user)):
 def open_instant(instant_id: str, me: dict = Depends(get_current_user)):
     with get_db() as conn:
         row = conn.execute(
-            f"SELECT image, caption FROM instants WHERE id = ? AND recipient_id = ? AND created_at > ? AND sender_id IN ({MUTUAL})",
+            f"SELECT sender_id, recipient_id, image, caption FROM instants WHERE id = ? AND recipient_id = ? AND created_at > ? AND sender_id IN ({MUTUAL})",
             (instant_id, me["id"], _since(), me["id"])).fetchone()
-        # faqat birinchi so'rov o'chira oladi, shuning uchun surat bir marta ochiladi
-        if not row or conn.execute("DELETE FROM instants WHERE id = ?", (instant_id,)).rowcount != 1:
+        if not row:
             raise HTTPException(404, "Surat endi mavjud emas.")
+        # Boshqa odamning bir martalik suratini ko'rganda uning nusxasi o'chadi.
+        # O'z suratini ko'rish esa "Mening suratlarim" arxividan o'chirmasligi kerak.
+        if int(row["sender_id"]) != int(row["recipient_id"]):
+            conn.execute("DELETE FROM instants WHERE id = ? AND recipient_id = ?", (instant_id, me["id"]))
     return {"media": _data_url(row["image"]), "caption": row["caption"]}
 
 
