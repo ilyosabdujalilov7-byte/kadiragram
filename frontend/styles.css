@@ -7417,3 +7417,39 @@ button.icon-btn:active,
   #camera-capture-panel.is-live .camera-side-modes button { min-height:38px; font-size:12px; }
   #camera-capture-panel.is-live #camera-effect-strip { min-height:88px; bottom:106px; }
 }
+
+
+/* The live camera is a standalone capture page, not a dialog overlay. */
+body.kg-camera-page-open {
+  overflow:hidden !important;
+  overscroll-behavior:none;
+  touch-action:pan-y;
+}
+body.kg-camera-page-open #camera-capture-panel.is-live {
+  position:fixed !important;
+  inset:0 !important;
+  z-index:2147483000 !important;
+  width:100vw !important;
+  width:100dvw !important;
+  height:100vh !important;
+  height:100dvh !important;
+  min-height:100vh !important;
+  min-height:100dvh !important;
+  max-width:none !important;
+  max-height:none !important;
+  margin:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  overflow:hidden !important;
+  background:#050609 !important;
+}
+body.kg-camera-page-open #camera-capture-panel .camera-studio-header {
+  position:fixed !important;
+  z-index:2147483001 !important;
+  top:max(10px,env(safe-area-inset-top)) !important;
+}
+body.kg-camera-page-open #camera-capture-panel .camera-studio-bottom {
+  position:fixed !important;
+  z-index:2147483001 !important;
+  bottom:max(10px,env(safe-area-inset-bottom)) !important;
+}
