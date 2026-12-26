@@ -271,7 +271,10 @@
 
   const state = {
     token: localStorage.getItem("pixgram_token") || "",
-    user: null,
+    user: (() => {
+      try { return JSON.parse(localStorage.getItem("pixgram_user") || "null"); }
+      catch (_) { return null; }
+    })(),
     theme: localStorage.getItem("pixgram_theme_choice") === "1" ? (localStorage.getItem("pixgram_theme") || "dark") : "dark",
     authPhone: "",
     authEmail: "",
@@ -601,9 +604,10 @@
     if (sharedPostId) setTimeout(() => openPostModal(sharedPostId), 300);
   }
 
-  // Complete login only after the freshly issued token is accepted by /api/auth/me.
-  // This prevents the form from reporting success while the app remains on the login screen.
-  window.addEventListener("kadiragram:login", async (event) => {
+  // Login credentials were already verified by POST /api/auth/login.
+  // Open the account immediately; /api/auth/me refreshes profile data in the background
+  // and a temporary network/API failure must never throw the user back to the login screen.
+  window.addEventListener("kadiragram:login", (event) => {
     const data = event.detail || {};
     const finish = (result) => {
       try { data.onResult?.(result); } catch (_) {}
@@ -613,23 +617,26 @@
       return;
     }
     state.token = data.token;
-    state.user = null;
+    state.user = data.user;
     try {
       localStorage.setItem("pixgram_token", data.token);
-      const session = await api("/api/auth/me");
-      if (!session?.user?.id) throw new Error("Sessiya tasdiqlanmadi. Qayta urinib ko'ring.");
-      state.user = session.user;
-      state.unreadNotifs = session.unread_notifications || 0;
-      state.onlineIds = new Set((session.online_user_ids || []).map(Number));
-      showApp();
-      finish({ ok: true });
+      localStorage.setItem("pixgram_user", JSON.stringify(data.user));
     } catch (error) {
-      state.user = null;
-      state.token = "";
-      localStorage.removeItem("pixgram_token");
-      showAuth();
-      finish({ ok: false, message: error?.message || "Akkauntga kirib bo'lmadi. Qayta urinib ko'ring." });
+      console.warn("[Kadiragram] Session storage unavailable:", error);
     }
+    showApp();
+    finish({ ok: true });
+    api("/api/auth/me").then((session) => {
+      if (session?.user?.id) {
+        state.user = session.user;
+        state.unreadNotifs = session.unread_notifications || 0;
+        state.onlineIds = new Set((session.online_user_ids || []).map(Number));
+        try { localStorage.setItem("pixgram_user", JSON.stringify(session.user)); } catch (_) {}
+        syncMyAvatars();
+      }
+    }).catch((error) => {
+      console.warn("[Kadiragram] Background session refresh failed; keeping signed-in session:", error);
+    });
   });
 
   function syncMyAvatars() {
@@ -872,6 +879,7 @@
     updateNotifBadge();
     updateMessagesBadge();
     localStorage.removeItem("pixgram_token");
+      localStorage.removeItem("pixgram_user");
     closeAllDrawers();
     $$(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
     closeStoryViewer();
@@ -6398,15 +6406,22 @@
       return;
     }
 
+    // Restore the last known profile immediately so a refresh or short network
+    // interruption does not look like an account logout.
+    if (state.user?.id) showApp();
+
     try {
       const me = await api("/api/auth/me");
-      state.user = me.user;
-      state.unreadNotifs = me.unread_notifications || 0;
-      state.onlineIds = new Set((me.online_user_ids || []).map(Number));
-      showApp();
-
-    } catch (_) {
-      showAuth();
+      if (me?.user?.id) {
+        state.user = me.user;
+        state.unreadNotifs = me.unread_notifications || 0;
+        state.onlineIds = new Set((me.online_user_ids || []).map(Number));
+        try { localStorage.setItem("pixgram_user", JSON.stringify(me.user)); } catch (_) {}
+        showApp();
+      }
+    } catch (error) {
+      console.warn("[Kadiragram] Session refresh failed; preserving saved session:", error);
+      if (!state.user?.id) showAuth();
     }
   }
 
