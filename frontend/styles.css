@@ -7103,17 +7103,26 @@ button.icon-btn:active,
 .seasonal-snow-cap i:nth-child(1){left:28%}.seasonal-snow-cap i:nth-child(2){left:52%;top:0}.seasonal-snow-cap i:nth-child(3){right:25%;top:4px}
 .seasonal-snow-cap.is-grabbed { cursor:grabbing; transition:none; }
 .seasonal-snow-cap.is-rolling {
-  left:50%; right:auto; top:-8px; width:18px; height:18px; border-radius:50%;
-  transform:translateX(var(--snow-roll-x,0)) translateY(0) rotate(0);
-  animation:seasonal-snow-roll 1s cubic-bezier(.35,.02,.7,.35) forwards;
+  left:50%; right:auto; top:-8px; width:19px; height:19px; border-radius:50%;
+  transform:translateX(0) translateY(0) rotate(0);
+  animation:seasonal-snow-roll 2.8s cubic-bezier(.2,.55,.35,1) forwards;
   pointer-events:none;
 }
 @keyframes seasonal-snow-roll {
-  0% { opacity:1; }
-  35% { transform:translateX(calc(var(--snow-roll-x,0) * .65)) translateY(10px) rotate(220deg) scale(1.05); }
-  100% { transform:translateX(var(--snow-roll-x,0)) translateY(105px) rotate(760deg) scale(.55); opacity:0; }
+  0% { opacity:1; transform:translateX(0) translateY(0) rotate(0) scale(1); }
+  22% { opacity:1; transform:translateX(calc(var(--snow-roll-x,0) * .22)) translateY(12px) rotate(210deg) scale(1.06); }
+  58% { opacity:.96; transform:translateX(calc(var(--snow-roll-x,0) * .62)) translateY(62px) rotate(560deg) scale(.92); }
+  100% { opacity:0; transform:translateX(var(--snow-roll-x,0)) translateY(145px) rotate(980deg) scale(.58); }
 }
 @media (max-width:860px) {
   .seasonal-snow-cap { top:-7px; height:11px; }
   .seasonal-snow-cap.is-rolling { top:-7px; }
 }
+
+/* Place the accumulated ridge directly over chat composer fields, including group-chat composers. */
+.seasonal-snow-host.chat-form > .seasonal-snow-cap,
+.seasonal-snow-host:has(> input[placeholder*="xabar" i]) > .seasonal-snow-cap,
+.seasonal-snow-host:has(> textarea[placeholder*="xabar" i]) > .seasonal-snow-cap {
+  left:14px; right:74px; top:-6px; height:9px;
+}
+.seasonal-snow-host.chat-form > .seasonal-snow-cap.is-rolling { left:35%; right:auto; top:-6px; }
