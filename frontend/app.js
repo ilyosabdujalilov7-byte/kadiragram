@@ -2739,7 +2739,9 @@
       ".sidebar-brand", ".auth-brand-row", ".chat-mobile-header",
       "#insta-notes", ".insta-person", ".insta-note-reply",
       ".chat-form", "#group-area", "#group-create-form",
-      ".group-create-form", ".group-chat-form"
+      ".group-create-form", ".group-chat-form",
+      'form:has(input[placeholder*="xabar" i])',
+      'form:has(textarea[placeholder*="xabar" i])'
     ];
     const attach = (root = document) => {
       if (!winter) return;
@@ -2772,15 +2774,15 @@
           dragging = false;
           const dx = event.clientX - startX, dy = event.clientY - startY;
           cap.classList.remove("is-grabbed");
-          if (Math.abs(dx) + Math.abs(dy) > 18) {
+          if (dx > 22) {
             cap.classList.add("is-rolling");
-            cap.style.setProperty("--snow-roll-x", Math.max(-170, Math.min(170, dx || (event.clientX - startX))) + "px");
+            cap.style.setProperty("--snow-roll-x", Math.max(90, Math.min(190, dx + 70)) + "px");
             window.setTimeout(() => {
               cap.remove();
               if (host.isConnected && [11, 0, 1].includes(new Date().getMonth())) {
-                window.setTimeout(() => attach(host), 650);
+                window.setTimeout(() => attach(host), 900);
               }
-            }, 1050);
+            }, 2900);
           } else {
             cap.style.removeProperty("--snow-push-x");
           }
