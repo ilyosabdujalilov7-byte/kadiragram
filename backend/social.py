@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from . import groups
 from .auth import get_current_user
-from .database import UPLOADS_DIR, get_db
+from .database import DATABASE_URL, UPLOADS_DIR, get_db
 
 router = APIRouter()
 router.include_router(groups.router)
@@ -25,10 +25,16 @@ def init():
     with get_db() as conn:
         conn.execute("CREATE TABLE IF NOT EXISTS notes (user_id INTEGER PRIMARY KEY, body TEXT NOT NULL, created_at TEXT NOT NULL, close_friends_only INTEGER NOT NULL DEFAULT 0)")
         conn.execute("CREATE TABLE IF NOT EXISTS close_friends (owner_id INTEGER NOT NULL, friend_id INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(owner_id, friend_id), FOREIGN KEY(owner_id) REFERENCES users(id) ON DELETE CASCADE, FOREIGN KEY(friend_id) REFERENCES users(id) ON DELETE CASCADE)")
-        try: conn.execute("ALTER TABLE notes ADD COLUMN close_friends_only INTEGER NOT NULL DEFAULT 0")
-        except Exception: pass
-        try: conn.execute("ALTER TABLE stories ADD COLUMN close_friends_only INTEGER NOT NULL DEFAULT 0")
-        except Exception: pass
+        if DATABASE_URL:
+            conn.execute("ALTER TABLE notes ADD COLUMN IF NOT EXISTS close_friends_only INTEGER NOT NULL DEFAULT 0")
+            conn.execute("ALTER TABLE stories ADD COLUMN IF NOT EXISTS close_friends_only INTEGER NOT NULL DEFAULT 0")
+        else:
+            note_columns = {row["name"] for row in conn.execute("PRAGMA table_info(notes)").fetchall()}
+            if "close_friends_only" not in note_columns:
+                conn.execute("ALTER TABLE notes ADD COLUMN close_friends_only INTEGER NOT NULL DEFAULT 0")
+            story_columns = {row["name"] for row in conn.execute("PRAGMA table_info(stories)").fetchall()}
+            if "close_friends_only" not in story_columns:
+                conn.execute("ALTER TABLE stories ADD COLUMN close_friends_only INTEGER NOT NULL DEFAULT 0")
         conn.execute("CREATE TABLE IF NOT EXISTS instants (id TEXT PRIMARY KEY, sender_id INTEGER NOT NULL, "
                      "recipient_id INTEGER NOT NULL, image TEXT NOT NULL, caption TEXT, created_at TEXT NOT NULL)")
         # Kamera suratlari diskka bog'lanib qolmasin: rasmning o'zi bazada saqlanadi.
