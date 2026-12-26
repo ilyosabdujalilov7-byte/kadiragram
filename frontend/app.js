@@ -1805,6 +1805,39 @@
       .join("");
   }
 
+
+  window.kgChooseCloseFriends = async function () {
+    const data = await api("/api/close-friends");
+    const selected = new Set((data.selected_ids || []).map(Number));
+    const overlay = document.createElement("div");
+    overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);display:grid;place-items:center;padding:16px";
+    const panel = document.createElement("div");
+    panel.style.cssText = "width:min(420px,100%);max-height:80vh;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:18px;padding:18px";
+    const title = document.createElement("h3"); title.textContent = "Yaqin do‘stlar"; panel.append(title);
+    (data.users || []).forEach(user => {
+      const label = document.createElement("label");
+      label.style.cssText = "display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--border)";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.value = user.id; cb.checked = selected.has(Number(user.id));
+      const img = document.createElement("img"); img.src = avatarUrl(user); img.style.cssText = "width:34px;height:34px;border-radius:50%;object-fit:cover";
+      const name = document.createElement("span"); name.textContent = "@" + user.username;
+      label.append(cb, img, name); panel.append(label);
+    });
+    if (!(data.users || []).length) { const empty = document.createElement("p"); empty.textContent = "Ro‘yxatga qo‘shish uchun avval o‘zaro obuna bo‘ling."; panel.append(empty); }
+    const actions = document.createElement("div"); actions.style.cssText = "display:flex;gap:8px;justify-content:flex-end;margin-top:16px";
+    const cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = "Bekor qilish";
+    const save = document.createElement("button"); save.type = "button"; save.textContent = "Saqlash"; save.className = "btn btn-primary";
+    cancel.onclick = () => overlay.remove();
+    save.onclick = async () => {
+      save.disabled = true;
+      try {
+        const user_ids = Array.from(panel.querySelectorAll("input[type=checkbox]:checked")).map(cb => Number(cb.value));
+        await api("/api/close-friends", { method: "PUT", body: JSON.stringify({ user_ids }) });
+        overlay.remove(); showToast("Yaqin do‘stlar ro‘yxati saqlandi.", "check");
+      } catch (err) { showToast(err.message, "alert"); save.disabled = false; }
+    };
+    actions.append(cancel, save); panel.append(actions); overlay.append(panel); document.body.append(overlay);
+  };
+
   async function loadStories() {
     try {
       const data = await api("/api/stories");
@@ -4046,6 +4079,7 @@
       submitButton.classList.toggle("hidden", !state.createFile);
     }
     document.body.classList.toggle("seasonal-story-camera", mode === "story");
+    $("#story-close-friends-row")?.classList.toggle("hidden", mode !== "story");
     $$(".create-mode-tab").forEach((t) => t.classList.toggle("active", t.getAttribute("data-create-mode") === mode));
     const fileInput = $("#create-file-input");
     if (mode === "reel") {
@@ -6191,6 +6225,7 @@
         fd.append("file", state.createFile);
         fd.append("caption", state.createMode === "story" ? encodeStoryCaption($("#create-caption").value.trim()) : $("#create-caption").value);
         fd.append("filter_name", state.createFilter);
+        if (state.createMode === "story") fd.append("close_friends_only", String($("#story-close-friends-only")?.checked || false));
         if (state.createMode === "post") {
           fd.append("location", $("#create-location").value);
           await api("/api/posts", { method: "POST", body: fd });
