@@ -96,9 +96,10 @@ def send_instant(file: UploadFile = File(...), caption: str = Form(""), me: dict
     folder = UPLOADS_DIR / "instants"
     now = datetime.now(timezone.utc).isoformat()
     with get_db() as conn:
-        friends = [r[0] for r in conn.execute(MUTUAL, (me["id"],)).fetchall()]
-        if not friends:
-            raise HTTPException(400, "Hozircha o'zaro obunachingiz yo'q.")
+        # Moment profil egasiga obuna bo'lgan barcha foydalanuvchilarga ko'rinadi.
+        followers = [r[0] for r in conn.execute(
+            "SELECT follower_id FROM follows WHERE following_id = ?", (me["id"],)
+        ).fetchall()]
         conn.execute("DELETE FROM instants WHERE created_at <= ?", (_since(),))
         name = uuid.uuid4().hex
         if mime.startswith("video/"):
@@ -115,12 +116,12 @@ def send_instant(file: UploadFile = File(...), caption: str = Form(""), me: dict
             conn.execute("INSERT INTO instant_media (id, mime, data) VALUES (?, ?, ?)", (name, mime, encoded))
             image_ref = f"db|{name}"
         # Har bir qabul qiluvchi uchun ko'rish qatori, rasmning o'zi esa bazada bir marta.
-        for user_id in friends + [me["id"]]:
+        for user_id in followers + [me["id"]]:
             conn.execute("INSERT INTO instants VALUES (?, ?, ?, ?, ?, ?)",
                          (uuid.uuid4().hex, me["id"], user_id, image_ref, caption.strip()[:100], now))
         conn.execute("DELETE FROM instant_media WHERE id NOT IN "
                      "(SELECT SUBSTR(image, 4) FROM instants WHERE image LIKE 'db|%')")
-    return {"sent": len(friends)}
+    return {"sent": len(followers)}
 
 
 @router.get("/api/instants")
@@ -128,7 +129,8 @@ def inbox(me: dict = Depends(get_current_user)):
     with get_db() as conn:
         rows = conn.execute(
             "SELECT i.id, u.username, u.avatar_url FROM instants i JOIN users u ON u.id = i.sender_id "
-            f"WHERE i.recipient_id = ? AND i.created_at > ? AND i.sender_id IN ({MUTUAL}) ORDER BY i.created_at",
+            "WHERE i.recipient_id = ? AND i.created_at > ? "
+            "AND i.sender_id IN (SELECT following_id FROM follows WHERE follower_id = ?) ORDER BY i.created_at",
             (me["id"], _since(), me["id"])).fetchall()
     return {"instants": [dict(r) for r in rows]}
 
@@ -151,7 +153,9 @@ def mine(me: dict = Depends(get_current_user)):
 def open_instant(instant_id: str, me: dict = Depends(get_current_user)):
     with get_db() as conn:
         row = conn.execute(
-            f"SELECT sender_id, recipient_id, image, caption FROM instants WHERE id = ? AND recipient_id = ? AND created_at > ? AND sender_id IN ({MUTUAL})",
+            "SELECT sender_id, recipient_id, image, caption FROM instants "
+            "WHERE id = ? AND recipient_id = ? AND created_at > ? "
+            "AND sender_id IN (SELECT following_id FROM follows WHERE follower_id = ?)",
             (instant_id, me["id"], _since(), me["id"])).fetchone()
         if not row:
             raise HTTPException(404, "Surat endi mavjud emas.")
