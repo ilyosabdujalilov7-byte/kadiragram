@@ -29,6 +29,7 @@ def init():
         # Kamera suratlari diskka bog'lanib qolmasin: rasmning o'zi bazada saqlanadi.
         conn.execute("CREATE TABLE IF NOT EXISTS instant_media (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL)")
         conn.execute("CREATE TABLE IF NOT EXISTS instant_views (instant_id TEXT NOT NULL, viewer_id INTEGER NOT NULL, viewed_at TEXT NOT NULL, PRIMARY KEY (instant_id, viewer_id))")
+        conn.execute("CREATE TABLE IF NOT EXISTS instant_reactions (instant_id TEXT NOT NULL, user_id INTEGER NOT NULL, emoji TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (instant_id, user_id))")
 
 
 def _since():
@@ -143,12 +144,18 @@ def inbox(me: dict = Depends(get_current_user)):
 @router.get("/api/instants/mine")
 def mine(me: dict = Depends(get_current_user)):
     with get_db() as conn:
-        rows = conn.execute("SELECT image, caption FROM instants WHERE sender_id = ? AND recipient_id = ? AND created_at > ? "
+        rows = conn.execute("SELECT id, image, caption FROM instants WHERE sender_id = ? AND recipient_id = ? AND created_at > ? "
                             "ORDER BY created_at DESC LIMIT 12", (me["id"], me["id"], _since())).fetchall()
         items, unavailable = [], 0
         for row in rows:
             try:
-                items.append({"media": _data_url(row["image"], conn), "caption": row["caption"]})
+                reactions = conn.execute(
+                    "SELECT r.emoji, u.id AS user_id, u.username, u.avatar_url FROM instant_reactions r "
+                    "JOIN users u ON u.id = r.user_id WHERE r.instant_id = ? ORDER BY r.created_at",
+                    (row["id"],),
+                ).fetchall()
+                items.append({"id": row["id"], "media": _data_url(row["image"], conn), "caption": row["caption"],
+                              "reactions": [dict(r) for r in reactions]})
             except HTTPException:
                 unavailable += 1
     return {"instants": items, "unavailable_count": unavailable}
@@ -168,7 +175,62 @@ def open_instant(instant_id: str, me: dict = Depends(get_current_user)):
             "INSERT OR IGNORE INTO instant_views (instant_id, viewer_id, viewed_at) VALUES (?, ?, ?)",
             (instant_id, me["id"], datetime.now(timezone.utc).isoformat()))
         media = _data_url(row["image"], conn)
-    return {"media": media, "caption": row["caption"]}
+        reaction = conn.execute("SELECT emoji FROM instant_reactions WHERE instant_id = ? AND user_id = ?",
+                                (instant_id, me["id"])).fetchone()
+    return {"id": instant_id, "media": media, "caption": row["caption"],
+            "my_reaction": reaction["emoji"] if reaction else None}
+
+
+class InstantReaction(BaseModel):
+    emoji: str
+
+
+@router.post("/api/instants/{instant_id}/react")
+async def react_to_instant(instant_id: str, payload: InstantReaction, me: dict = Depends(get_current_user)):
+    allowed = {"❤️", "😍", "😂", "🔥", "👏", "😮"}
+    emoji = payload.emoji.strip()
+    if emoji not in allowed:
+        raise HTTPException(400, "Bu reaksiya qo‘llab-quvvatlanmaydi.")
+    notification = None
+    with get_db() as conn:
+        moment = conn.execute(
+            "SELECT id, sender_id FROM instants WHERE id = ? AND recipient_id = sender_id AND created_at > ? "
+            "AND sender_id IN (SELECT following_id FROM follows WHERE follower_id = ?)",
+            (instant_id, _since(), me["id"])).fetchone()
+        if not moment:
+            raise HTTPException(404, "Moment topilmadi yoki muddati tugagan.")
+        owner_id = int(moment["sender_id"])
+        if owner_id == int(me["id"]):
+            raise HTTPException(400, "O‘z momentingizga reaksiya bosib bo‘lmaydi.")
+        existing = conn.execute("SELECT emoji FROM instant_reactions WHERE instant_id = ? AND user_id = ?",
+                                (instant_id, me["id"])).fetchone()
+        if existing and existing["emoji"] == emoji:
+            conn.execute("DELETE FROM instant_reactions WHERE instant_id = ? AND user_id = ?", (instant_id, me["id"]))
+            selected = None
+        else:
+            if existing:
+                conn.execute("UPDATE instant_reactions SET emoji = ?, created_at = ? WHERE instant_id = ? AND user_id = ?",
+                             (emoji, datetime.now(timezone.utc).isoformat(), instant_id, me["id"]))
+            else:
+                conn.execute("INSERT INTO instant_reactions (instant_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?)",
+                             (instant_id, me["id"], emoji, datetime.now(timezone.utc).isoformat()))
+            selected = emoji
+            created_at = datetime.now(timezone.utc).isoformat()
+            message = "momentingizga " + emoji + " reaksiyasini bosdi"
+            conn.execute(
+                "INSERT INTO notifications (recipient_id, actor_id, type, post_id, reel_id, instant_id, message, is_read, created_at) "
+                "VALUES (?, ?, 'instant_reaction', NULL, NULL, ?, ?, 0, ?)",
+                (owner_id, me["id"], instant_id, message, created_at))
+            notification = {"actor_id": me["id"], "actor_username": me["username"], "type": "instant_reaction",
+                            "instant_id": instant_id, "message": message, "created_at": created_at}
+        reactions = conn.execute(
+            "SELECT r.emoji, u.id AS user_id, u.username, u.avatar_url FROM instant_reactions r "
+            "JOIN users u ON u.id = r.user_id WHERE r.instant_id = ? ORDER BY r.created_at",
+            (instant_id,)).fetchall()
+    if notification:
+        from . import main
+        await main.ws_manager.send_to_user(owner_id, {"type": "notification", "notification": notification})
+    return {"my_reaction": selected, "reactions": [dict(r) for r in reactions]}
 
 
 @router.get("/insta.js")
