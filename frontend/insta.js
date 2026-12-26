@@ -71,6 +71,35 @@
     input.focus();
   }
 
+
+  function replyNote(note) {
+    const { box, close } = sheet();
+    box.classList.add("insta-note-reply");
+    const title = el("strong", "", "Zametkaga javob");
+    const quote = el("div", "insta-note-quote", note.body || "");
+    const input = Object.assign(el("textarea", "insta-note-reply-input"), {
+      rows: 3, maxLength: 600, placeholder: "Javobingizni yozing..."
+    });
+    const status = el("small", "insta-note-reply-status");
+    const send = button("insta-main", "Yuborish", async () => {
+      const body = input.value.trim();
+      if (!body) { status.textContent = "Javob matnini yozing."; return; }
+      send.disabled = true;
+      try {
+        await call("/api/messages/" + Number(note.id), {
+          method: "POST", body: JSON.stringify({ body: "Zametkangizga javob: " + body })
+        });
+        status.textContent = "Javob chatga yuborildi.";
+        setTimeout(close, 450);
+      } catch (error) {
+        status.textContent = error.message;
+        send.disabled = false;
+      }
+    });
+    box.append(title, quote, input, status, send);
+    input.focus();
+  }
+
   const avatar = (url) => (url?.startsWith("/") ? base + url : url || "favicon.svg");
 
   const reactionChoices = ["❤️", "😍", "😂", "🔥", "👏", "😮"];
@@ -308,7 +337,7 @@
       notes.sort((a, b) => (b.id === me) - (a.id === me));
       row.replaceChildren(...notes.map((n) => {
         const mine = n.id === me;
-        const item = button("insta-note", "", () => mine && editNote(n.body || "", item.querySelector("img").src));
+        const item = button("insta-note", "", () => mine ? editNote(n.body || "", item.querySelector("img").src) : replyNote(n));
         const src = n.avatar_url?.startsWith("/") ? base + n.avatar_url : n.avatar_url || "favicon.svg";
         const bubble = el("span", "insta-bubble", n.body || "Zametka...");
         const name = el("small", "", mine ? "Sizning zametkangiz" : n.username);
