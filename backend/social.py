@@ -141,6 +141,20 @@ def inbox(me: dict = Depends(get_current_user)):
     return {"instants": [dict(r) for r in rows]}
 
 
+@router.delete("/api/instants/{instant_id}")
+def delete_instant(instant_id: str, me: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        row = conn.execute("SELECT id FROM instants WHERE id = ? AND sender_id = ? AND recipient_id = sender_id AND created_at > ?",
+                           (instant_id, me["id"], _since())).fetchone()
+        if not row:
+            raise HTTPException(404, "Moment topilmadi yoki muddati tugagan.")
+        conn.execute("DELETE FROM instants WHERE id = ? AND sender_id = ?", (instant_id, me["id"]))
+        conn.execute("DELETE FROM instant_reactions WHERE instant_id = ?", (instant_id,))
+        conn.execute("DELETE FROM instant_views WHERE instant_id = ?", (instant_id,))
+        conn.execute("DELETE FROM notifications WHERE instant_id = ?", (instant_id,))
+    return {"ok": True}
+
+
 @router.get("/api/instants/mine")
 def mine(me: dict = Depends(get_current_user)):
     with get_db() as conn:
