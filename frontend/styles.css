@@ -7056,3 +7056,26 @@ button.icon-btn:active,
     object-fit: contain;
   }
 }
+
+
+/* Instagram-style compact, right-aligned photo snapshots in direct messages. */
+#chat-messages .chat-message-row:has(.chat-media-image) .chat-message-bubble {
+  width: min(50%, 250px) !important;
+  max-width: 50% !important;
+  margin-left: auto !important;
+  margin-right: 0 !important;
+}
+#chat-messages .chat-message-row:has(.chat-media-image) .chat-media-image-link,
+#chat-messages .chat-message-row:has(.chat-media-image) .chat-media-image {
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 300px !important;
+  object-fit: cover !important;
+}
+@media (max-width: 520px) {
+  #chat-messages .chat-message-row:has(.chat-media-image) .chat-message-bubble {
+    width: min(58%, 210px) !important;
+    max-width: 58% !important;
+  }
+}
