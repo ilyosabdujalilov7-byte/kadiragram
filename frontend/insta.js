@@ -73,14 +73,47 @@
 
   const avatar = (url) => (url?.startsWith("/") ? base + url : url || "favicon.svg");
 
-  function card(data, name) {
+  const reactionChoices = ["❤️", "😍", "😂", "🔥", "👏", "😮"];
+
+  function reactionList(items) {
+    const list = el("div", "insta-reaction-list");
+    if (!items || !items.length) { list.textContent = "Hali reaksiya yo‘q."; return list; }
+    list.append(el("strong", "", "Reaksiyalar (" + items.length + ")"));
+    items.forEach((r) => {
+      const person = el("div", "insta-reaction-person");
+      person.append(Object.assign(el("img"), { src: avatar(r.avatar_url), alt: "" }), el("span", "", r.username), el("b", "", r.emoji));
+      list.append(person);
+    });
+    return list;
+  }
+
+  function card(data, name, own = false) {
     const video = data.media.startsWith("data:video");
     const media = Object.assign(el(video ? "video" : "img", "insta-card"), { src: data.media });
     if (video) Object.assign(media, { controls: true, autoplay: true, playsInline: true });
     const wrap = el("div", "insta-center");
-    const who = el("strong", "", name), text = el("p", "", data.caption);
+    const who = el("strong", "", name || "Sizning momentingiz"), text = el("p", "", data.caption);
     who.dataset.userContent = text.dataset.userContent = "";
     wrap.append(who, media, text);
+    if (own) {
+      wrap.append(reactionList(data.reactions || []));
+    } else if (data.id) {
+      const bar = el("div", "insta-reaction-bar");
+      const label = el("span", "", "Reaksiya bildiring");
+      bar.append(label);
+      const buttons = reactionChoices.map((emoji) => button("insta-reaction-btn", emoji, async (event) => {
+        event.stopPropagation();
+        try {
+          const result = await call("/api/instants/" + data.id + "/react", { method: "POST", body: JSON.stringify({ emoji }) });
+          data.my_reaction = result.my_reaction;
+          buttons.forEach((b) => b.classList.toggle("selected", b.textContent === data.my_reaction));
+          label.textContent = data.my_reaction ? "Reaksiyangiz yuborildi" : "Reaksiya bekor qilindi";
+        } catch (e) { label.textContent = e.message; }
+      }));
+      buttons.forEach((b) => b.classList.toggle("selected", b.textContent === data.my_reaction));
+      bar.append(...buttons);
+      wrap.append(bar);
+    }
     return wrap;
   }
 
@@ -116,7 +149,7 @@
     box.append(el("strong", "", "Mening suratlarim"), list);
     try {
       const { instants, unavailable_count = 0 } = await call("/api/instants/mine");
-      list.append(...instants.map((i) => card(i, "")));
+      list.append(...instants.map((i) => card(i, "", true)));
       if (!instants.length && !unavailable_count) list.append(el("p", "", "Oxirgi 24 soatda surat yo‘q."));
       if (unavailable_count) list.append(el("p", "", `${unavailable_count} ta eski surat fayli serverda topilmadi. Yangi olingan suratlar endi bazada saqlanadi.`));
     } catch (e) { list.append(el("p", "", e.message)); }
