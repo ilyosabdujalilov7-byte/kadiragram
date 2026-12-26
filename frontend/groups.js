@@ -23,7 +23,7 @@
   function sheet(onClose) {
     const box = el("div", { className: "insta-sheet" });
     const close = () => { onClose?.(); box.remove(); };
-    box.append(btn("✕", close, "insta-close"));
+    box.append(icon("back", "Orqaga", close, "insta-close"));
     document.body.append(box);
     return { box, close };
   }
@@ -48,6 +48,117 @@
       list.append(...friends.map((f) => el("label", {}, el("input", { type: "checkbox", value: f.id }), user("span", f.username))));
       if (!friends.length) error.textContent = "Hozircha o‘zaro obunachingiz yo‘q.";
     } catch (e) { error.textContent = e.message; }
+  }
+
+  async function members(group, onClose) {
+    const { box } = sheet(onClose);
+    const list = el("div", { className: "group-friends" });
+    box.append(user("strong", group.name), list);
+    async function load() {
+      try {
+        const data = await json(`/api/groups/${group.id}/members`);
+        list.replaceChildren(...data.members.map((m) => {
+          const row = el("div", { className: "group-member" }, user("span", m.username));
+          if (m.id === data.admin) row.append(el("small", { textContent: "Admin" }));
+          else if (data.me === data.admin) row.append(btn("Chiqarish", async () => { await json(`/api/groups/${group.id}/remove/${m.id}`, new FormData()); load(); }));
+          return row;
+        }));
+      } catch (e) { list.textContent = e.message; }
+    }
+    load();
+  }
+
+  function voice(url) {
+    const audio = el("audio", { src: url, preload: "metadata", className: "chat-media-audio" });
+    const bars = [8, 13, 19, 11, 24, 16, 9, 20, 27, 14, 8, 18, 25, 12, 21, 29, 15, 9, 23, 17, 27, 12, 20, 14];
+    const wave = el("div", { className: "chat-audio-wave" }, ...bars.map((h) => { const b = el("span", { className: "chat-wave-bar" }); b.style.setProperty("--bar-height", `${h}px`); return b; }));
+    const time = el("span", { className: "chat-audio-duration", textContent: "0:00" });
+    const play = btn("▶", () => (audio.paused ? audio.play() : audio.pause()), "chat-audio-play");
+    const wrap = el("div", { className: "chat-audio-wrap" }, play, el("div", { className: "chat-audio-main" }, wave, el("div", { className: "chat-audio-details" }, time)), audio);
+    audio.onplay = () => { play.textContent = "❚❚"; };
+    audio.onpause = () => { play.textContent = "▶"; };
+    audio.ontimeupdate = () => {
+      const s = Math.floor(audio.currentTime);
+      time.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      const done = audio.duration ? (audio.currentTime / audio.duration) * bars.length : 0;
+      [...wave.children].forEach((b, i) => { b.style.opacity = i < done ? 1 : 0.45; });
+    };
+    return wrap;
+  }
+
+  async function videoCall(group) {
+    const session = Math.random().toString(36).slice(2), peers = new Map();
+    let stream, timer, config, outbox = [], open = true;
+    const hang = () => {
+      if (!open) return;
+      open = false;
+      clearTimeout(timer);
+      stream?.getTracks().forEach((t) => t.stop());
+      peers.forEach((p) => { p.pc.close(); p.tile.remove(); });
+      json(`/api/groups/${group.id}/call`, formData({ session, leave: "1" })).catch(() => {});
+    };
+    const { box, close } = sheet(hang);
+    const grid = el("div", { className: "call-grid" });
+    const status = el("small", { textContent: "Ulanmoqda..." });
+    const toggle = (kind, label) => btn(label, (e) => stream?.getTracks().filter((t) => t.kind === kind).forEach((t) => { t.enabled = !t.enabled; e.currentTarget.classList.toggle("off", !t.enabled); }));
+    box.append(grid, status, el("div", { className: "call-bar" }, toggle("audio", "Mikrofon"), toggle("video", "Kamera"), btn("Yakunlash", close, "insta-snap call-end")));
+    const tile = (src, name, muted) => {
+      const video = el("video", { autoplay: true, playsInline: true, muted, srcObject: src });
+      const t = el("div", { className: "call-tile" }, video, user("small", name));
+      grid.append(t);
+      return t;
+    };
+    function peer(info) {
+      const old = peers.get(info.id);
+      if (old?.session === info.session) return old;
+      if (old) { old.pc.close(); old.tile.remove(); }
+      const pc = new RTCPeerConnection(config), remote = new MediaStream();
+      stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+      pc.ontrack = (e) => { remote.addTrack(e.track); p.tile.querySelector("video").play().catch(() => {}); };
+      const p = { pc, session: info.session, tile: tile(remote, info.username, false) };
+      peers.set(info.id, p);
+      return p;
+    }
+    // barcha ICE manzillari yig'ilgach bitta xabar yuboriladi
+    async function describe(pc, to, desc) {
+      await pc.setLocalDescription(desc);
+      await new Promise((done) => {
+        if (pc.iceGatheringState === "complete") return done();
+        pc.onicegatheringstatechange = () => pc.iceGatheringState === "complete" && done();
+        setTimeout(done, 2500);
+      });
+      outbox.push({ to, data: { type: pc.localDescription.type, sdp: pc.localDescription.sdp, session } });
+    }
+    async function tick() {
+      const sending = outbox.splice(0);
+      try {
+        const data = await json(`/api/groups/${group.id}/call`, formData({ session, signals: JSON.stringify(sending) }));
+        if (!open) return;
+        for (const [id, p] of peers) if (!data.peers.some((x) => x.id === id)) { p.pc.close(); p.tile.remove(); peers.delete(id); }
+        for (const info of data.peers) {
+          const known = peers.get(info.id)?.session === info.session;
+          const p = peer(info);
+          // juftlikda bitta tomon taklif yuboradi
+          if (!known && data.me > info.id) describe(p.pc, info.id, await p.pc.createOffer()).catch(() => {});
+        }
+        for (const { from, data: msg } of data.signals) {
+          const p = peers.get(from);
+          if (!p || p.session !== msg.session) continue;
+          await p.pc.setRemoteDescription({ type: msg.type, sdp: msg.sdp });
+          if (msg.type === "offer") describe(p.pc, from, await p.pc.createAnswer()).catch(() => {});
+        }
+        status.textContent = `${data.peers.length + 1} kishi`;
+      } catch (e) { outbox.unshift(...sending); status.textContent = e.message; }
+      if (open) timer = setTimeout(tick, 1500);
+    }
+    try {
+      config = { iceServers: (await json("/api/call-config")).ice_servers };
+      const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: true });
+      if (!open) return media.getTracks().forEach((t) => t.stop());
+      stream = media;
+      tile(stream, "Siz", true);
+      tick();
+    } catch (_) { status.textContent = "Kamera va mikrofonga ruxsat bering."; }
   }
 
   function chat(group) {
@@ -98,19 +209,33 @@
         const url = URL.createObjectURL(await (await request(`/api/group-media/${m.id}`)).blob());
         urls.push(url);
         const kind = m.mime.split("/")[0];
-        holder.append(el(kind === "image" ? "img" : kind, { src: url, controls: kind !== "image", playsInline: true }));
+        holder.append(kind === "audio" ? voice(url) : el(kind === "image" ? "img" : "video", { src: url, className: `chat-media-${kind}`, controls: kind !== "image", playsInline: true }));
         log.scrollTop = log.scrollHeight;
       } catch (_) { holder.append("Fayl ochilmadi."); }
     }
 
+    const rows = new Map();
     async function load() {
-      const { me, messages } = await json(`/api/groups/${group.id}/messages`);
-      messages.filter((m) => !seen.has(m.id)).forEach((m) => {
+      const data = await json(`/api/groups/${group.id}/messages`);
+      const ids = new Set(data.messages.map((m) => m.id));
+      rows.forEach((row, id) => { if (!ids.has(id)) { row.remove(); rows.delete(id); seen.delete(id); } });
+      join.hidden = !data.live;
+      data.messages.filter((m) => !seen.has(m.id)).forEach((m) => {
         seen.add(m.id);
-        const item = el("div", { className: m.sender_id === me ? "group-msg mine" : "group-msg" }, user("small", m.username));
-        if (m.body) item.append(user("div", m.body));
-        if (m.mime) media(m, item);
-        log.append(item);
+        const mine = m.sender_id === data.me;
+        const bubble = el("div", { className: "chat-message-bubble" });
+        if (!mine) bubble.append(user("small", m.username));
+        if (m.body) bubble.append(user("div", m.body));
+        if (m.mime) media(m, bubble);
+        const row = el("div", { className: `chat-message-row ${mine ? "mine" : "theirs"}` }, bubble);
+        if (mine || data.me === data.admin) bubble.append(btn("O‘chirish", async () => {
+          try { await json(`/api/group-messages/${m.id}/delete`, new FormData()); row.remove(); }
+          catch (e) { status.textContent = e.message; }
+        }, "group-del"));
+        // o'chirish tugmasi xabar bosilganda chiqadi
+        bubble.onclick = () => bubble.classList.toggle("picked");
+        rows.set(m.id, row);
+        log.append(row);
         log.scrollTop = log.scrollHeight;
       });
     }
@@ -125,10 +250,14 @@
     // klaviatura ochilganda input uning ustida qoladi
     const fit = () => { if (!box.isConnected) return vv.removeEventListener("resize", fit); Object.assign(box.style, { height: `${vv.height}px`, top: `${vv.offsetTop}px` }); log.scrollTop = log.scrollHeight; };
     vv?.addEventListener("resize", fit);
-    const title = btn("", () => { close(); form(group); }, "group-title");
-    title.append(user("strong", group.name), " ");
-    title.insertAdjacentHTML("beforeend", window.kgIcon("edit"));
-    box.append(title, log, status, el("div", { className: "group-bar" }, input, icon("send", "Yuborish", submit), icon("image", "Rasm yoki video", () => gallery.click()), icon("camera", "Suratga olish", () => live.click()), mic, gallery, live));
+    const who = btn("", () => members(group), "group-title");
+    who.append(el("img", { src: group.avatar || "favicon.svg", alt: "" }), user("strong", group.name));
+    const title = el("div", { className: "group-head" }, who,
+      icon("edit", "Guruhni tahrirlash", () => { close(); form(group); }),
+      icon("video", "Video qo‘ng‘iroq", () => videoCall(group)));
+    const join = btn("Video qo‘ng‘iroqqa qo‘shilish", () => videoCall(group));
+    join.hidden = true;
+    box.append(title, join, log, status, el("div", { className: "group-bar" }, input, icon("send", "Yuborish", submit), icon("image", "Rasm yoki video", () => gallery.click()), icon("camera", "Suratga olish", () => live.click()), mic, gallery, live));
     poll();
   }
 
