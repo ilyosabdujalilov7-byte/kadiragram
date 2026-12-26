@@ -31,3 +31,17 @@
 .insta-footer { width:100%; display:flex; justify-content:space-between; align-items:center; gap:12px; font-weight:600; }
 .insta-share { border:0; border-radius:999px; padding:14px 26px; background:#4f5bff; color:#fff; font-weight:600; }
 .insta-share:disabled { opacity:.45; }
+
+#group-area { flex:none; max-height:40%; overflow-y:auto; display:grid; gap:6px; padding:8px 14px; }
+.group-row { display:flex; align-items:center; gap:12px; border:0; background:none; color:var(--text); text-align:left; }
+.group-row img { width:48px; height:48px; border-radius:50%; object-fit:cover; }
+.group-friends { display:grid; gap:10px; max-height:35vh; overflow-y:auto; }
+.insta-sheet.group-chat { justify-content:flex-start; height:100dvh; }
+.group-title { border:0; background:none; color:var(--text); }
+.group-log { flex:1; width:100%; overflow-y:auto; display:flex; flex-direction:column; gap:8px; }
+.group-msg { align-self:flex-start; max-width:80%; padding:8px 12px; border-radius:16px; background:var(--surface-soft); overflow-wrap:anywhere; }
+.group-msg.mine { align-self:flex-end; }
+.group-msg img, .group-msg video, .group-msg audio { display:block; max-width:100%; max-height:300px; }
+.group-bar { width:100%; display:flex; gap:4px; padding-bottom:env(safe-area-inset-bottom); }
+.group-bar .insta-snap { padding:8px 10px; }
+.insta-sheet .group-bar input { flex:1; width:auto; min-width:0; }
