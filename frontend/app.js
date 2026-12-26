@@ -36,6 +36,8 @@
       '.message-body,.message-content,.message-bubble,.chat-bubble,.chat-message,' +
       '.profile-bio,.reel-caption,.story-caption,.username,.user-name,.display-name,' +
       '.user-handle,.hashtag-link,.activity-user-content,[data-user-content],[data-no-translate],' +
+      '.caption-author,.follow-request-user,.post-location,.post-username,.profile-bio-name,.profile-bio-text,.profile-username,' +
+      '.reel-author-name,.reel-comment-body,.story-name,.user-row-sub,.user-row-username,#chat-user-name,' +
       '.logo,.logo-box,.brand-bottom,.foot-note,.mobile-brand-title,.sidebar-brand,.sidebar-brand-text,.desktop-brand-logo,.chat-mobile-header strong,#chat-messages'
     ));
   }
@@ -711,7 +713,7 @@
           <button type="button" class="follow-request-row settings-nav-btn" data-action="open-activity-content" data-content-kind="${isReel ? "reel" : "post"}" data-content-id="${Number(item.content_id)}">
             <img class="avatar sm" src="${media}" alt="" />
             <span class="follow-request-user">
-              <strong>@${esc(item.owner_username || "")}</strong>
+              <strong data-user-content>@${esc(item.owner_username || "")}</strong>
               <small${isLikes ? "" : ' class="activity-user-content"'}>${esc(detail)}</small>
               <small>${esc(timeAgo(item.activity_at))}</small>
             </span>
@@ -755,7 +757,7 @@
         ? accounts.map((account) => `
             <div class="linked-account-row">
               <span class="linked-account-info">
-                <strong>@${esc(account.username)}${verifiedHtml(account.is_verified)}</strong>
+                <strong data-user-content>@${esc(account.username)}${verifiedHtml(account.is_verified)}</strong>
                 <small>${esc(account.email)}</small>
               </span>
               <span class="linked-account-actions">
@@ -2423,7 +2425,7 @@
           <img class="avatar md" src="${esc(avatarUrl(user))}" alt="" />
           <span class="chat-conversation-info">
             <span class="chat-conversation-heading">
-              <strong>${esc(user.username || "user")}${verifiedHtml(user.is_verified)}</strong>
+              <strong data-user-content>${esc(user.username || "user")}${verifiedHtml(user.is_verified)}</strong>
               <time>${timeAgo(conversation.last_message_at)}</time>
             </span>
             <span class="chat-conversation-preview">${esc(String(conversation.last_message || "").startsWith("__KADIRAGRAM_REEL__:") ? "🎬 Reels yuborildi" : (conversation.last_message || ""))}</span>
@@ -2455,7 +2457,7 @@
         ? users.map((user) => `
             <button type="button" class="chat-person-item" data-action="open-chat-user" data-user-id="${user.id}">
               <img class="avatar md" src="${esc(avatarUrl(user))}" alt="" />
-              <span><strong>${esc(user.username)}${verifiedHtml(user.is_verified)}</strong><small>${esc(user.full_name)}</small></span>
+              <span><strong data-user-content>${esc(user.username)}${verifiedHtml(user.is_verified)}</strong><small>${esc(user.full_name)}</small></span>
               <span class="chat-person-message">Xabar</span>
             </button>
           `).join("")
@@ -2652,7 +2654,7 @@
             <div class="share-person-row">
               <img class="avatar md" src="${esc(avatarUrl(user))}" alt="" />
               <span class="share-person-info">
-                <strong>${esc(user.username)}${verifiedHtml(user.is_verified)}</strong>
+                <strong data-user-content>${esc(user.username)}${verifiedHtml(user.is_verified)}</strong>
                 <small>${esc(user.full_name || "")}</small>
               </span>
               <button type="button" class="btn ${state.shareSelectedUserIds.has(Number(user.id)) ? "btn-primary is-selected" : "btn-secondary"} btn-sm share-send-btn" data-action="share-toggle-user" data-user-id="${user.id}" aria-pressed="${state.shareSelectedUserIds.has(Number(user.id))}">${state.shareSelectedUserIds.has(Number(user.id)) ? "Tanlandi" : "Tanlash"}</button>
@@ -2945,7 +2947,7 @@
                 ? `<div class="comment-row">
                     <img class="avatar sm" src="${esc(avatarUrl(p))}" alt="" />
                     <div class="comment-content">
-                      <strong>${esc(p.username)}</strong> ${formatCaption(p.caption)}
+                      <strong data-user-content>${esc(p.username)}</strong> ${formatCaption(p.caption)}
                       <div class="comment-meta"><span>${timeAgo(p.created_at)}</span></div>
                     </div>
                   </div>`
@@ -3072,7 +3074,7 @@
           <div class="notif-item ${n.is_read ? "" : "unread"}" data-notif-post="${n.post_id || ""}" data-notif-reel="${n.reel_id || ""}" data-notif-user="${esc(n.actor_username)}">
             <img class="avatar sm" src="${esc(avatarUrl({ avatar_url: n.actor_avatar_url, username: n.actor_username, full_name: n.actor_full_name }))}" alt="" />
             <div class="notif-text">
-              <strong>${esc(n.actor_username)}</strong> ${esc(n.message)}
+              <strong data-user-content>${esc(n.actor_username)}</strong> ${esc(n.message)}
               <span class="notif-time">${timeAgo(n.created_at)}</span>
             </div>
             ${n.post_image_url ? renderMediaElement(n.post_image_url, null, { className: "notif-thumb", controls: false, muted: true }) : ""}
@@ -4094,8 +4096,8 @@
         <div class="story-viewer-row">
           <img class="avatar sm" src="${esc(avatarUrl(person))}" alt="" />
           <div class="story-viewer-details">
-            <strong>${esc(person.username)}${verifiedHtml(person.is_verified)}</strong>
-            ${person.full_name ? `<span>${esc(person.full_name)}</span>` : ""}
+            <strong data-user-content>${esc(person.username)}${verifiedHtml(person.is_verified)}</strong>
+            ${person.full_name ? `<span data-user-content>${esc(person.full_name)}</span>` : ""}
           </div>
           <span class="story-viewed-at">${esc(timeAgo(person.viewed_at))}</span>
           ${person.is_liked ? `<span class="story-viewer-like" title="Like bosgan">${ICONS.heartFilled}</span>` : ""}
@@ -4138,7 +4140,7 @@
     authorInfo.dataset.openProfile = group.user.username;
     authorInfo.innerHTML = `
       <img class="avatar xs" src="${esc(avatarUrl(group.user))}" alt="" />
-      <span>${esc(group.user.username)}</span>
+      <span data-user-content>${esc(group.user.username)}</span>
       <span style="font-weight:400;opacity:0.8;font-size:0.78rem;">${timeAgo(story.created_at)}</span>
     `;
     const img = $("#story-img");
@@ -5856,7 +5858,7 @@
           list.insertAdjacentHTML("beforeend", `<div class="comment-row reel-comment-row">
             <img class="avatar reel-comment-avatar" src="${esc(avatarUrl(res.comment))}" alt="" />
             <div class="comment-content">
-              <strong>${esc(res.comment.username)}${verifiedHtml(res.comment.is_verified)}</strong>
+              <strong data-user-content>${esc(res.comment.username)}${verifiedHtml(res.comment.is_verified)}</strong>
               <div class="reel-comment-body">${esc(res.comment.body)}</div>
               <div class="comment-meta"><span>${timeAgo(res.comment.created_at)}</span></div>
             </div>

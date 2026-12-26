@@ -65,7 +65,9 @@
     try {
       const data = await call(`/api/instants/${item.id}/open`, { method: "POST" });
       const { box } = sheet(refresh);
-      box.append(el("strong", "", item.username), Object.assign(el("img"), { src: data.image, alt: "" }), el("p", "", data.caption));
+      const name = el("strong", "", item.username), text = el("p", "", data.caption);
+      name.dataset.userContent = text.dataset.userContent = "";
+      box.append(name, Object.assign(el("img"), { src: data.image, alt: "" }), text);
     } catch (_) { refresh(); }
   }
 
@@ -81,7 +83,11 @@
         const mine = n.id === me;
         const item = button("insta-note", "", () => mine && editNote(n.body || ""));
         const src = n.avatar_url?.startsWith("/") ? base + n.avatar_url : n.avatar_url || "favicon.svg";
-        item.append(el("span", "insta-bubble", n.body || "Zametka..."), Object.assign(el("img"), { src, alt: "" }), el("small", "", mine ? "Sizning zametkangiz" : n.username));
+        const bubble = el("span", "insta-bubble", n.body || "Zametka...");
+        const name = el("small", "", mine ? "Sizning zametkangiz" : n.username);
+        if (n.body) bubble.dataset.userContent = "";
+        if (!mine) name.dataset.userContent = "";
+        item.append(bubble, Object.assign(el("img"), { src, alt: "" }), name);
         return item;
       }), button("insta-snap", instants.length ? `Ochish (${instants.length})` : "Momental surat", () => instants.length ? view(instants[0]) : camera()));
       if (instants.length) row.append(button("insta-snap", "Surat olish", camera));
