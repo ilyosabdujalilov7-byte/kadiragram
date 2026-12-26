@@ -23,7 +23,10 @@ MUTUAL = ("SELECT f.following_id FROM follows f JOIN follows b ON b.follower_id 
 def init():
     groups.init()
     with get_db() as conn:
-        conn.execute("CREATE TABLE IF NOT EXISTS notes (user_id INTEGER PRIMARY KEY, body TEXT NOT NULL, created_at TEXT NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS notes (user_id INTEGER PRIMARY KEY, body TEXT NOT NULL, created_at TEXT NOT NULL, close_friends_only INTEGER NOT NULL DEFAULT 0)")
+        conn.execute("CREATE TABLE IF NOT EXISTS close_friends (owner_id INTEGER NOT NULL, friend_id INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(owner_id, friend_id), FOREIGN KEY(owner_id) REFERENCES users(id) ON DELETE CASCADE, FOREIGN KEY(friend_id) REFERENCES users(id) ON DELETE CASCADE)")
+        try: conn.execute("ALTER TABLE notes ADD COLUMN close_friends_only INTEGER NOT NULL DEFAULT 0")
+        except Exception: pass
         conn.execute("CREATE TABLE IF NOT EXISTS instants (id TEXT PRIMARY KEY, sender_id INTEGER NOT NULL, "
                      "recipient_id INTEGER NOT NULL, image TEXT NOT NULL, caption TEXT, created_at TEXT NOT NULL)")
         # Kamera suratlari diskka bog'lanib qolmasin: rasmning o'zi bazada saqlanadi.
@@ -38,6 +41,11 @@ def _since():
 
 class Note(BaseModel):
     body: str
+    close_friends_only: bool = False
+
+
+class CloseFriendsUpdate(BaseModel):
+    user_ids: list[int] = []
 
 
 @router.get("/api/notes")
@@ -46,9 +54,36 @@ def notes(me: dict = Depends(get_current_user)):
         rows = conn.execute(
             "SELECT u.id, u.username, u.avatar_url, n.body FROM users u "
             "LEFT JOIN notes n ON n.user_id = u.id AND n.created_at > ? "
-            f"WHERE u.id = ? OR (n.body IS NOT NULL AND u.id IN ({MUTUAL})) ORDER BY n.created_at DESC",
-            (_since(), me["id"], me["id"])).fetchall()
+            f"WHERE u.id = ? OR (n.body IS NOT NULL AND (n.close_friends_only = 0 OR EXISTS (SELECT 1 FROM close_friends cf WHERE cf.owner_id = n.user_id AND cf.friend_id = ?)) AND u.id IN ({MUTUAL})) ORDER BY n.created_at DESC",
+            (_since(), me["id"], me["id"], me["id"])).fetchall()
     return {"me": me["id"], "notes": [dict(r) for r in rows]}
+
+
+@router.get("/api/close-friends")
+def get_close_friends(me: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        candidates = conn.execute(
+            f"SELECT u.id, u.username, u.full_name, u.avatar_url FROM users u WHERE u.id IN ({MUTUAL}) ORDER BY u.username",
+            (me["id"],),
+        ).fetchall()
+        selected = conn.execute("SELECT friend_id FROM close_friends WHERE owner_id = ?", (me["id"],)).fetchall()
+    return {"users": [dict(row) for row in candidates], "selected_ids": [int(row["friend_id"]) for row in selected]}
+
+
+@router.put("/api/close-friends")
+def update_close_friends(payload: CloseFriendsUpdate, me: dict = Depends(get_current_user)):
+    ids = list(dict.fromkeys(int(value) for value in payload.user_ids if int(value) != int(me["id"])))
+    with get_db() as conn:
+        mutual_ids = {int(row["id"]) for row in conn.execute(
+            f"SELECT u.id FROM users u WHERE u.id IN ({MUTUAL})", (me["id"],)
+        ).fetchall()}
+        if any(uid not in mutual_ids for uid in ids):
+            raise HTTPException(400, "Faqat o'zaro obunachilarni tanlash mumkin.")
+        conn.execute("DELETE FROM close_friends WHERE owner_id = ?", (me["id"],))
+        now = datetime.now(timezone.utc).isoformat()
+        conn.executemany("INSERT INTO close_friends (owner_id, friend_id, created_at) VALUES (?, ?, ?)",
+                         [(me["id"], uid, now) for uid in ids])
+    return {"ok": True, "selected_ids": ids}
 
 
 @router.put("/api/notes")
@@ -56,9 +91,9 @@ async def save_note(note: Note, me: dict = Depends(get_current_user)):
     body = note.body.strip()[:60]
     with get_db() as conn:
         if body:
-            conn.execute("INSERT INTO notes (user_id, body, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id) "
-                         "DO UPDATE SET body = excluded.body, created_at = excluded.created_at",
-                         (me["id"], body, datetime.now(timezone.utc).isoformat()))
+            conn.execute("INSERT INTO notes (user_id, body, created_at, close_friends_only) VALUES (?, ?, ?, ?) ON CONFLICT (user_id) "
+                         "DO UPDATE SET body = excluded.body, created_at = excluded.created_at, close_friends_only = excluded.close_friends_only",
+                         (me["id"], body, datetime.now(timezone.utc).isoformat(), int(note.close_friends_only)))
             from . import main as app_main
             mention_targets = await app_main._deliver_mention_messages(conn, body, me, "note", me["id"], "")
         else:
