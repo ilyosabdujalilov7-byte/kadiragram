@@ -175,52 +175,99 @@
   async function mine() {
     const { box } = sheet();
     const heading = el("strong", "insta-gallery-heading", "Mening momentlarim");
+    const toolbar = el("div", "insta-gallery-toolbar");
+    const selectBtn = button("insta-gallery-select", "Tanlash", () => {
+      selecting = !selecting;
+      selected.clear();
+      renderToolbar();
+      renderTiles();
+    });
+    const deleteBtn = button("insta-gallery-delete-selected", "Tanlanganlarni o‘chirish", async () => {
+      if (!selected.size) return;
+      if (!confirm(selected.size + " ta moment o‘chirilsinmi?")) return;
+      deleteBtn.disabled = true;
+      try {
+        for (const id of [...selected]) await call("/api/instants/" + id, { method: "DELETE" });
+        items = items.filter((item) => !selected.has(Number(item.id)));
+        selected.clear();
+        if (!items.length) list.replaceChildren(el("p", "insta-gallery-empty", "Oxirgi 24 soatda surat yo‘q."));
+        else renderTiles();
+        selecting = false;
+        renderToolbar();
+      } catch (e) {
+        alert(e.message || "Momentlarni o‘chirib bo‘lmadi.");
+        deleteBtn.disabled = false;
+      }
+    });
     const list = el("div", "insta-gallery-grid");
-    box.append(heading, list);
-    try {
-      const { instants, unavailable_count = 0 } = await call("/api/instants/mine");
-      if (!instants.length && !unavailable_count) list.append(el("p", "insta-gallery-empty", "Oxirgi 24 soatda surat yo‘q."));
-      instants.forEach((item) => {
-        let holdTimer, longPressed = false;
+    let items = [];
+    let selecting = false;
+    const selected = new Set();
+    function renderToolbar() {
+      toolbar.replaceChildren(selectBtn);
+      selectBtn.textContent = selecting ? "Bekor qilish" : "Tanlash";
+      if (selecting) {
+        const count = el("span", "insta-gallery-selected-count", selected.size + " ta tanlandi");
+        toolbar.append(count, deleteBtn);
+        deleteBtn.disabled = selected.size === 0;
+      }
+    }
+    function renderTiles() {
+      list.replaceChildren();
+      items.forEach((item) => {
         const tile = el("div", "insta-gallery-tile");
         tile.tabIndex = 0;
         tile.setAttribute("role", "button");
-        const video = item.media.startsWith("data:video");
+        const video = String(item.media || "").startsWith("data:video") || /\\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(item.media || "");
         const media = Object.assign(el(video ? "video" : "img", "insta-gallery-thumb"), { src: item.media, alt: "Moment" });
         if (video) Object.assign(media, { muted: true, playsInline: true, preload: "metadata" });
         tile.append(media);
         const reactions = item.reactions || [];
         if (reactions.length) tile.append(el("span", "insta-gallery-reaction-count", (reactions[reactions.length - 1].emoji || "❤️") + " " + reactions.length));
-        const showDelete = () => {
-          if (tile.querySelector(".insta-gallery-delete-pop")) return;
-          longPressed = true;
-          const menu = el("div", "insta-gallery-delete-pop");
-          const del = button("insta-gallery-delete-btn", "O‘chirish", async (event) => {
-            event.stopPropagation();
-            if (!confirm("Bu moment butunlay o‘chirilsinmi?")) return;
-            del.disabled = true;
-            try { await call("/api/instants/" + item.id, { method: "DELETE" }); tile.remove(); menu.remove(); }
-            catch (e) { del.disabled = false; alert(e.message); }
-          });
-          menu.append(del, button("", "Bekor qilish", () => menu.remove()));
-          tile.append(menu);
+        if (selecting) {
+          tile.classList.toggle("is-selected", selected.has(Number(item.id)));
+          const mark = el("span", "insta-gallery-select-mark", selected.has(Number(item.id)) ? "✓" : "");
+          tile.append(mark);
+        }
+        const toggle = () => {
+          const id = Number(item.id);
+          if (selected.has(id)) selected.delete(id); else selected.add(id);
+          renderToolbar();
+          renderTiles();
         };
-        tile.addEventListener("pointerdown", () => { longPressed = false; holdTimer = setTimeout(showDelete, 600); });
-        ["pointerup", "pointerleave", "pointercancel"].forEach((event) => tile.addEventListener(event, () => clearTimeout(holdTimer)));
-        tile.addEventListener("contextmenu", (event) => { event.preventDefault(); showDelete(); });
-        tile.addEventListener("click", (event) => { if (!longPressed) showMoment(item); else { event.preventDefault(); event.stopPropagation(); } });
-        tile.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (!longPressed) showMoment(item); } });
+        tile.addEventListener("click", (event) => {
+          if (selecting) { event.preventDefault(); toggle(); }
+          else showMoment(item);
+        });
+        tile.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            if (selecting) toggle(); else showMoment(item);
+          }
+        });
         list.append(tile);
       });
-      if (unavailable_count) list.append(el("p", "insta-gallery-empty", `${unavailable_count} ta eski surat fayli serverda topilmadi.`));
-
+    }
+    box.append(heading, toolbar, list);
+    try {
+      const { instants = [], unavailable_count = 0 } = await call("/api/instants/mine");
+      items = instants;
+      renderToolbar();
+      renderTiles();
+      if (!items.length && !unavailable_count) list.append(el("p", "insta-gallery-empty", "Oxirgi 24 soatda surat yo‘q."));
+      if (unavailable_count) list.append(el("p", "insta-gallery-empty", unavailable_count + " ta eski surat fayli serverda topilmadi."));
       function showMoment(item) {
         heading.textContent = "Moment";
+        toolbar.hidden = true;
         list.className = "insta-moment-detail-list";
-        const back = button("insta-gallery-back", "‹  Orqaga", () => { heading.textContent = "Mening momentlarim"; list.className = "insta-gallery-grid"; list.replaceChildren(...Array.from(list._tiles || [])); });
+        const back = button("insta-gallery-back", "‹  Orqaga", () => {
+          heading.textContent = "Mening momentlarim";
+          toolbar.hidden = false;
+          list.className = "insta-gallery-grid";
+          renderTiles();
+        });
         const detail = card(item, "", true);
         detail.classList.add("insta-moment-detail");
-        list._tiles = Array.from(list.children);
         list.replaceChildren(back, detail);
       }
     } catch (e) { list.append(el("p", "insta-gallery-empty", e.message)); }
