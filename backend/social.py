@@ -28,6 +28,7 @@ def init():
                      "recipient_id INTEGER NOT NULL, image TEXT NOT NULL, caption TEXT, created_at TEXT NOT NULL)")
         # Kamera suratlari diskka bog'lanib qolmasin: rasmning o'zi bazada saqlanadi.
         conn.execute("CREATE TABLE IF NOT EXISTS instant_media (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS instant_views (instant_id TEXT NOT NULL, viewer_id INTEGER NOT NULL, viewed_at TEXT NOT NULL, PRIMARY KEY (instant_id, viewer_id))")
 
 
 def _since():
@@ -127,11 +128,15 @@ def send_instant(file: UploadFile = File(...), caption: str = Form(""), me: dict
 @router.get("/api/instants")
 def inbox(me: dict = Depends(get_current_user)):
     with get_db() as conn:
+        # Har bir momentning muallifga tegishli nusxasi barcha obunachilar uchun manba bo'ladi.
+        # Shu yo'l bilan eski joylangan momentlar ham yangi obunachilarga ko'rinadi.
         rows = conn.execute(
             "SELECT i.id, u.username, u.avatar_url FROM instants i JOIN users u ON u.id = i.sender_id "
-            "WHERE i.recipient_id = ? AND i.created_at > ? "
-            "AND i.sender_id IN (SELECT following_id FROM follows WHERE follower_id = ?) ORDER BY i.created_at",
-            (me["id"], _since(), me["id"])).fetchall()
+            "WHERE i.recipient_id = i.sender_id AND i.created_at > ? "
+            "AND i.sender_id IN (SELECT following_id FROM follows WHERE follower_id = ?) "
+            "AND NOT EXISTS (SELECT 1 FROM instant_views v WHERE v.instant_id = i.id AND v.viewer_id = ?) "
+            "ORDER BY i.created_at",
+            (_since(), me["id"], me["id"])).fetchall()
     return {"instants": [dict(r) for r in rows]}
 
 
@@ -154,15 +159,14 @@ def open_instant(instant_id: str, me: dict = Depends(get_current_user)):
     with get_db() as conn:
         row = conn.execute(
             "SELECT sender_id, recipient_id, image, caption FROM instants "
-            "WHERE id = ? AND recipient_id = ? AND created_at > ? "
+            "WHERE id = ? AND recipient_id = sender_id AND created_at > ? "
             "AND sender_id IN (SELECT following_id FROM follows WHERE follower_id = ?)",
-            (instant_id, me["id"], _since(), me["id"])).fetchone()
+            (instant_id, _since(), me["id"])).fetchone()
         if not row:
             raise HTTPException(404, "Surat endi mavjud emas.")
-        # Boshqa odamning bir martalik suratini ko'rganda uning nusxasi o'chadi.
-        # O'z suratini ko'rish esa "Mening suratlarim" arxividan o'chirmasligi kerak.
-        if int(row["sender_id"]) != int(row["recipient_id"]):
-            conn.execute("DELETE FROM instants WHERE id = ? AND recipient_id = ?", (instant_id, me["id"]))
+        conn.execute(
+            "INSERT OR IGNORE INTO instant_views (instant_id, viewer_id, viewed_at) VALUES (?, ?, ?)",
+            (instant_id, me["id"], datetime.now(timezone.utc).isoformat()))
         media = _data_url(row["image"], conn)
     return {"media": media, "caption": row["caption"]}
 
