@@ -12,7 +12,7 @@ from typing import Iterator
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
-UPLOADS_DIR = BASE_DIR / "uploads"
+UPLOADS_DIR = Path(os.environ.get("KADIRAGRAM_UPLOADS_DIR", str(BASE_DIR / "uploads"))).expanduser().resolve()
 DB_PATH = DATA_DIR / "pixgram.db"
 
 # DATABASE_URL berilsa Postgres (Supabase) ishlatiladi, bo'lmasa lokal SQLite.
