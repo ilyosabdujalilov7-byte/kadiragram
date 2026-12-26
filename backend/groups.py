@@ -87,6 +87,8 @@ def create(name: str = Form(...), members: str = Form(...), avatar: UploadFile =
 def edit(group_id: str, name: str = Form(...), avatar: UploadFile = File(None), me: dict = Depends(get_current_user)):
     with get_db() as conn:
         _member(conn, group_id, me["id"])
+        if _admin(conn, group_id) != me["id"]:
+            raise HTTPException(403, "Guruhni faqat admin tahrirlay oladi.")
         if name.strip():
             conn.execute("UPDATE chat_groups SET name = ? WHERE id = ?", (name.strip()[:40], group_id))
         if avatar:
