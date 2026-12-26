@@ -26,6 +26,7 @@ def init():
         conn.execute("CREATE TABLE IF NOT EXISTS group_members (group_id TEXT NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (group_id, user_id))")
         conn.execute("CREATE TABLE IF NOT EXISTS group_messages (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, sender_id INTEGER NOT NULL, "
                      "body TEXT, media TEXT, mime TEXT, created_at TEXT NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS group_message_reactions (message_id TEXT NOT NULL, user_id INTEGER NOT NULL, emoji TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (message_id, user_id))")
 
 
 def _admin(conn, group_id):
@@ -146,6 +147,45 @@ def delete_message(message_id: str, me: dict = Depends(get_current_user)):
     if row["media"]:
         (UPLOADS_DIR / "groups" / row["media"]).unlink(missing_ok=True)
     return {"ok": True}
+
+
+@router.post("/api/group-messages/{message_id}/edit")
+def edit_message(message_id: str, body: str = Form(...), me: dict = Depends(get_current_user)):
+    body = body.strip()[:2000]
+    if not body:
+        raise HTTPException(400, "Xabar bo‘sh.")
+    with get_db() as conn:
+        row = conn.execute("SELECT group_id, sender_id, mime FROM group_messages WHERE id = ?", (message_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Xabar topilmadi.")
+        _member(conn, row["group_id"], me["id"])
+        if row["sender_id"] != me["id"] or row["mime"]:
+            raise HTTPException(403, "Faqat o‘zingiz yuborgan matnli xabarni tahrirlaysiz.")
+        conn.execute("UPDATE group_messages SET body = ? WHERE id = ?", (body, message_id))
+    return {"ok": True}
+
+
+@router.post("/api/group-messages/{message_id}/reaction")
+def react_message(message_id: str, emoji: str = Form(...), me: dict = Depends(get_current_user)):
+    allowed = {"❤️", "😂", "😮", "😢", "🔥", "👍", "👎", "🥰", "🎉", "🙏", "😍", "👏"}
+    emoji = emoji.strip()
+    if emoji not in allowed:
+        raise HTTPException(400, "Reaksiya noto‘g‘ri.")
+    with get_db() as conn:
+        row = conn.execute("SELECT group_id FROM group_messages WHERE id = ?", (message_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Xabar topilmadi.")
+        _member(conn, row["group_id"], me["id"])
+        current = conn.execute("SELECT emoji FROM group_message_reactions WHERE message_id = ? AND user_id = ?", (message_id, me["id"])).fetchone()
+        if current and current["emoji"] == emoji:
+            conn.execute("DELETE FROM group_message_reactions WHERE message_id = ? AND user_id = ?", (message_id, me["id"]))
+        else:
+            conn.execute("INSERT INTO group_message_reactions (message_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?) "
+                         "ON CONFLICT(message_id, user_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at",
+                         (message_id, me["id"], emoji, _now()))
+        reactions = conn.execute("SELECT r.emoji, r.user_id, u.username FROM group_message_reactions r JOIN users u ON u.id = r.user_id WHERE r.message_id = ? ORDER BY r.created_at", (message_id,)).fetchall()
+        mine = conn.execute("SELECT emoji FROM group_message_reactions WHERE message_id = ? AND user_id = ?", (message_id, me["id"])).fetchone()
+    return {"reactions": [dict(r) for r in reactions], "my_reaction": mine["emoji"] if mine else None}
 
 
 @router.get("/api/groups/{group_id}/members")
