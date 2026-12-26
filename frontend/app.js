@@ -2510,6 +2510,20 @@
   }
 
   function renderChatMessageBody(body, isRead = true, mine = false) {
+    const mentionMatch = String(body || "").match(/^__KADIRAGRAM_MENTION__:(.+)$/s);
+    if (mentionMatch) {
+      let mention = {};
+      try { mention = JSON.parse(mentionMatch[1]); } catch (_) {}
+      const mediaUrl = String(mention.media_url || "");
+      const safeMedia = mediaUrl.startsWith("/") || /^https:\/\//i.test(mediaUrl) ? mediaUrl : "";
+      const isVideo = mention.kind === "reel" || /\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(mediaUrl);
+      const media = safeMedia
+        ? (isVideo
+          ? \`<video class="chat-reel-preview-media" src="\${esc(safeMedia)}" controls playsinline preload="metadata"></video>\`
+          : \`<img class="chat-reel-preview-media" src="\${esc(safeMedia)}" alt="Belgilangan media" loading="lazy" />\`)
+        : "";
+      return \`<div class="chat-reel-preview chat-mention-preview"><strong>@\${esc(mention.username || "foydalanuvchi")} sizni belgiladi</strong>\${media}<span>\${esc(mention.text || "")}</span><small>\${esc(mention.kind === "reel" ? "Reels" : mention.kind === "story" ? "Hikoya" : "Post")}</small></div>\`;
+    }
     const callMatch = String(body || "").match(/^__KADIRAGRAM_CALL__:(.+)$/);
     if (callMatch) {
       let event = {};
