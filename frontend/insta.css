@@ -45,3 +45,19 @@
 .group-bar { width:100%; display:flex; gap:4px; padding-bottom:env(safe-area-inset-bottom); }
 .group-bar .insta-snap { padding:8px 10px; }
 .insta-sheet .group-bar input { flex:1; width:auto; min-width:0; }
+
+#insta-stack { position:fixed; right:-34px; bottom:calc(100px + env(safe-area-inset-bottom)); z-index:50; width:76px; height:100px; padding:0; border:0; background:none; }
+#insta-stack img, #insta-stack span { position:absolute; inset:0; width:68px; height:90px; object-fit:cover; border-radius:15px; border:2px solid var(--text); background:var(--surface-soft); transform:rotate(-10deg); }
+#insta-stack img { filter:blur(2px); }
+#insta-stack img:nth-child(2) { transform:rotate(2deg); }
+#insta-stack img:nth-child(3) { transform:rotate(10deg); }
+#insta-stack span { display:flex; align-items:center; padding-left:6px; font-size:22px; }
+.insta-center { display:flex; flex-direction:column; align-items:center; gap:8px; width:100%; }
+.insta-sheet .insta-card { width:min(100%,360px); height:min(55vh,480px); object-fit:cover; border-radius:15px; background:#000; }
+.insta-sheet video.mirror { transform:scaleX(-1); }
+.insta-tools { position:absolute; top:calc(12px + env(safe-area-inset-top)); right:12px; display:flex; gap:8px; }
+.insta-tools button, .insta-flip { border:0; border-radius:50%; width:44px; height:44px; background:var(--surface-soft); font-size:20px; }
+.insta-controls { display:grid; grid-template-columns:44px 76px 44px; gap:28px; align-items:center; }
+.insta-controls .insta-shutter { grid-column:2; width:76px; height:76px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.insta-controls .insta-shutter.recording { background:#ff3040; transform:scale(1.15); }
+.insta-list { width:100%; max-height:80vh; overflow-y:auto; display:grid; gap:16px; }

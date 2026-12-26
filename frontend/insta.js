@@ -55,42 +55,139 @@
     input.focus();
   }
 
+  const avatar = (url) => (url?.startsWith("/") ? base + url : url || "favicon.svg");
+
+  function card(data, name) {
+    const video = data.media.startsWith("data:video");
+    const media = Object.assign(el(video ? "video" : "img", "insta-card"), { src: data.media });
+    if (video) Object.assign(media, { controls: true, autoplay: true, playsInline: true });
+    const wrap = el("div", "insta-center");
+    const who = el("strong", "", name), text = el("p", "", data.caption);
+    who.dataset.userContent = text.dataset.userContent = "";
+    wrap.append(who, media, text);
+    return wrap;
+  }
+
+  function viewer(queue) {
+    const { box, close } = sheet(refresh);
+    const stage = el("div", "insta-center");
+    const tools = el("div", "insta-tools");
+    const open = (fn) => () => { close(); fn(); };
+    const gallery = button("", "🖼", open(mine)), cam = button("", "📷", open(camera));
+    gallery.ariaLabel = "Mening suratlarim";
+    cam.ariaLabel = "Suratga olish";
+    tools.append(gallery, cam);
+    let busy = false;
+    async function next() {
+      if (busy) return;
+      const item = queue.shift();
+      if (!item) return stage.replaceChildren(el("p", "", "Yangi surat yo‘q."));
+      busy = true;
+      try { stage.replaceChildren(card(await call(`/api/instants/${item.id}/open`, { method: "POST" }), item.username)); }
+      catch (e) { stage.replaceChildren(el("p", "", e.message)); }
+      busy = false;
+    }
+    stage.onclick = next;
+    box.append(tools, stage);
+    next();
+  }
+
+  async function mine() {
+    const { box } = sheet();
+    const list = el("div", "insta-list");
+    box.append(el("strong", "", "Mening suratlarim"), list);
+    try {
+      const { instants } = await call("/api/instants/mine");
+      list.append(...instants.map((i) => card(i, "")));
+      if (!instants.length) list.append(el("p", "", "Oxirgi 24 soatda surat yo‘q."));
+    } catch (e) { list.append(el("p", "", e.message)); }
+  }
+
   async function camera() {
-    let stream, closed = false;
-    const { box, close } = sheet(() => { closed = true; stream?.getTracks().forEach((t) => t.stop()); });
-    const video = Object.assign(el("video"), { autoplay: true, muted: true, playsInline: true });
+    let stream, recorder, timer, limit, facing = "user", closed = false, pressed = false;
+    const stop = () => stream?.getTracks().forEach((t) => t.stop());
+    const { box, close } = sheet(() => {
+      closed = true;
+      clearTimeout(timer); clearTimeout(limit);
+      if (recorder?.state === "recording") { recorder.onstop = null; recorder.stop(); }
+      stop();
+    });
+    const video = Object.assign(el("video", "insta-card"), { autoplay: true, muted: true, playsInline: true });
     const caption = Object.assign(el("input"), { maxLength: 100, placeholder: "Izoh (ixtiyoriy)" });
-    const status = el("p", "", "O‘zaro obunachilarga yuboriladi, bir marta ko‘rinadi.");
-    const shoot = button("insta-shutter", "", () => {
+    const status = el("p", "", "Bir marta bosing: surat. Bosib turing: video.");
+
+    async function start() {
+      stop();
+      const constraints = { video: { facingMode: facing }, audio: true };
+      try {
+        const next = await navigator.mediaDevices.getUserMedia(constraints).catch(() => navigator.mediaDevices.getUserMedia({ video: constraints.video }));
+        if (closed) return next.getTracks().forEach((t) => t.stop());
+        stream = video.srcObject = next;
+        video.classList.toggle("mirror", facing === "user");
+      } catch (_) { status.textContent = "Kameraga ruxsat bering (HTTPS kerak)."; }
+    }
+    async function send(blob) {
+      const form = new FormData();
+      form.append("file", blob, "instant");
+      form.append("caption", caption.value);
+      shoot.disabled = true;
+      status.textContent = "Yuborilmoqda...";
+      try { status.textContent = `${(await call("/api/instants", { method: "POST", body: form })).sent} kishiga yuborildi.`; setTimeout(close, 1200); }
+      catch (e) { status.textContent = e.message; shoot.disabled = false; }
+    }
+    function photo() {
       if (!video.videoWidth) return;
       const canvas = Object.assign(el("canvas"), { width: video.videoWidth, height: video.videoHeight });
       canvas.getContext("2d").drawImage(video, 0, 0);
-      shoot.disabled = true;
-      canvas.toBlob(async (blob) => {
-        const form = new FormData();
-        form.append("file", blob, "instant.jpg");
-        form.append("caption", caption.value);
-        try { status.textContent = `${(await call("/api/instants", { method: "POST", body: form })).sent} kishiga yuborildi.`; setTimeout(close, 1200); }
-        catch (e) { status.textContent = e.message; shoot.disabled = false; }
-      }, "image/jpeg", 0.85);
-    });
+      canvas.toBlob(send, "image/jpeg", 0.85);
+    }
+    function record() {
+      timer = null;
+      if (!stream) return;
+      const chunks = [];
+      try { recorder = new MediaRecorder(stream, { videoBitsPerSecond: 2500000 }); }
+      catch (_) { status.textContent = "Bu brauzerda video yozib bo‘lmaydi."; return; }
+      recorder.ondataavailable = (e) => chunks.push(e.data);
+      recorder.onstop = () => send(new Blob(chunks, { type: recorder.mimeType.split(";")[0] }));
+      recorder.start();
+      shoot.classList.add("recording");
+      flip.disabled = true;
+      limit = setTimeout(finish, 15000);
+    }
+    function finish() {
+      clearTimeout(limit);
+      shoot.classList.remove("recording");
+      flip.disabled = false;
+      if (recorder?.state === "recording") recorder.stop();
+    }
+
+    const shoot = button("insta-shutter", "");
     shoot.ariaLabel = "Suratga olish";
-    box.append(video, caption, shoot, status);
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-      if (closed) stream.getTracks().forEach((t) => t.stop());
-      else video.srcObject = stream;
-    } catch (_) { status.textContent = "Kameraga ruxsat bering (HTTPS kerak)."; }
+    shoot.onpointerdown = (e) => { pressed = true; shoot.setPointerCapture(e.pointerId); timer = setTimeout(record, 350); };
+    shoot.onpointerup = () => {
+      if (!pressed) return;
+      pressed = false;
+      if (timer) { clearTimeout(timer); timer = null; photo(); }
+      else finish();
+    };
+    shoot.onpointercancel = () => { pressed = false; clearTimeout(timer); timer = null; finish(); };
+    shoot.oncontextmenu = (e) => e.preventDefault();
+    const flip = button("insta-flip", "🔄", () => { facing = facing === "user" ? "environment" : "user"; start(); });
+    flip.ariaLabel = "Old yoki orqa kamera";
+    const controls = el("div", "insta-controls");
+    controls.append(shoot, flip);
+    box.append(video, caption, controls, status);
+    start();
   }
 
-  async function view(item) {
-    try {
-      const data = await call(`/api/instants/${item.id}/open`, { method: "POST" });
-      const { box } = sheet(refresh);
-      const name = el("strong", "", item.username), text = el("p", "", data.caption);
-      name.dataset.userContent = text.dataset.userContent = "";
-      box.append(name, Object.assign(el("img"), { src: data.image, alt: "" }), text);
-    } catch (_) { refresh(); }
+  function stack(instants) {
+    const side = $(".chat-sidebar");
+    if (!side) return;
+    let pile = $("#insta-stack");
+    if (!pile) { pile = button("", "", null); pile.id = "insta-stack"; pile.ariaLabel = "Momental suratlar"; side.append(pile); }
+    pile.onclick = () => viewer([...instants]);
+    const cards = instants.slice(0, 3).map((i) => Object.assign(el("img"), { src: avatar(i.avatar_url), alt: "" }));
+    pile.replaceChildren(...(cards.length ? cards : [el("span", "", "📷")]));
   }
 
   async function refresh() {
@@ -111,8 +208,8 @@
         if (!mine) name.dataset.userContent = "";
         item.append(bubble, Object.assign(el("img"), { src, alt: "" }), name);
         return item;
-      }), button("insta-snap", instants.length ? `Ochish (${instants.length})` : "Momental surat", () => instants.length ? view(instants[0]) : camera()));
-      if (instants.length) row.append(button("insta-snap", "Surat olish", camera));
+      }));
+      stack(instants);
     } catch (_) { /* keyingi ochilishda qayta urinadi */ }
   }
 
