@@ -153,7 +153,9 @@
       if (!instants.length && !unavailable_count) list.append(el("p", "insta-gallery-empty", "Oxirgi 24 soatda surat yo‘q."));
       instants.forEach((item) => {
         let holdTimer, longPressed = false;
-        const tile = button("insta-gallery-tile", "", () => { if (!longPressed) showMoment(item); });
+        const tile = el("div", "insta-gallery-tile");
+        tile.tabIndex = 0;
+        tile.setAttribute("role", "button");
         const video = item.media.startsWith("data:video");
         const media = Object.assign(el(video ? "video" : "img", "insta-gallery-thumb"), { src: item.media, alt: "Moment" });
         if (video) Object.assign(media, { muted: true, playsInline: true, preload: "metadata" });
@@ -161,6 +163,7 @@
         const reactions = item.reactions || [];
         if (reactions.length) tile.append(el("span", "insta-gallery-reaction-count", (reactions[reactions.length - 1].emoji || "❤️") + " " + reactions.length));
         const showDelete = () => {
+          if (tile.querySelector(".insta-gallery-delete-pop")) return;
           longPressed = true;
           const menu = el("div", "insta-gallery-delete-pop");
           const del = button("insta-gallery-delete-btn", "O‘chirish", async (event) => {
@@ -176,7 +179,8 @@
         tile.addEventListener("pointerdown", () => { longPressed = false; holdTimer = setTimeout(showDelete, 600); });
         ["pointerup", "pointerleave", "pointercancel"].forEach((event) => tile.addEventListener(event, () => clearTimeout(holdTimer)));
         tile.addEventListener("contextmenu", (event) => { event.preventDefault(); showDelete(); });
-        tile.addEventListener("click", (event) => { if (longPressed) { event.preventDefault(); event.stopPropagation(); } });
+        tile.addEventListener("click", (event) => { if (!longPressed) showMoment(item); else { event.preventDefault(); event.stopPropagation(); } });
+        tile.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (!longPressed) showMoment(item); } });
         list.append(tile);
       });
       if (unavailable_count) list.append(el("p", "insta-gallery-empty", `${unavailable_count} ta eski surat fayli serverda topilmadi.`));
