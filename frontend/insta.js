@@ -52,7 +52,7 @@
 
     const input = Object.assign(el("textarea"), { maxLength: 60, rows: 2, value: current, placeholder: "Zametka qoldiring..." });
     const error = el("p");
-    const privacy = el("div", "insta-close-friends-row");
+    const privacy = el("div", "insta-close-friends-row"); privacy.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0";
     const closeOnly = el("input"); closeOnly.type = "checkbox";
     const privacyLabel = el("label", "", "💚 Faqat yaqin do‘stlar"); privacyLabel.prepend(closeOnly);
     const manageFriends = button("insta-friends-manage", "Ro‘yxatni tanlash", () => window.kgChooseCloseFriends && window.kgChooseCloseFriends());
