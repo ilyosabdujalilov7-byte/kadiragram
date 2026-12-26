@@ -182,3 +182,27 @@
   .insta-gallery-grid { gap:6px; padding-left:10px; padding-right:10px; }
   .insta-gallery-tile { border-radius:16px; }
 }
+
+
+/* Group info and member management screen. */
+.group-members-sheet { display:flex; flex-direction:column; gap:14px; }
+.group-members-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 16px 6px; }
+.group-members-title-wrap { display:flex; flex-direction:column; min-width:0; gap:4px; }
+.group-members-title-wrap strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:20px; }
+.group-members-subtitle { color:var(--muted,#999); font-size:13px; }
+.group-members-edit { flex:0 0 auto; padding:10px 18px; border:1px solid var(--border-color,rgba(255,255,255,.12)); border-radius:24px; background:var(--surface-soft,rgba(128,128,128,.15)); color:var(--text); font-size:15px; }
+.group-members-tabs { display:flex; align-items:center; gap:4px; margin:0 14px; padding:4px; border:1px solid var(--border-color,rgba(255,255,255,.14)); border-radius:28px; background:var(--surface-soft,rgba(128,128,128,.12)); }
+.group-members-tabs button { flex:1 1 0; min-width:0; padding:9px 5px; border:0; border-radius:22px; background:transparent; color:var(--text); font-size:13px; white-space:nowrap; }
+.group-members-tabs button.active { background:var(--surface,#303136); font-weight:700; }
+.group-members-list { display:flex; flex-direction:column; min-height:0; margin:0 14px 24px; overflow-y:auto; border-radius:22px; background:var(--surface-soft,rgba(128,128,128,.12)); }
+.group-member-card { display:flex; align-items:center; gap:12px; min-height:78px; padding:10px 14px; border-bottom:1px solid var(--border-color,rgba(128,128,128,.13)); cursor:pointer; }
+.group-member-card:last-child { border-bottom:0; }
+.group-member-card.selected { background:rgba(56,151,240,.08); }
+.group-member-avatar { width:48px; height:48px; flex:0 0 48px; border-radius:50%; object-fit:cover; background:#34363b; }
+.group-member-info { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; gap:3px; }
+.group-member-info strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px; font-weight:600; }
+.group-member-info small { color:var(--muted,#999); font-size:13px; }
+.group-member-owner { padding:5px 9px; border-radius:12px; background:rgba(130,90,190,.15); color:#b99ae9; font-size:12px; }
+.group-member-remove { flex:0 0 auto; padding:8px 12px; border:0; border-radius:18px; background:#df3548; color:#fff; font-size:13px; font-weight:650; }
+.group-member-remove[hidden], .group-members-edit[hidden] { display:none !important; }
+.group-members-empty { padding:24px; color:var(--muted,#999); text-align:center; }
