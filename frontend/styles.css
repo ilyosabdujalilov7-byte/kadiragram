@@ -7090,7 +7090,7 @@ button.icon-btn:active,
   background:linear-gradient(180deg,#fff 0%,#f4f8ff 58%,#dce8f7 100%);
   box-shadow:0 2px 4px rgba(0,0,0,.22), inset 0 -2px 2px rgba(155,180,210,.22);
   transform:translateX(var(--snow-push-x,0));
-  transition:transform .16s ease, opacity .25s ease;
+  transition:transform .28s cubic-bezier(.2,.75,.25,1), opacity .35s ease, border-radius .35s ease;
   user-select:none; -webkit-user-select:none;
 }
 .seasonal-snow-cap::before,.seasonal-snow-cap::after {
@@ -7103,16 +7103,23 @@ button.icon-btn:active,
 .seasonal-snow-cap i:nth-child(1){left:28%}.seasonal-snow-cap i:nth-child(2){left:52%;top:0}.seasonal-snow-cap i:nth-child(3){right:25%;top:4px}
 .seasonal-snow-cap.is-grabbed { cursor:grabbing; transition:none; }
 .seasonal-snow-cap.is-rolling {
-  left:50%; right:auto; top:-8px; width:19px; height:19px; border-radius:50%;
-  transform:translateX(0) translateY(0) rotate(0);
-  animation:seasonal-snow-roll 2.8s cubic-bezier(.2,.55,.35,1) forwards;
+  left:50%; right:auto; top:-8px; width:22px; height:22px;
+  border-radius:50%; overflow:visible;
+  background:radial-gradient(circle at 32% 25%,#fff 0%,#fff 18%,#f4f8ff 55%,#d5e3f3 100%);
+  box-shadow:0 3px 7px rgba(0,0,0,.2), inset -2px -3px 5px rgba(135,165,200,.2), inset 2px 2px 4px rgba(255,255,255,.95);
+  transform-origin:50% 50%;
+  animation:seasonal-snow-roll 3.4s cubic-bezier(.32,.02,.25,1) forwards;
   pointer-events:none;
 }
+.seasonal-snow-cap.is-rolling::before,
+.seasonal-snow-cap.is-rolling::after,
+.seasonal-snow-cap.is-rolling i { display:none; }
 @keyframes seasonal-snow-roll {
-  0% { opacity:1; transform:translateX(0) translateY(0) rotate(0) scale(1); }
-  22% { opacity:1; transform:translateX(calc(var(--snow-roll-x,0) * .22)) translateY(12px) rotate(210deg) scale(1.06); }
-  58% { opacity:.96; transform:translateX(calc(var(--snow-roll-x,0) * .62)) translateY(62px) rotate(560deg) scale(.92); }
-  100% { opacity:0; transform:translateX(var(--snow-roll-x,0)) translateY(145px) rotate(980deg) scale(.58); }
+  0% { opacity:1; transform:translate3d(0,0,0) rotate(0deg) scale(.72); border-radius:48%; }
+  12% { opacity:1; transform:translate3d(0,0,0) rotate(70deg) scale(1); border-radius:50%; }
+  48% { opacity:1; transform:translate3d(calc(var(--snow-roll-x,0) * .46),34px,0) rotate(510deg) scale(1.04); border-radius:50%; }
+  78% { opacity:.98; transform:translate3d(calc(var(--snow-roll-x,0) * .8),94px,0) rotate(900deg) scale(.98); border-radius:50%; }
+  100% { opacity:0; transform:translate3d(var(--snow-roll-x,0),155px,0) rotate(1260deg) scale(.82); border-radius:50%; }
 }
 @media (max-width:860px) {
   .seasonal-snow-cap { top:-7px; height:11px; }
