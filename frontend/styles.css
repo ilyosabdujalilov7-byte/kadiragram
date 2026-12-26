@@ -7532,3 +7532,43 @@ body.kg-camera-page-open #camera-capture-panel.is-live .camera-side-modes button
     min-height:38px;
   }
 }
+
+
+/* Keep the camera exit control visibly pinned to the top-left corner. */
+body.kg-camera-page-open #camera-capture-panel.is-live #camera-close-btn {
+  position:fixed !important;
+  top:max(12px, env(safe-area-inset-top)) !important;
+  left:max(12px, env(safe-area-inset-left)) !important;
+  right:auto !important;
+  z-index:2147483647 !important;
+  display:flex !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  pointer-events:auto !important;
+  align-items:center !important;
+  justify-content:center !important;
+  width:48px !important;
+  min-width:48px !important;
+  height:48px !important;
+  min-height:48px !important;
+  border-radius:50% !important;
+  background:rgba(20,22,28,.78) !important;
+  color:#fff !important;
+  border:1px solid rgba(255,255,255,.28) !important;
+  box-shadow:0 3px 16px rgba(0,0,0,.35) !important;
+}
+body.kg-camera-page-open #camera-capture-panel.is-live #camera-close-btn svg {
+  width:25px !important;
+  height:25px !important;
+  display:block !important;
+}
+@media (max-width:390px) {
+  body.kg-camera-page-open #camera-capture-panel.is-live #camera-close-btn {
+    top:max(10px, env(safe-area-inset-top)) !important;
+    left:max(10px, env(safe-area-inset-left)) !important;
+    width:46px !important;
+    min-width:46px !important;
+    height:46px !important;
+    min-height:46px !important;
+  }
+}
