@@ -224,8 +224,11 @@
     comment: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.6 11.8c0 4.5-3.9 8.2-8.6 8.2-1.2 0-2.4-.2-3.4-.7L3.5 21l1.4-4.2a7.8 7.8 0 0 1-1.5-5c0-4.5 3.9-8.2 8.6-8.2s8.6 3.7 8.6 8.2z"/></svg>`,
     messages: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5a7.5 7.5 0 0 1-7.8 7.3 8.7 8.7 0 0 1-3.2-.6L4 20l1.4-4a7 7 0 0 1-1.1-3.7A7.5 7.5 0 0 1 12 5a7.5 7.5 0 0 1 8.5 6.5z"/><path d="M7.5 3.5a8.6 8.6 0 0 1 13 4.2"/></svg>`,
     share: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21.5 3.5L10.3 14.7"/><path d="M21.5 3.5l-7 17-4.2-5.8-5.8-4.2 17-7z"/></svg>`,
-    bookmark: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3.5h12a1 1 0 0 1 1 1v16l-7-4.5-7 4.5v-16a1 1 0 0 1 1-1z"/></svg>`,
-    bookmarkFilled: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h12a1.5 1.5 0 0 1 1.5 1.5v16.4a.5.5 0 0 1-.8.4L12 16.9l-6.7 4.4a.5.5 0 0 1-.8-.4V4.5A1.5 1.5 0 0 1 6 3z"/></svg>`,
+    bookmark: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h16v13H4z"/><path d="M7 4h13v3.5M8 12h8M8 16h5"/></svg>`,
+    bookmarkFilled: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 7.5h16v13H4z"/><path d="M7 4h13v3.5H7z" opacity=".72"/><path d="M8 12h8M8 16h5" stroke="var(--bg-card)" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+    repeat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>`,
+    repeatFilled: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="m17 2 4 4-4 4V7H6a2 2 0 0 0-2 2v2H2V9a4 4 0 0 1 4-4h11zM7 22l-4-4 4-4v3h11a2 2 0 0 0 2-2v-2h2v2a4 4 0 0 1-4 4H7z"/></svg>`,
+    grid: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="5" rx=".8"/><rect x="9.5" y="3" width="5" height="5" rx=".8"/><rect x="16" y="3" width="5" height="5" rx=".8"/><rect x="3" y="9.5" width="5" height="5" rx=".8"/><rect x="9.5" y="9.5" width="5" height="5" rx=".8"/><rect x="16" y="9.5" width="5" height="5" rx=".8"/><rect x="3" y="16" width="5" height="5" rx=".8"/><rect x="9.5" y="16" width="5" height="5" rx=".8"/><rect x="16" y="16" width="5" height="5" rx=".8"/></svg>`,
     "plus-square": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5"/><path d="M12 8v8M8 12h8"/></svg>`,
     grid: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
     reels: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4.5"/><path d="M3 8.5h18"/><path d="M8.5 3l3 5.5M14.5 3l3 5.5"/><polygon points="10.2 12.3 15.8 15.2 10.2 18.1 10.2 12.3" fill="currentColor" stroke="none"/></svg>`,
@@ -1996,6 +1999,9 @@
             <button type="button" class="action-btn" data-action="share-post" data-post-id="${p.id}" aria-label="Ulashish">
               ${ICONS.share}
             </button>
+            <button type="button" class="action-btn ${p.is_reposted ? "reposted" : ""}" data-action="repost-post" data-post-id="${p.id}" aria-label="Repost" title="Repost">
+              ${p.is_reposted ? ICONS.repeatFilled : ICONS.repeat}
+            </button>
           </div>
           <button type="button" class="action-btn ${p.is_bookmarked ? "bookmarked" : ""}" data-action="bookmark" data-post-id="${p.id}" aria-label="Saqlash">
             ${p.is_bookmarked ? ICONS.bookmarkFilled : ICONS.bookmark}
@@ -2434,6 +2440,10 @@
           </button>
           <button type="button" class="reel-action-btn" data-action="share-reel" data-reel-id="${r.id}" aria-label="Yuborish" title="Yuborish">
             <span class="reel-action-icon">${ICONS.share}</span><span>Yuborish</span>
+          </button>
+          <button type="button" class="reel-action-btn ${r.is_reposted ? "reposted" : ""}" data-action="repost-reel" data-reel-id="${r.id}" aria-label="Repost" title="Repost">
+            <span class="reel-action-icon">${r.is_reposted ? ICONS.repeatFilled : ICONS.repeat}</span>
+            <span class="reel-repost-count">${Number(r.reposts_count) || 0}</span><span>Repost</span>
           </button>
           <button type="button" class="reel-action-btn ${r.is_bookmarked ? "bookmarked" : ""}" data-action="reel-bookmark" data-reel-id="${r.id}">
             <span class="reel-action-icon">${r.is_bookmarked ? ICONS.bookmarkFilled : ICONS.bookmark}</span>
@@ -3160,6 +3170,29 @@
       if (state.profileTab === "saved" && isMe) {
         const saved = await api("/api/posts/saved");
         renderMediaGrid($("#profile-grid"), saved.posts || [], "Saqlangan postlar hali yo'q");
+      } else if (state.profileTab === "reposts") {
+        const reposts = data.reposts || [];
+        if (!reposts.length) {
+          $("#profile-grid").innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><span class="empty-icon">${ICONS.repeat}</span><h3>Hali repost yo'q</h3></div>`;
+        } else {
+          $("#profile-grid").innerHTML = reposts.map((item) => {
+            const isReel = item.content_type === "reel";
+            const mediaUrl = isReel ? item.media_url : item.image_url;
+            const actionAttrs = isReel
+              ? `data-nav="reels" data-nav-param="${item.id}"`
+              : `data-action="open-post" data-post-id="${item.id}"`;
+            const media = isReel
+              ? (item.media_type === "video"
+                ? `<video src="${esc(mediaUrl)}" muted playsinline loop preload="metadata" style="--reel-media-scale:${reelScaleValue(item)}"></video>`
+                : `<img src="${esc(mediaUrl)}" alt="" />`)
+              : renderMediaElement(mediaUrl, item.media_type, { muted: true, loop: true, controls: false, alt: item.caption || "Post" });
+            return `<div class="grid-tile profile-repost-tile" ${actionAttrs}>
+              ${media}
+              <span class="profile-repost-mark">${ICONS.repeat} Repost</span>
+              <div class="grid-overlay"><span><span class="inline-icon">${ICONS.heartFilled}</span>${item.likes_count || 0}</span><span><span class="inline-icon">${ICONS.comment}</span>${item.comments_count || 0}</span></div>
+            </div>`;
+          }).join("");
+        }
       } else if (state.profileTab === "reels") {
         const reels = data.reels || [];
         if (!reels.length) {
@@ -3235,6 +3268,9 @@
                 </button>
                 <button type="button" class="action-btn" data-action="share-post" data-post-id="${p.id}">
                   ${ICONS.share}
+                </button>
+                <button type="button" class="action-btn ${p.is_reposted ? "reposted" : ""}" data-action="repost-post" data-post-id="${p.id}" aria-label="Repost" title="Repost">
+                  ${p.is_reposted ? ICONS.repeatFilled : ICONS.repeat}
                 </button>
               </div>
               <button type="button" class="action-btn ${p.is_bookmarked ? "bookmarked" : ""}" id="pm-bookmark-btn" data-action="bookmark" data-post-id="${p.id}">
@@ -4673,6 +4709,40 @@
     }
   }
 
+  async function toggleContentRepost(type, contentId, clickedButton) {
+    const isReel = type === "reel";
+    const endpoint = isReel ? `/api/reels/${contentId}/repost` : `/api/posts/${contentId}/repost`;
+    try {
+      const result = await api(endpoint, { method: "POST" });
+      const selector = isReel
+        ? `[data-action="repost-reel"][data-reel-id="${contentId}"]`
+        : `[data-action="repost-post"][data-post-id="${contentId}"]`;
+      document.querySelectorAll(selector).forEach((button) => {
+        button.classList.toggle("reposted", result.is_reposted);
+        if (isReel) {
+          const icon = button.querySelector(".reel-action-icon");
+          if (icon) icon.innerHTML = result.is_reposted ? ICONS.repeatFilled : ICONS.repeat;
+          const count = button.querySelector(".reel-repost-count");
+          if (count) count.textContent = String(result.reposts_count || 0);
+        } else {
+          button.innerHTML = result.is_reposted ? ICONS.repeatFilled : ICONS.repeat;
+        }
+      });
+      const collection = isReel ? state.reels : state.posts;
+      const item = collection.find((entry) => Number(entry.id) === Number(contentId));
+      if (item) {
+        item.is_reposted = result.is_reposted;
+        item.reposts_count = result.reposts_count || 0;
+      }
+      if (clickedButton && !document.querySelector(selector)) {
+        clickedButton.classList.toggle("reposted", result.is_reposted);
+      }
+      showToast(result.is_reposted ? "Repost qilindi" : "Repost bekor qilindi", result.is_reposted ? "repeat" : "info");
+    } catch (error) {
+      showToast(error.message || "Repost bajarilmadi.", "alert");
+    }
+  }
+
   async function handleBookmark(postId) {
     try {
       const res = await api(`/api/posts/${postId}/bookmark`, { method: "POST" });
@@ -5141,6 +5211,10 @@
         openShareModal("post", postId);
       } else if (action === "share-reel") {
         openShareModal("reel", Number(actionEl.getAttribute("data-reel-id")));
+      } else if (action === "repost-post") {
+        await toggleContentRepost("post", postId, actionEl);
+      } else if (action === "repost-reel") {
+        await toggleContentRepost("reel", Number(actionEl.getAttribute("data-reel-id")), actionEl);
       } else if (action === "copy-share-link") {
         if (state.shareContent?.url) {
           try {
