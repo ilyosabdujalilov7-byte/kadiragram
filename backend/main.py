@@ -310,7 +310,9 @@ def _media_table(conn) -> None:
 
 def _backup_media(path: str, data: bytes) -> None:
     """Persist uploads, retrying short managed-Postgres connection interruptions."""
-    delays = (0.5, 1, 2, 4, 6)
+    # Render Postgres can briefly refuse connections during maintenance/recovery.
+    # Keep the upload request alive long enough for the pool's reconnect cycle.
+    delays = (1, 2, 4, 8, 12, 20, 30, 45, 60)
     for attempt in range(len(delays) + 1):
         try:
             with get_db() as conn:
@@ -413,7 +415,7 @@ def _save_uploaded_video(file: UploadFile, subdir: str, max_duration_seconds: Op
                     "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
                     "-movflags", "+faststart", "-threads", "2", str(output_path),
                 ]
-                result = subprocess.run(command, capture_output=True, text=True, timeout=240)
+                result = subprocess.run(command, capture_output=True, text=True, timeout=600)
                 if result.returncode != 0 or not output_path.is_file() or output_path.stat().st_size < 1024:
                     raise HTTPException(
                         status_code=422,
