@@ -7572,3 +7572,19 @@ body.kg-camera-page-open #camera-capture-panel.is-live #camera-close-btn svg {
     min-height:46px !important;
   }
 }
+
+/* Instagram-style story camera tools: small icons, no panel, no labels */
+body #camera-capture-panel.is-live .camera-side-modes {
+  left:16px !important; top:36% !important; width:auto !important; height:auto !important;
+  display:flex !important; flex-direction:column !important; align-items:center !important; gap:14px !important;
+  padding:0 !important; background:none !important; border:0 !important; box-shadow:none !important;
+  backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+}
+body #camera-capture-panel.is-live .camera-side-modes button {
+  width:40px !important; height:40px !important; min-width:0 !important; min-height:0 !important; padding:0 !important;
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  background:none !important; border:0 !important; border-radius:50% !important; box-shadow:none !important; color:#fff !important;
+}
+body #camera-capture-panel.is-live .camera-side-modes button.active { background:rgba(0,0,0,.4) !important; }
+.camera-side-modes button svg { width:28px; height:28px; filter:drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
+.camera-side-modes button b { font:500 25px/1 -apple-system,sans-serif; text-shadow:0 1px 4px rgba(0,0,0,.6); }

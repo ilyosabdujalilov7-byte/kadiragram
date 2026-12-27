@@ -3530,8 +3530,9 @@
         audio: false,
         video: {
           facingMode: { ideal: state.cameraFacingMode },
-          width: { ideal: 1080 },
-          height: { ideal: 1920 },
+          // 4:3 = the sensor's full field of view; 1080x1920 made iPhones crop/zoom.
+          width: { ideal: 1920 },
+          height: { ideal: 1440 },
         },
       });
       // Microphone is optional: request it separately and continue silently if unavailable.
