@@ -268,3 +268,41 @@
   font-weight:800;
 }
 .insta-gallery-tile.is-selected .insta-gallery-select-mark { background:#3897f0; }
+
+
+/* Group chat reaction chips and the people list shown on a held reaction. */
+.group-message-row { flex-direction:column; align-items:flex-start; gap:2px; }
+.group-message-row.mine { align-items:flex-end; }
+.group-message-row .chat-message-bubble { max-width:min(82%,560px); }
+.group-reaction-strip {
+  display:flex; align-items:center; flex-wrap:wrap; gap:5px;
+  width:100%; margin:7px 0 0; padding:0; justify-content:flex-start;
+}
+.group-reaction-chip {
+  display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  min-width:30px; min-height:25px; padding:2px 8px;
+  border:1px solid var(--border); border-radius:999px;
+  background:var(--surface-soft); color:var(--text); font-size:14px;
+  line-height:1.2; cursor:pointer; touch-action:manipulation;
+}
+.group-reaction-chip.mine-reaction { outline:1px solid var(--primary); }
+.group-reaction-chip:active { transform:scale(.96); }
+.group-reaction-people-layer {
+  position:fixed; inset:0; z-index:10040; display:flex; align-items:center;
+  justify-content:center; padding:18px; background:rgba(5,8,15,.28);
+  -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px);
+}
+.group-reaction-people-card {
+  display:flex; flex-direction:column; gap:13px; width:min(390px,100%);
+  max-height:min(72vh,620px); overflow:auto; padding:16px;
+  border:1px solid var(--border); border-radius:20px;
+  background:var(--surface); color:var(--text);
+  box-shadow:0 20px 70px rgba(0,0,0,.32);
+}
+.group-reaction-people-card > .chat-message-bubble { max-width:100%; width:100%; }
+.group-reaction-people-title { font-size:16px; }
+.group-reaction-people-list { display:flex; flex-direction:column; gap:8px; overflow:auto; }
+.group-reaction-person { display:flex; align-items:center; gap:10px; min-height:38px; padding:5px 8px; border-radius:12px; background:var(--surface-soft); }
+.group-reaction-person-emoji { display:grid; place-items:center; width:28px; font-size:20px; }
+.group-reaction-people-close { min-height:40px; border:0; border-radius:12px; background:var(--primary); color:#fff; font-weight:700; }
+.group-bar button:disabled { opacity:.45; cursor:wait; }
