@@ -304,7 +304,7 @@
     shareContent: null,
     shareSelectedUserIds: new Set(),
     shareSearchTimer: null,
-    reelsMuted: true,
+    reelsMuted: false,
     reelMediaScale: 1,
     exploreTag: "",
     activePostId: null,
@@ -6773,4 +6773,22 @@
   }).observe(document.body, { childList: true, subtree: true });
   scan();
   document.addEventListener("pointerdown", (e) => { if (!e.target.closest?.(".kg-sticker-panel, .kg-sticker-btn")) close(); });
+})();
+
+// Sound on by default. Phones only allow it after a touch, so switch it on at the first tap.
+(() => {
+  let userMuted = false;
+  document.addEventListener("click", (e) => {
+    if (e.target.closest?.("[data-action='toggle-reel-sound']")) {
+      setTimeout(() => { userMuted = !!document.querySelector("#reels-feed video.reel-media")?.muted; });
+      return;
+    }
+    const tapped = e.target.closest?.("video");
+    if (tapped && !tapped.closest("#reels-feed") && tapped.closest("article, .post-card, .post-modal-content") && tapped.muted) {
+      tapped.muted = false;
+      tapped.play().catch(() => {});
+    }
+    if (userMuted) return;
+    document.querySelectorAll("#reels-feed video.reel-media").forEach((v) => { v.muted = false; });
+  }, true);
 })();
