@@ -601,7 +601,7 @@
       const xhr = new XMLHttpRequest();
       xhr.open("POST", backendUrl(path), true);
       if (state.token) xhr.setRequestHeader("Authorization", "Bearer " + state.token);
-      xhr.timeout = 300000;
+      xhr.timeout = 600000;
       xhr.upload.addEventListener("progress", (event) => {
         if (event.lengthComputable && typeof onProgress === "function") onProgress(Math.min(100, Math.round(event.loaded / event.total * 100)));
       });
@@ -4281,7 +4281,7 @@
       $("#create-modal-title").textContent = "Yangi Reel joylash";
       $("#dropzone-icon").innerHTML = ICONS.reels;
       $("#dropzone-title").textContent = "Video yoki rasm tanlang";
-      $("#dropzone-hint").textContent = "Video: MP4, WebM, MOV, M4V · 45 MB gacha";
+      $("#dropzone-hint").textContent = "Video: MP4, WebM, MOV, M4V · 10 daqiqagacha · 150 MB";
       fileInput.setAttribute("accept", "video/*,image/*");
       $("#location-field").classList.add("hidden");
       $("#audio-field").classList.remove("hidden");
@@ -4302,7 +4302,7 @@
       $("#create-modal-title").textContent = "Yangi post yaratish";
       $("#dropzone-icon").innerHTML = ICONS.image;
       $("#dropzone-title").textContent = "Post uchun rasm yoki video tanlang";
-      $("#dropzone-hint").textContent = "Video: MP4, WebM, MOV, M4V · 45 MB gacha";
+      $("#dropzone-hint").textContent = "Video: MP4, WebM, MOV, M4V · 10 daqiqagacha · 150 MB";
       fileInput.setAttribute("accept", "video/*,image/*");
       $("#location-field").classList.remove("hidden");
       $("#audio-field").classList.add("hidden");
@@ -4367,8 +4367,8 @@
       showToast("Rasm yoki MP4, WebM, MOV, M4V formatidagi video tanlang.", "alert");
       return;
     }
-    if (isVideo && file.size > 45 * 1024 * 1024) {
-      showToast("Video hajmi 45 MB dan oshmasligi kerak.", "alert");
+    if (isVideo && file.size > 150 * 1024 * 1024) {
+      showToast("Video hajmi 150 MB dan oshmasligi kerak.", "alert");
       return;
     }
     if (isImage && file.size > 12 * 1024 * 1024) {
@@ -4388,6 +4388,18 @@
     $("#clear-preview-btn").classList.remove("hidden");
 
     if (isVideo) {
+      const durationProbe = document.createElement("video");
+      durationProbe.preload = "metadata";
+      durationProbe.src = URL.createObjectURL(file);
+      durationProbe.onloadedmetadata = () => {
+        const duration = durationProbe.duration;
+        URL.revokeObjectURL(durationProbe.src);
+        if (Number.isFinite(duration) && duration > 600) {
+          clearSelectedFile();
+          showToast("Video 10 daqiqadan oshmasligi kerak.", "alert");
+        }
+      };
+      durationProbe.onerror = () => URL.revokeObjectURL(durationProbe.src);
       img.classList.add("hidden");
       vid.pause();
       vid.preload = "metadata";
@@ -6548,7 +6560,7 @@
       }
       const btn = $("#create-submit-btn");
       btn.disabled = true;
-      btn.textContent = "Yuklanmoqda...";
+      btn.dataset.noTranslate = "true"; btn.textContent = uploadText("uploading");
       try {
         stopCameraStream();
         const fd = new FormData();
@@ -6573,26 +6585,26 @@
           uploadStatus = document.createElement("div");
           uploadStatus.id = "create-upload-status";
           uploadStatus.className = "create-upload-status hidden";
-          uploadStatus.innerHTML = '<span class="create-upload-spinner" aria-hidden="true"></span><strong>Reels yuklanmoqda...</strong><small class="create-upload-message">Serverga yuborilmoqda: 0%</small><div class="create-upload-progress-track"><span class="create-upload-progress-fill"></span></div>';
+          uploadStatus.innerHTML = '<span class="create-upload-spinner" aria-hidden="true"></span><strong data-no-translate>Reels yuklanmoqda...</strong><small class="create-upload-message" data-no-translate>Serverga yuborilmoqda: 0%</small><div class="create-upload-progress-track"><span class="create-upload-progress-fill"></span></div>';
           dropzone.appendChild(uploadStatus);
         }
         const isReelUpload = placedMode === "reel";
         if (uploadStatus) {
           uploadStatus.classList.remove("hidden");
-          uploadStatus.querySelector("strong").textContent = isReelUpload ? "Reels yuklanmoqda..." : placedMode === "post" ? "Post yuklanmoqda..." : "Hikoya yuklanmoqda...";
-          uploadStatus.querySelector(".create-upload-message").textContent = "Serverga yuborilmoqda: 0%";
+          uploadStatus.querySelector("strong").textContent = isReelUpload ? uploadText("reel") : placedMode === "post" ? uploadText("post") : uploadText("story");
+          uploadStatus.querySelector(".create-upload-message").textContent = uploadText("sending", 0);
           uploadStatus.querySelector(".create-upload-progress-fill").style.width = "0%";
         }
         createModal?.classList.add("is-uploading");
-        btn.textContent = "Yuklanmoqda...";
+        btn.dataset.noTranslate = "true"; btn.textContent = uploadText("uploading");
         $("#create-caption").disabled = true;
         $("#create-location").disabled = true;
         $("#create-audio").disabled = true;
         $("#create-file-input").disabled = true;
-        showToast("Yuklanmoqda… ilovani yopmang.", "info");
+        showToast(uploadText("keepOpen"), "info");
         await apiUpload(endpoint, fd, (percent) => {
           if (!uploadStatus) return;
-          uploadStatus.querySelector(".create-upload-message").textContent = percent < 100 ? "Serverga yuborilmoqda: " + percent + "%" : "Video qayta ishlanmoqda, biroz kuting...";
+          uploadStatus.querySelector(".create-upload-message").textContent = percent < 100 ? uploadText("sending", percent) : uploadText("processing");
           uploadStatus.querySelector(".create-upload-progress-fill").style.width = percent + "%";
         });
         if (uploadStatus) uploadStatus.classList.add("hidden");
