@@ -184,6 +184,15 @@ SCHEMA = """
                 FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS post_reposts (
+                user_id INTEGER NOT NULL,
+                post_id INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, post_id),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+            );
+
             CREATE TABLE IF NOT EXISTS comments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 post_id INTEGER NOT NULL,
@@ -309,6 +318,15 @@ SCHEMA = """
                 FOREIGN KEY (reel_id) REFERENCES reels(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS reel_reposts (
+                user_id INTEGER NOT NULL,
+                reel_id INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, reel_id),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (reel_id) REFERENCES reels(id) ON DELETE CASCADE
+            );
+
             CREATE TABLE IF NOT EXISTS reel_comments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 reel_id INTEGER NOT NULL,
@@ -369,6 +387,7 @@ SCHEMA = """
             CREATE INDEX IF NOT EXISTS idx_likes_post_created ON likes(post_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_likes_user_created ON likes(user_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_bookmarks_user_created ON bookmarks(user_id, created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_post_reposts_user_created ON post_reposts(user_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_follow_requests_target ON follow_requests(target_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_stories_expires ON stories(expires_at DESC);
@@ -378,6 +397,7 @@ SCHEMA = """
             CREATE INDEX IF NOT EXISTS idx_reel_comments_user_created ON reel_comments(user_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_reel_likes_user_created ON reel_likes(user_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_reel_bookmarks_user_created ON reel_bookmarks(user_id, created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_reel_reposts_user_created ON reel_reposts(user_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_blocked_users_blocked ON blocked_users(blocked_id, blocker_id);
             CREATE INDEX IF NOT EXISTS idx_direct_messages_sender ON direct_messages(sender_id, recipient_id, id DESC);
             CREATE INDEX IF NOT EXISTS idx_direct_messages_recipient ON direct_messages(recipient_id, sender_id, id DESC);
