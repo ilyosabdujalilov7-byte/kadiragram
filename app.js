@@ -276,6 +276,8 @@
       catch (_) { return null; }
     })(),
     theme: localStorage.getItem("pixgram_theme_choice") === "1" ? (localStorage.getItem("pixgram_theme") || "dark") : "dark",
+    reelsAutoplay: localStorage.getItem("kadiragram_reels_autoplay") !== "0",
+    reduceMotion: localStorage.getItem("kadiragram_reduce_motion") === "1",
     authPhone: "",
     authEmail: "",
     currentView: "home",
@@ -471,6 +473,20 @@
     localStorage.setItem("pixgram_theme", state.theme);
     if (saveChoice) localStorage.setItem("pixgram_theme_choice", "1");
     updateThemeButtons();
+  }
+
+  function applyComfortSettings() {
+    document.documentElement.classList.toggle("reduce-motion", Boolean(state.reduceMotion));
+    const reelsButton = $("#reels-autoplay-toggle");
+    if (reelsButton) {
+      reelsButton.textContent = state.reelsAutoplay ? "Yoqilgan" : "O‘chiq";
+      reelsButton.setAttribute("aria-pressed", String(state.reelsAutoplay));
+    }
+    const motionButton = $("#reduce-motion-toggle");
+    if (motionButton) {
+      motionButton.textContent = state.reduceMotion ? "Yoqilgan" : "O‘chiq";
+      motionButton.setAttribute("aria-pressed", String(state.reduceMotion));
+    }
   }
 
   function updateThemeButtons() {
@@ -2316,7 +2332,7 @@
           feed.querySelectorAll("video.reel-media").forEach((otherVideo) => {
             if (otherVideo !== video) otherVideo.pause();
           });
-          if (video) {
+          if (video && state.reelsAutoplay) {
             video.play().catch(() => {
               if (!video.muted) {
                 setReelsMuted(true);
@@ -5041,6 +5057,19 @@
       else if (action === "reject-follow-request") await respondToFollowRequest(Number(actionEl.getAttribute("data-request-id")), false);
       else if (action === "settings-notifications") toggleDrawer("notifications-drawer");
       else if (action === "toggle-theme") applyTheme(state.theme === "dark" ? "light" : "dark", true);
+      else if (action === "toggle-reels-autoplay") {
+        state.reelsAutoplay = !state.reelsAutoplay;
+        try { localStorage.setItem("kadiragram_reels_autoplay", state.reelsAutoplay ? "1" : "0"); } catch (_) {}
+        if (!state.reelsAutoplay) $(".reel-media").forEach((video) => video.pause());
+        applyComfortSettings();
+        showToast(state.reelsAutoplay ? "Reels avtomatik ijrosi yoqildi" : "Reels avtomatik ijrosi o‘chirildi", "check");
+      }
+      else if (action === "toggle-reduce-motion") {
+        state.reduceMotion = !state.reduceMotion;
+        try { localStorage.setItem("kadiragram_reduce_motion", state.reduceMotion ? "1" : "0"); } catch (_) {}
+        applyComfortSettings();
+        showToast(state.reduceMotion ? "Animatsiyalar kamaytirildi" : "Animatsiyalar odatiy holatga qaytdi", "check");
+      }
       else if (action === "settings-edit-profile" || action === "open-edit-profile") openEditProfileModal();
       else if (action === "share-profile") await shareProfile();
       else if (action === "open-create-story") openCreateModal("story");
@@ -6527,7 +6556,7 @@
     }
 
     // Visual enhancements are isolated so they can never disable app controls.
-    try { applyTheme(state.theme); }
+    try { applyTheme(state.theme); applyComfortSettings(); }
     catch (error) { console.error("[Kadiragram] Theme initialization failed:", error); }
     try { initSeasonalSnow(); }
     catch (error) { console.error("[Kadiragram] Seasonal effects initialization failed:", error); }
