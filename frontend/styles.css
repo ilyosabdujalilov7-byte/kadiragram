@@ -8003,3 +8003,10 @@ html[data-theme="dark"] #create-modal textarea::placeholder {
   #create-modal .create-upload-thumb { flex-basis: 72px; width: 72px; height: 108px; }
   #create-modal .create-upload-copy strong { font-size: .86rem; }
 }
+
+#create-modal.is-uploading .create-mode-tabs,
+#create-modal.is-uploading #dropzone,
+#create-modal.is-uploading [data-close-modal="create-modal"] {
+  pointer-events: none !important;
+}
+#create-modal.is-uploading [data-close-modal="create-modal"] { opacity: .4; }
