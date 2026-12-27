@@ -285,6 +285,8 @@
     posts: [],
     reels: [],
     reelObserver: null,
+    profileReelPressTimer: null,
+    profileReelLongPressHandled: false,
     viewedReelIds: new Set(),
     storyGroups: [],
     suggested: [],
@@ -2360,6 +2362,8 @@
               if (reel) reel.views_count = result.views_count;
               const badge = card.querySelector(".reel-top-badge");
               if (badge) badge.innerHTML = `<span class="inline-icon">${ICONS.reels}</span>${result.views_count}`;
+              const viewCount = card.querySelector(".reel-view-count-value");
+              if (viewCount) viewCount.textContent = String(result.views_count);
             })
             .catch((err) => {
               state.viewedReelIds.delete(reelId);
@@ -2387,6 +2391,7 @@
         <div class="heart-burst" aria-hidden="true">${ICONS.heartFilled}</div>
         ${isVideo ? `<div class="reel-playback-indicator hidden" aria-hidden="true" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.48);color:#fff;opacity:0;transition:opacity .18s ease;pointer-events:none;">${ICONS.pause}</div>` : ""}
         <div class="reel-top-badge"><span class="inline-icon">${ICONS.reels}</span>${r.views_count}</div>
+        <div class="reel-view-count" aria-label="Ko‘rishlar soni"><span class="inline-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="reel-view-count-value">${Number(r.views_count)||0}</span></div>
         <div class="reel-actions">
           ${isVideo ? `<button type="button" class="reel-action-btn" data-action="toggle-reel-sound" aria-label="${state.reelsMuted ? "Ovozni yoqish" : "Ovozni o'chirish"}" title="${state.reelsMuted ? "Ovozni yoqish" : "Ovozni o'chirish"}">${state.reelsMuted ? ICONS.volumeOff : ICONS.volumeOn}</button>` : ""}
           <button type="button" class="reel-action-btn ${r.is_liked ? "liked" : ""}" data-action="reel-like" data-reel-id="${r.id}">
@@ -4259,6 +4264,63 @@
     updateReelScaleControl();
   }
 
+  function openProfileReelPreview(tile) {
+    const media = tile?.querySelector("video, img");
+    const source = media?.currentSrc || media?.src || media?.getAttribute("src");
+    if (!media || !source) return;
+    const content = $("#profile-reel-preview-content");
+    content.innerHTML = media.tagName === "VIDEO"
+      ? `<video class="profile-reel-preview-media" src="${esc(source)}" controls autoplay playsinline></video>`
+      : `<img class="profile-reel-preview-media" src="${esc(source)}" alt="Reel" />`;
+    const modal = $("#profile-reel-preview");
+    modal.classList.remove("hidden");
+    requestAnimationFrame(() => modal.classList.add("is-open"));
+    document.body.style.overflow = "hidden";
+  }
+  function closeProfileReelPreview() {
+    const modal = $("#profile-reel-preview");
+    if (!modal) return;
+    modal.classList.remove("is-open");
+    modal.querySelector("video")?.pause();
+    window.setTimeout(() => {
+      if (!modal.classList.contains("is-open")) {
+        modal.classList.add("hidden");
+        $("#profile-reel-preview-content").innerHTML = "";
+        document.body.style.overflow = "";
+      }
+    }, 290);
+  }
+  function bindProfileReelLongPress() {
+    const grid = $("#profile-grid");
+    if (!grid || grid.dataset.longPressBound === "1") return;
+    grid.dataset.longPressBound = "1";
+    const cancel = () => { if (state.profileReelPressTimer) clearTimeout(state.profileReelPressTimer); state.profileReelPressTimer = null; };
+    grid.addEventListener("pointerdown", (event) => {
+      const tile = event.target.closest(".grid-tile");
+      if (!tile || state.profileTab !== "reels" || event.target.closest("button,a")) return;
+      cancel();
+      state.profileReelLongPressHandled = false;
+      state.profileReelPressTimer = window.setTimeout(() => {
+        state.profileReelPressTimer = null;
+        state.profileReelLongPressHandled = true;
+        openProfileReelPreview(tile);
+      }, 480);
+    });
+    ["pointerup","pointercancel","pointerleave"].forEach((name) => grid.addEventListener(name, cancel));
+    grid.addEventListener("click", (event) => {
+      if (!state.profileReelLongPressHandled) return;
+      state.profileReelLongPressHandled = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+    $("#profile-reel-preview")?.addEventListener("click", (event) => {
+      if (event.target.id === "profile-reel-preview") closeProfileReelPreview();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !$("#profile-reel-preview")?.classList.contains("hidden")) closeProfileReelPreview();
+    });
+  }
+
   function closeModal(id) {
     $(`#${id}`)?.classList.add("hidden");
     if (id === "post-modal") state.activePostId = null;
@@ -5029,7 +5091,8 @@
       }
       const postId = Number(actionEl.getAttribute("data-post-id"));
 
-      if (action === "toggle-profile-menu") {
+      if (action === "close-profile-reel-preview") closeProfileReelPreview();
+      else if (action === "toggle-profile-menu") {
         const menu = actionEl.parentElement.querySelector(".profile-more-menu");
         const opening = menu?.classList.contains("hidden");
         menu?.classList.toggle("hidden", !opening);
@@ -6550,6 +6613,7 @@
     // theme/snow/icon setup could abort init() before any page buttons were wired.
     try {
       bindEvents();
+      bindProfileReelLongPress();
     } catch (error) {
       console.error("[Kadiragram] Event binding failed:", error);
       window.__kadiragramBindError = String(error?.stack || error);
