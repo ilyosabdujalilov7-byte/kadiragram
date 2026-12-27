@@ -2445,7 +2445,7 @@
           </button>
           <button type="button" class="reel-action-btn ${r.is_reposted ? "reposted" : ""}" data-action="repost-reel" data-reel-id="${r.id}" aria-label="Repost" title="Repost">
             <span class="reel-action-icon">${r.is_reposted ? ICONS.repeatFilled : ICONS.repeat}</span>
-            <span class="reel-repost-count">${Number(r.reposts_count) || 0}</span><span>Repost</span>
+            <span class="reel-repost-count">${Number(r.reposts_count) || 0}</span>
           </button>
           <button type="button" class="reel-action-btn ${r.is_bookmarked ? "bookmarked" : ""}" data-action="reel-bookmark" data-reel-id="${r.id}">
             <span class="reel-action-icon">${r.is_bookmarked ? ICONS.bookmarkFilled : ICONS.bookmark}</span>
@@ -3190,7 +3190,7 @@
               : renderMediaElement(mediaUrl, item.media_type, { muted: true, loop: true, controls: false, alt: item.caption || "Post" });
             return `<div class="grid-tile profile-repost-tile" ${actionAttrs}>
               ${media}
-              <span class="profile-repost-mark">${ICONS.repeat} Repost</span>
+              <span class="profile-repost-mark" aria-label="Repost" title="Repost">${ICONS.repeat}</span>
               <div class="grid-overlay"><span><span class="inline-icon">${ICONS.heartFilled}</span>${item.likes_count || 0}</span><span><span class="inline-icon">${ICONS.comment}</span>${item.comments_count || 0}</span></div>
             </div>`;
           }).join("");
