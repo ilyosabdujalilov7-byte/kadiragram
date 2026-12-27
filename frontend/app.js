@@ -396,6 +396,58 @@
     return Number.isFinite(scale) && scale >= 0.5 && scale <= 2 ? scale : 1;
   }
 
+  setTimeout(() => {
+// Previews, shared post cards and view counts.
+(() => {
+  const seen = new Set();
+  const cardFor = (node) => {
+    const match = node.textContent.match(/Postni ko‘ring: \S*[?&]post=(\d+)/);
+    if (!match) return;
+    node.dataset.kgPost = match[1];
+    api("/api/posts/" + match[1]).then((data) => {
+      const post = data.post || data;
+      const media = renderMediaElement(post.image_url, post.media_type, { className: "chat-reel-preview-media", controls: false, muted: true });
+      node.innerHTML = `<div class="chat-reel-preview">${media}<span class="chat-reel-preview-caption"><strong>Kadiragram Post</strong><a href="/?post=${Number(match[1])}">Postni ko‘rish ↗</a></span></div>`;
+    }).catch(() => {});
+  };
+  const view = new IntersectionObserver((entries) => entries.forEach((entry) => {
+    const id = entry.target.dataset.postId;
+    if (!entry.isIntersecting || seen.has(id)) return;
+    seen.add(id);
+    api(`/api/posts/${id}/view`, { method: "POST" }).then((d) => label(entry.target, d.views_count)).catch(() => seen.delete(id));
+  }), { threshold: 0.4 });
+  const label = (el, count) => {
+    let badge = el.querySelector(":scope > .kg-views");
+    if (!badge) { badge = document.createElement("span"); badge.className = "kg-views"; el.appendChild(badge); }
+    badge.textContent = "👁 " + count;
+  };
+  const scan = () => {
+    // "#t=0.001" makes iPhones draw the first frame instead of a blank box
+    document.querySelectorAll(".grid-tile video, video.chat-reel-preview-media, video.notif-thumb").forEach((v) => {
+      const src = v.getAttribute("src");
+      if (src && !src.includes("#") && !src.startsWith("blob:")) v.setAttribute("src", src + "#t=0.001");
+    });
+    // the message text is "Postni ko‘ring: <a href=…?post=ID>"
+    document.querySelectorAll('#chat-messages a.chat-share-link[href*="?post="]').forEach((a) => {
+      const box = a.parentElement;
+      if (!box.dataset.kgPost && box.textContent.includes("Postni ko‘ring")) cardFor(box);
+    });
+    document.querySelectorAll(".post-card[data-post-id]").forEach((el) => view.observe(el));
+    const tiles = [...document.querySelectorAll(".grid-tile[data-post-id]:not([data-kg-views])")];
+    if (tiles.length) {
+      tiles.forEach((t) => { t.dataset.kgViews = "1"; });
+      api("/api/post-views?ids=" + tiles.map((t) => t.dataset.postId).join(",")).then((d) => tiles.forEach((t) => label(t, d.views[t.dataset.postId] || 0))).catch(() => {});
+    }
+  };
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    setTimeout(() => { queued = false; scan(); }, 150);
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+  }, 0);
+
   function renderMediaElement(mediaUrl, mediaType, options = {}) {
     const className = esc(options.className || "");
     const alt = esc(options.alt || "");
@@ -2318,12 +2370,11 @@
           });
           if (video) {
             video.play().catch(() => {
-              if (!video.muted) {
-                setReelsMuted(true);
-                video.play().catch(() => showToast("Videoni avtomatik ijro etib bo'lmadi.", "alert"));
-                return;
-              }
-              showToast("Videoni avtomatik ijro etib bo'lmadi.", "alert");
+              video.muted = true;
+              video.play().catch(() => video.addEventListener("canplay", () => {
+                const r = video.getBoundingClientRect();
+                if (r.top < window.innerHeight / 2 && r.bottom > window.innerHeight / 2) video.play().catch(() => {});
+              }, { once: true }));
             });
             if (!video._recommendationWatchTimer) {
               video._recommendationWatchTimer = setTimeout(() => {
@@ -6264,20 +6315,16 @@
         fd.append("caption", state.createMode === "story" ? encodeStoryCaption($("#create-caption").value.trim()) : $("#create-caption").value);
         fd.append("filter_name", state.createFilter);
         if (state.createMode === "story") fd.append("close_friends_only", String($("#story-close-friends-only")?.checked || false));
-        if (state.createMode === "post") {
+        const placedMode = state.createMode;
+        let endpoint = "/api/stories";
+        if (placedMode === "post") {
           fd.append("location", $("#create-location").value);
-          await api("/api/posts", { method: "POST", body: fd });
-          // Post joylanganda alohida muvaffaqiyat belgisi ko'rsatilmaydi.
-        } else if (state.createMode === "reel") {
+          endpoint = "/api/posts";
+        } else if (placedMode === "reel") {
           fd.append("audio_name", $("#create-audio").value);
           fd.append("media_scale", String(state.reelMediaScale));
-          await api("/api/reels", { method: "POST", body: fd });
-          // Reel joylanganda alohida muvaffaqiyat belgisi ko'rsatilmaydi.
-        } else {
-          await api("/api/stories", { method: "POST", body: fd });
-          // Story yuklanganda alohida modal ko'rsatilmaydi.
+          endpoint = "/api/reels";
         }
-        const placedMode = state.createMode;
         clearSelectedFile();
         $("#create-caption").value = "";
         $("#story-text-input").value = "";
@@ -6285,6 +6332,9 @@
         $("#create-location").value = "";
         $("#create-audio").value = "";
         closeModal("create-modal");
+        showToast("Yuklanmoqda… ilovani yopmang.", "info");
+        await api(endpoint, { method: "POST", body: fd });
+        showToast("Joylandi ✅", "info");
         if (placedMode === "reel") {
           navigate("reels");
         } else if (state.currentView === "home") {
@@ -6296,6 +6346,7 @@
       } catch (err) {
         errBox.textContent = err.message;
         errBox.classList.remove("hidden");
+        showToast("Yuklanmadi: " + err.message, "alert");
       } finally {
         btn.disabled = false;
         setCreateMode(state.createMode);

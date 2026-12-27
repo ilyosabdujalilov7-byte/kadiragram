@@ -7611,3 +7611,9 @@ body #camera-capture-panel.is-live .camera-side-modes {
 /* Same typing behaviour on phones: stronger than the mobile layout rules */
 body #chat-form:has(#chat-message-input:focus) > :is(#chat-voice-btn, #chat-media-btn, #chat-camera-open) { display:none !important; }
 .kg-sticker-btn { flex:0 0 auto; }
+
+/* View counts at the bottom left */
+.grid-tile, .post-card { position:relative; }
+.grid-tile .reel-tile-badge { top:auto !important; right:auto !important; left:6px !important; bottom:6px !important; z-index:3; }
+.kg-views { position:absolute; left:6px; bottom:6px; z-index:3; padding:2px 8px; border-radius:10px; background:rgba(0,0,0,.55); color:#fff; font:600 12px system-ui; pointer-events:none; }
+.post-card > .kg-views { position:static; display:inline-block; margin:0 0 10px 12px; }
