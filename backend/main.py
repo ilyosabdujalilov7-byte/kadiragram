@@ -294,7 +294,29 @@ def _save_uploaded_image(file: UploadFile, subdir: str, max_dim: int = 1440, squ
     dest_dir.mkdir(parents=True, exist_ok=True)
     filename = f"{uuid.uuid4().hex}.jpg"
     img.save(str(dest_dir / filename), format="JPEG", quality=88, optimize=True)
+    _backup_media(f"{subdir}/{filename}", (dest_dir / filename).read_bytes())
     return f"/uploads/{subdir}/{filename}"
+
+
+def _media_table(conn) -> None:
+    kind = "BYTEA" if os.environ.get("DATABASE_URL", "").strip() else "BLOB"
+    conn.execute(f"CREATE TABLE IF NOT EXISTS media_files (path TEXT PRIMARY KEY, data {kind} NOT NULL)")
+
+
+def _backup_media(path: str, data: bytes) -> None:
+    """Keep a copy of every upload in the database: Render's local disk is wiped on restart."""
+    with get_db() as conn:
+        _media_table(conn)
+        conn.execute("INSERT INTO media_files (path, data) VALUES (?, ?)", (path, data))
+
+
+def _restore_media(path: str, target: Path) -> None:
+    with get_db() as conn:
+        _media_table(conn)
+        row = conn.execute("SELECT data FROM media_files WHERE path = ?", (path,)).fetchone()
+    if row:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(bytes(row["data"]))
 
 
 def _save_uploaded_video(file: UploadFile, subdir: str) -> str:
@@ -311,6 +333,7 @@ def _save_uploaded_video(file: UploadFile, subdir: str) -> str:
     dest_dir.mkdir(parents=True, exist_ok=True)
     filename = f"{uuid.uuid4().hex}{extension}"
     (dest_dir / filename).write_bytes(raw)
+    _backup_media(f"{subdir}/{filename}", raw)
     return f"/uploads/{subdir}/{filename}"
 
 
@@ -1311,6 +1334,7 @@ async def send_message_media(
         dest_dir.mkdir(parents=True, exist_ok=True)
         media_url = f"/uploads/messages/{uuid.uuid4().hex}{ext}"
         (UPLOADS_DIR / "messages" / Path(media_url).name).write_bytes(raw)
+        _backup_media(f"messages/{Path(media_url).name}", raw)
     else:
         raise HTTPException(status_code=400, detail="Faqat rasm, video yoki ovozli xabar yuborish mumkin.")
 
@@ -2499,6 +2523,8 @@ def serve_upload(file_path: str, media_token: Optional[str] = Query(default=None
         full_path.relative_to(uploads_root)
     except ValueError:
         raise HTTPException(status_code=404, detail="Fayl topilmadi.")
+    if not full_path.is_file():
+        _restore_media(file_path.replace("\\", "/"), full_path)
     if not full_path.is_file():
         raise HTTPException(status_code=404, detail="Fayl topilmadi.")
 
