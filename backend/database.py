@@ -111,6 +111,18 @@ def _get_pool():
     return _pool
 
 
+def reset_db_pool() -> None:
+    """Discard a pool whose reconnect worker exhausted its retry window."""
+    global _pool
+    old_pool = _pool
+    _pool = None
+    if old_pool is not None:
+        try:
+            old_pool.close(timeout=1.0)
+        except Exception:
+            pass
+
+
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
