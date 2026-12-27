@@ -306,3 +306,24 @@
 .group-reaction-person-emoji { display:grid; place-items:center; width:28px; font-size:20px; }
 .group-reaction-people-close { min-height:40px; border:0; border-radius:12px; background:var(--primary); color:#fff; font-weight:700; }
 .group-bar button:disabled { opacity:.45; cursor:wait; }
+
+/* The main chat has fixed-position action bars; reset them inside the group modal. */
+.group-focus-layer .group-focus-reactions,
+.group-focus-layer .group-focus-actions {
+  position:static !important; inset:auto !important; z-index:auto !important;
+  width:auto; max-width:100%; min-width:0; padding:0; border:0;
+  border-radius:0; background:transparent; box-shadow:none;
+  -webkit-backdrop-filter:none; backdrop-filter:none; animation:none;
+}
+.group-focus-layer .group-focus-reactions { justify-content:center; flex-wrap:wrap; }
+.group-focus-layer .group-focus-actions {
+  display:flex; flex-direction:row; flex-wrap:wrap; align-items:center;
+  justify-content:center; gap:8px;
+}
+.group-focus-layer .group-focus-actions button {
+  position:relative; min-height:40px; padding:9px 13px;
+  border:1px solid var(--border); border-radius:12px;
+  background:var(--surface-soft); color:var(--text); cursor:pointer;
+}
+.group-focus-layer .group-focus-actions button.danger,
+.group-focus-layer .group-focus-actions .group-focus-delete { color:#e05260; }
