@@ -6664,3 +6664,49 @@
     syncPasswordToggleState(toggleBtn, nextVisible);
   });
 })();
+
+// Reels: hold the right side of a video to play it at 2x, release for normal speed.
+(() => {
+  let timer = 0, video = null, fast = false, x0 = 0, y0 = 0, blockClickUntil = 0, badge = null;
+  const stop = () => {
+    clearTimeout(timer);
+    if (fast) {
+      video.playbackRate = 1;
+      blockClickUntil = Date.now() + 400; // releasing must not pause the reel
+      badge?.remove();
+    }
+    fast = false;
+    video = null;
+  };
+  document.addEventListener("pointerdown", (e) => {
+    stop();
+    if (!e.target.closest?.("#reels-feed") || e.target.closest("button, a, input, textarea")) return;
+    const found = [...document.querySelectorAll("#reels-feed video.reel-media")].find((v) => {
+      const r = v.getBoundingClientRect();
+      return e.clientX >= r.left + r.width / 2 && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    if (!found) return;
+    video = found; x0 = e.clientX; y0 = e.clientY;
+    timer = setTimeout(() => {
+      fast = true;
+      video.playbackRate = 2;
+      video.play().catch(() => {});
+      badge = document.createElement("div");
+      badge.textContent = "2x ▶▶";
+      badge.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top,0px) + 60px);left:50%;transform:translateX(-50%);z-index:2147483600;padding:6px 14px;border-radius:20px;background:rgba(0,0,0,.6);color:#fff;font:600 14px system-ui;pointer-events:none";
+      document.body.appendChild(badge);
+    }, 350);
+  }, true);
+  document.addEventListener("pointermove", (e) => {
+    if (video && !fast && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); // scrolling
+  }, true);
+  document.addEventListener("pointerup", stop, true);
+  document.addEventListener("pointercancel", stop, true);
+  document.addEventListener("click", (e) => {
+    if (Date.now() < blockClickUntil && e.target.closest?.("#reels-feed")) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  document.addEventListener("contextmenu", (e) => { if (e.target.closest?.("#reels-feed")) e.preventDefault(); });
+  const style = document.createElement("style");
+  style.textContent = "#reels-feed, #reels-feed video { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }";
+  document.head.appendChild(style);
+})();
