@@ -340,3 +340,29 @@
   border-radius:999px;
 }
 .group-message-row .group-reaction-chip:active { transform:scale(.94); }
+
+
+/* Small, tidy group-chat reaction pills and double-tap heart animation. */
+.group-message-row .chat-message-bubble { position:relative; }
+.group-message-row .group-reaction-strip {
+  display:flex !important; width:auto !important; max-width:100%; gap:3px !important;
+  margin:3px 0 0 !important; padding:0 2px !important; flex-wrap:wrap;
+}
+.group-message-row .group-reaction-chip {
+  display:inline-flex !important; min-width:0 !important; width:auto !important;
+  min-height:18px !important; height:20px !important; padding:0 5px !important;
+  gap:2px !important; border-radius:999px !important; font-size:11px !important;
+  line-height:1 !important; font-weight:500 !important;
+}
+.group-heart-burst {
+  position:absolute; z-index:6; left:50%; top:50%; pointer-events:none;
+  opacity:0; transform:translate(-50%,-50%) scale(.2); font-size:56px;
+  filter:drop-shadow(0 4px 10px rgba(0,0,0,.28));
+}
+.group-heart-burst.animate { animation:groupHeartPop .72s cubic-bezier(.18,.78,.22,1) forwards; }
+@keyframes groupHeartPop {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.2) rotate(-18deg); }
+  28% { opacity:1; transform:translate(-50%,-50%) scale(1.18) rotate(7deg); }
+  58% { opacity:1; transform:translate(-50%,-50%) scale(.94) rotate(0); }
+  100% { opacity:0; transform:translate(-50%,-50%) scale(1.24) rotate(0); }
+}
