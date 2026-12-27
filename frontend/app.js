@@ -7132,3 +7132,50 @@
     document.querySelectorAll("#reels-feed video.reel-media").forEach((v) => { v.muted = false; });
   }, true);
 })();
+
+// Composer buttons: hashtag, tag a person, places, AI label, draft.
+(() => {
+  const form = document.getElementById("create-form");
+  const caption = document.getElementById("create-caption");
+  if (!form || !caption) return;
+  const row = () => {
+    const div = document.createElement("div");
+    div.className = "kg-compose-tools";
+    return div;
+  };
+  const add = (parent, text, onClick) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = text;
+    b.onclick = () => onClick(b);
+    parent.appendChild(b);
+  };
+  const type = (text) => {
+    const space = caption.value && !/\s$/.test(caption.value) ? " " : "";
+    caption.value += space + text;
+    caption.focus();
+  };
+  const tools = row();
+  add(tools, "# Xeshteg", () => type("#"));
+  add(tools, "@ Odam belgilash", () => type("@"));
+  add(tools, "✦ SI belgisi", () => { if (!caption.value.includes("#SI")) type("#SI "); });
+  add(tools, "Qoralamani saqlash", (b) => {
+    try {
+      localStorage.setItem("kg-draft", JSON.stringify([caption.value, document.getElementById("create-location").value]));
+      b.textContent = "Saqlandi ✓";
+    } catch (_) { b.textContent = "Saqlanmadi"; }
+    setTimeout(() => { b.textContent = "Qoralamani saqlash"; }, 2000);
+  });
+  add(tools, "Qoralamani ochish", () => {
+    try {
+      const [text, place] = JSON.parse(localStorage.getItem("kg-draft")) || [];
+      if (text !== undefined) { caption.value = text; document.getElementById("create-location").value = place || ""; }
+    } catch (_) {}
+  });
+  caption.closest("label").after(tools);
+  const places = row();
+  ["Toshkent", "Sergeli, Toshkent", "Samarqand"].forEach((name) => add(places, "📍 " + name, () => {
+    document.getElementById("create-location").value = name;
+  }));
+  document.getElementById("location-field").appendChild(places);
+})();
