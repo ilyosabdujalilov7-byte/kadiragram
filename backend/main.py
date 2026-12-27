@@ -326,7 +326,19 @@ def _restore_media(path: str, target: Path) -> None:
 def _save_uploaded_video(file: UploadFile, subdir: str) -> str:
     extension = Path(file.filename or "").suffix.lower()
     if extension not in ALLOWED_VIDEO_EXTS:
+        # MIME-based fallback for mobile browsers that omit a file extension.
+        extension = {
+            "video/mp4": ".mp4",
+            "video/webm": ".webm",
+            "video/quicktime": ".mov",
+            "video/x-m4v": ".m4v",
+        }.get((file.content_type or "").lower(), extension)
+    if extension not in ALLOWED_VIDEO_EXTS:
         raise HTTPException(status_code=400, detail="Video formati MP4, WebM, MOV yoki M4V bo'lishi kerak.")
+    try:
+        file.file.seek(0)
+    except (AttributeError, OSError):
+        pass
     raw = file.file.read()
     if not raw:
         raise HTTPException(status_code=400, detail="Video fayl bo'sh.")
@@ -1833,6 +1845,38 @@ def toggle_post_repost(post_id: int, current_user: dict = Depends(get_current_us
             "SELECT COUNT(*) FROM post_reposts WHERE post_id = ?", (post_id,)
         ).fetchone()[0]
     return {"is_reposted": is_reposted, "reposts_count": reposts_count, "post_id": post_id}
+
+
+@app.get("/api/posts/saved")
+def list_saved_posts(current_user: dict = Depends(get_current_user)):
+    """Return the current user's saved posts for the profile's Saved tab."""
+    me = int(current_user["id"])
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT p.id
+            FROM bookmarks b
+            JOIN posts p ON p.id = b.post_id
+            JOIN users u ON u.id = p.user_id
+            WHERE b.user_id = ?
+              AND (p.user_id = ? OR u.is_private = 0 OR EXISTS (
+                  SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = p.user_id
+              ))
+              AND NOT EXISTS (
+                  SELECT 1 FROM blocked_users bu
+                  WHERE (bu.blocker_id = ? AND bu.blocked_id = p.user_id)
+                     OR (bu.blocker_id = p.user_id AND bu.blocked_id = ?)
+              )
+            ORDER BY b.created_at DESC
+            """,
+            (me, me, me, me, me),
+        ).fetchall()
+        posts = []
+        for row in rows:
+            post = _fetch_post_dict(conn, row["id"], me, preview_comments=2)
+            if post:
+                posts.append(post)
+    return {"posts": posts}
 
 
 @app.post("/api/posts/{post_id}/bookmark")
