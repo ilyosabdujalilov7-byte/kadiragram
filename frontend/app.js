@@ -12,9 +12,13 @@
     const code = String(preferred || "uz").toLowerCase().split(/[-_]/)[0];
     return /^[a-z]{2,3}$/.test(code) ? code : "uz";
   })();
-  const interfaceLanguage = deviceLanguage || "uz";
+  const supportedLanguages = new Set(["uz", "ru", "en"]);
+  let savedInterfaceLanguage = "";
+  try { savedInterfaceLanguage = localStorage.getItem("kadiragram_language") || ""; } catch (_) {}
+  const interfaceLanguage = supportedLanguages.has(savedInterfaceLanguage) ? savedInterfaceLanguage : (supportedLanguages.has(deviceLanguage) ? deviceLanguage : "uz");
+  try { localStorage.setItem("kadiragram_language", interfaceLanguage); } catch (_) {}
   document.documentElement.lang = interfaceLanguage;
-  const translationCacheKey = `kadiragram_ui_translations_v2_${interfaceLanguage}`;
+  const translationCacheKey = `kadiragram_ui_translations_v3_${interfaceLanguage}`;
   let translationCache = {};
   try {
     translationCache = JSON.parse(localStorage.getItem(translationCacheKey) || "{}") || {};
@@ -497,6 +501,17 @@
     return safe
       .replace(/(^|\s)#([a-zA-Z0-9_\u0400-\u04FF]+)/g, `$1<span class="hashtag-link" data-tag="$2">#$2</span>`)
       .replace(/(^|\s)@([a-zA-Z0-9._]+)/g, `$1<span class="hashtag-link" data-user="$2">@$2</span>`);
+  }
+
+  const UPLOAD_TEXT = {
+    uz: { uploading: "Yuklanmoqda...", sending: p => "Serverga yuborilmoqda: " + p + "%", processing: "Video qayta ishlanmoqda, biroz kuting...", keepOpen: "Yuklanmoqda… ilovani yopmang.", reel: "Reels yuklanmoqda...", post: "Post yuklanmoqda...", story: "Hikoya yuklanmoqda..." },
+    ru: { uploading: "Загрузка...", sending: p => "Отправка на сервер: " + p + "%", processing: "Видео обрабатывается, подождите...", keepOpen: "Идёт загрузка… не закрывайте приложение.", reel: "Загрузка Reels...", post: "Загрузка публикации...", story: "Загрузка истории..." },
+    en: { uploading: "Uploading...", sending: p => "Sending to server: " + p + "%", processing: "Processing video, please wait...", keepOpen: "Uploading… please keep the app open.", reel: "Uploading Reels...", post: "Uploading post...", story: "Uploading story..." },
+  };
+  function uploadText(key, value) {
+    const pack = UPLOAD_TEXT[interfaceLanguage] || UPLOAD_TEXT.uz;
+    const item = pack[key];
+    return typeof item === "function" ? item(value) : (item || key);
   }
 
   function showToast(message, icon = "info") {
