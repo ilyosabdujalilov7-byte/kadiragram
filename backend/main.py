@@ -56,7 +56,7 @@ from .auth import (
     hash_password,
     verify_password,
 )
-from .database import BASE_DIR, UPLOADS_DIR, get_db, init_db, utc_now_iso
+from .database import BASE_DIR, UPLOADS_DIR, get_db, init_db, reset_db_pool, utc_now_iso
 from .mailer import send_otp_email
 from .models import (
     AccountLinkRequest,
@@ -315,7 +315,7 @@ def _backup_media(path: str, data: bytes) -> None:
     # Keep the upload request alive long enough for the pool's reconnect cycle.
     # Stay within the web service's normal request window while covering
     # the Postgres pool's 60-second reconnect cycle.
-    delays = (1, 2, 4, 8, 12, 20, 30)
+    delays = (2, 4, 8, 12, 20, 30, 45, 60, 60)
     for attempt in range(len(delays) + 1):
         try:
             with get_db() as conn:
@@ -336,7 +336,11 @@ def _backup_media(path: str, data: bytes) -> None:
                         detail="Ma'lumotlar bazasi vaqtincha ulanmayapti. Video serverga to'liq saqlandi, lekin zaxira nusxasi yozilmadi. Birozdan keyin qayta urinib ko'ring.",
                     ) from exc
                 raise
-            print(f"[Kadiragram] Temporary database error while backing up {path}; retry {attempt + 1}/{len(delays)} in {delays[attempt]}s")
+            # psycopg_pool stops its own reconnect worker after reconnect_timeout.
+            # Recreate the pool so a fresh DNS lookup/connection is attempted on
+            # every retry instead of reusing a permanently failed pool.
+            reset_db_pool()
+            print(f"[Kadiragram] Temporary database error while backing up {path}; resetting DB pool and retry {attempt + 1}/{len(delays)} in {delays[attempt]}s")
             time.sleep(delays[attempt])
 
 
