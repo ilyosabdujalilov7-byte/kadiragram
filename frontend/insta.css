@@ -327,3 +327,16 @@
 }
 .group-focus-layer .group-focus-actions button.danger,
 .group-focus-layer .group-focus-actions .group-focus-delete { color:#e05260; }
+
+
+/* Compact group-message reactions: keep emoji chips small and unobtrusive. */
+.group-message-row .group-reaction-strip {
+  display:flex; align-items:center; flex-wrap:wrap; gap:3px;
+  width:auto; max-width:100%; margin:4px 0 0; padding:0 2px;
+}
+.group-message-row .group-reaction-chip {
+  min-width:22px; min-height:20px; padding:1px 5px;
+  gap:2px; font-size:12px; line-height:1;
+  border-radius:999px;
+}
+.group-message-row .group-reaction-chip:active { transform:scale(.94); }
