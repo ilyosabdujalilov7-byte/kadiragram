@@ -14,6 +14,7 @@ import re
 import sqlite3
 import subprocess
 import tempfile
+import time
 import mimetypes
 import uuid
 import urllib.parse
@@ -308,10 +309,29 @@ def _media_table(conn) -> None:
 
 
 def _backup_media(path: str, data: bytes) -> None:
-    """Keep a copy of every upload in the database: Render's local disk is wiped on restart."""
-    with get_db() as conn:
-        _media_table(conn)
-        conn.execute("INSERT INTO media_files (path, data) VALUES (?, ?)", (path, data))
+    """Persist uploads, retrying short managed-Postgres connection interruptions."""
+    delays = (0.5, 1, 2, 4, 6)
+    for attempt in range(len(delays) + 1):
+        try:
+            with get_db() as conn:
+                _media_table(conn)
+                conn.execute("INSERT INTO media_files (path, data) VALUES (?, ?) ON CONFLICT (path) DO UPDATE SET data = excluded.data", (path, data))
+            return
+        except Exception as exc:
+            try:
+                import psycopg
+                transient = isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError, TimeoutError))
+            except ImportError:
+                transient = isinstance(exc, TimeoutError)
+            if not transient or attempt >= len(delays):
+                if transient:
+                    raise HTTPException(
+                        status_code=503,
+                        detail="Ma'lumotlar bazasi vaqtincha ulanmayapti. Video serverga to'liq saqlandi, lekin zaxira nusxasi yozilmadi. Birozdan keyin qayta urinib ko'ring.",
+                    ) from exc
+                raise
+            print(f"[Kadiragram] Temporary database error while backing up {path}; retry {attempt + 1}/{len(delays)} in {delays[attempt]}s")
+            time.sleep(delays[attempt])
 
 
 def _restore_media(path: str, target: Path) -> None:
