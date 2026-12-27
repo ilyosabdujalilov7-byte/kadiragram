@@ -5366,13 +5366,13 @@
       else if (action === "open-language-settings") {
         $("#settings-main-card")?.classList.add("hidden");
         $("#settings-activity-panel")?.classList.add("hidden");
-        $("#view-settings > .page-container > .settings-card:not(#settings-language-panel)").forEach(card => card.classList.add("hidden"));
+        $("#view-settings > .page-container > .settings-card:not(#settings-language-panel):not(#settings-activity-panel)").forEach(card => card.classList.add("hidden"));
         $("#settings-language-panel")?.classList.remove("hidden");
       }
       else if (action === "language-settings-back") {
         $("#settings-language-panel")?.classList.add("hidden");
         $("#settings-main-card")?.classList.remove("hidden");
-        $("#view-settings > .page-container > .settings-card:not(#settings-language-panel)").forEach(card => card.classList.remove("hidden"));
+        $("#view-settings > .page-container > .settings-card:not(#settings-language-panel):not(#settings-activity-panel)").forEach(card => card.classList.remove("hidden"));
       }
       else if (action === "select-language") {
         const nextLanguage = actionEl.getAttribute("data-language");
