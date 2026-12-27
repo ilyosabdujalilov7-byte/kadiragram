@@ -7770,3 +7770,38 @@ body #chat-form:has(#chat-message-input:focus) > :is(#chat-voice-btn, #chat-medi
 #profile-reel-preview video::-webkit-media-controls-play-button {
   transform: scale(.82);
 }
+
+
+/* Keep the selected Reel thumbnail visible while its upload is in progress. */
+#create-modal #dropzone { position: relative; }
+#create-modal .create-upload-status {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  border-radius: inherit;
+  background: rgba(8, 10, 14, .76);
+  color: #fff;
+  text-align: center;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+#create-modal .create-upload-status.hidden { display: none !important; }
+#create-modal .create-upload-status strong { font-size: 1rem; }
+#create-modal .create-upload-status small { color: rgba(255,255,255,.82); font-size: .82rem; }
+#create-modal .create-upload-spinner {
+  width: 42px;
+  height: 42px;
+  border: 3px solid rgba(255,255,255,.25);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: kg-upload-spin .8s linear infinite;
+}
+@keyframes kg-upload-spin { to { transform: rotate(360deg); } }
+#create-modal.is-uploading .create-preview-submit { opacity: .72; }
+#create-modal.is-uploading #create-submit-btn { pointer-events: none; }
