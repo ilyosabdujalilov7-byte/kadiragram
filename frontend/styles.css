@@ -7926,3 +7926,80 @@ body.kg-compose #create-modal :is(h3, label, label span, strong, .modal-header b
 body.kg-compose #create-modal :is(textarea, input[type="text"]) { background:var(--surface-soft) !important; color:var(--text) !important; -webkit-text-fill-color:var(--text); }
 .kg-compose-tools { display:flex; flex-wrap:wrap; gap:8px; }
 .kg-compose-tools button { padding:9px 14px; border:0; border-radius:10px; background:var(--surface-soft); color:var(--text); font-weight:600; }
+
+
+/* High-contrast composer controls in dark mode. */
+html[data-theme="dark"] #create-modal .modal-card,
+html[data-theme="dark"] #create-modal .create-form,
+html[data-theme="dark"] #create-modal .create-mode-tabs {
+  color: var(--text) !important;
+  background: var(--surface) !important;
+}
+html[data-theme="dark"] #create-modal .modal-header h3,
+html[data-theme="dark"] #create-modal .create-author-bar,
+html[data-theme="dark"] #create-modal .field,
+html[data-theme="dark"] #create-modal .field > span,
+html[data-theme="dark"] #create-modal .field label,
+html[data-theme="dark"] #create-modal .story-text-editor,
+html[data-theme="dark"] #create-modal .story-text-editor label {
+  color: var(--text) !important;
+}
+html[data-theme="dark"] #create-modal .create-mode-tab {
+  color: var(--text) !important;
+  background: var(--surface-soft) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme="dark"] #create-modal .create-mode-tab.active {
+  color: #fff !important;
+  background: var(--primary) !important;
+}
+html[data-theme="dark"] #create-modal input:not([type="file"]):not([type="range"]):not([type="color"]),
+html[data-theme="dark"] #create-modal textarea,
+html[data-theme="dark"] #create-modal select {
+  color: var(--text) !important;
+  background: var(--surface-elevated) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme="dark"] #create-modal input::placeholder,
+html[data-theme="dark"] #create-modal textarea::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 1;
+}
+
+/* Upload preview: video thumbnail stays on the left, progress and text on the right. */
+#create-modal .create-upload-status {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 14px;
+  text-align: left;
+  background: rgba(8, 10, 14, .88);
+}
+#create-modal .create-upload-thumb {
+  display: block;
+  flex: 0 0 88px;
+  width: 88px;
+  height: 124px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: #20232a;
+}
+#create-modal .create-upload-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+}
+#create-modal .create-upload-copy strong { color: #fff; font-size: .95rem; }
+#create-modal .create-upload-copy small { color: rgba(255,255,255,.86); line-height: 1.35; }
+#create-modal .create-upload-keep-open { opacity: .78; }
+#create-modal .create-upload-progress-track { width: 100%; max-width: 250px; height: 6px; }
+#create-modal .create-upload-progress-fill { width: 0; }
+#create-modal.is-uploading #create-submit-btn { pointer-events: none; }
+@media (max-width: 420px) {
+  #create-modal .create-upload-status { gap: 10px; padding: 10px; }
+  #create-modal .create-upload-thumb { flex-basis: 72px; width: 72px; height: 108px; }
+  #create-modal .create-upload-copy strong { font-size: .86rem; }
+}
