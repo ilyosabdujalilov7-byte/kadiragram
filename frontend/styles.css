@@ -7872,3 +7872,21 @@ html[data-theme="light"] .post-comment-form input {
   color:#17171b !important; background:#f5f5f7 !important;
 }
 html[data-theme="light"] .post-comment-form button { color:var(--primary) !important; }
+
+
+/* Also cover comments rendered inside the post detail modal and feed rows. */
+html[data-theme="light"] .comment-row,
+html[data-theme="light"] .comment-content,
+html[data-theme="light"] .comment-body,
+html[data-theme="light"] .comment-text,
+html[data-theme="light"] .reel-comment-body,
+html[data-theme="light"] .comment-meta,
+html[data-theme="light"] .mini-comment {
+  color:#17171b !important;
+}
+html[data-theme="light"] .comment-row .comment-content > strong,
+html[data-theme="light"] .comment-row .comment-content > div,
+html[data-theme="light"] .comment-row .comment-content > span {
+  color:#17171b !important;
+}
+html[data-theme="light"] .comment-meta { color:#686a73 !important; }
