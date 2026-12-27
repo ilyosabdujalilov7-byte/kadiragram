@@ -12,6 +12,9 @@ import io
 import random
 import re
 import sqlite3
+import subprocess
+import tempfile
+import mimetypes
 import uuid
 import urllib.parse
 import urllib.request
@@ -35,7 +38,7 @@ from fastapi import (
     status,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel
@@ -329,11 +332,46 @@ def _save_uploaded_video(file: UploadFile, subdir: str) -> str:
     if len(raw) > MAX_VIDEO_BYTES:
         raise HTTPException(status_code=400, detail="Video hajmi 45 MB dan oshmasligi kerak.")
 
+    # Normalize uploads to browser-friendly H.264/AAC MP4. iPhone MOV/HEVC
+    # and some WebM codecs otherwise upload successfully but render as black.
+    try:
+        import imageio_ffmpeg
+
+        with tempfile.TemporaryDirectory(prefix="kadiragram-video-") as temp_dir:
+            temp_root = Path(temp_dir)
+            input_path = temp_root / f"source{extension}"
+            output_path = temp_root / "ready.mp4"
+            input_path.write_bytes(raw)
+            command = [
+                imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-i", str(input_path),
+                "-map", "0:v:0", "-map", "0:a?", "-vf",
+                "scale=w='min(1080,iw)':h=-2:force_original_aspect_ratio=decrease",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
+                "-pix_fmt", "yuv420p", "-profile:v", "high",
+                "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+                "-movflags", "+faststart", "-threads", "2", str(output_path),
+            ]
+            result = subprocess.run(command, capture_output=True, text=True, timeout=240)
+            if result.returncode != 0 or not output_path.is_file() or output_path.stat().st_size < 1024:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Video ochilmadi. MP4 yoki iPhone videosini qayta tanlab ko'ring.",
+                )
+            normalized = output_path.read_bytes()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        print(f"[Kadiragram] Video transcode failed: {exc}")
+        raise HTTPException(
+            status_code=422,
+            detail="Videoni qayta ishlashda xato. Boshqa MP4 video tanlab ko'ring.",
+        )
+
     dest_dir = UPLOADS_DIR / subdir
     dest_dir.mkdir(parents=True, exist_ok=True)
-    filename = f"{uuid.uuid4().hex}{extension}"
-    (dest_dir / filename).write_bytes(raw)
-    _backup_media(f"{subdir}/{filename}", raw)
+    filename = f"{uuid.uuid4().hex}.mp4"
+    (dest_dir / filename).write_bytes(normalized)
+    _backup_media(f"{subdir}/{filename}", normalized)
     return f"/uploads/{subdir}/{filename}"
 
 
@@ -416,12 +454,13 @@ def _fetch_post_dict(conn: sqlite3.Connection, post_id: int, viewer_id: int, pre
             (SELECT COUNT(*) FROM comments WHERE post_id = p.id) AS comments_count,
             EXISTS(SELECT 1 FROM likes WHERE post_id = p.id AND user_id = ?) AS is_liked,
             EXISTS(SELECT 1 FROM bookmarks WHERE post_id = p.id AND user_id = ?) AS is_bookmarked,
+            EXISTS(SELECT 1 FROM post_reposts WHERE post_id = p.id AND user_id = ?) AS is_reposted,
             EXISTS(SELECT 1 FROM follows WHERE follower_id = ? AND following_id = p.user_id) AS is_following_author
         FROM posts p
         JOIN users u ON u.id = p.user_id
         WHERE p.id = ?
         """,
-        (viewer_id, viewer_id, viewer_id, post_id),
+        (viewer_id, viewer_id, viewer_id, viewer_id, post_id),
     ).fetchone()
     if not row:
         return None
@@ -432,6 +471,7 @@ def _fetch_post_dict(conn: sqlite3.Connection, post_id: int, viewer_id: int, pre
     item["image_url"] = _media_url_for_viewer(item["image_url"], viewer_id)
     item["is_liked"] = bool(item["is_liked"])
     item["is_bookmarked"] = bool(item["is_bookmarked"])
+    item["is_reposted"] = bool(item["is_reposted"])
     item["is_following_author"] = bool(item["is_following_author"])
     item["is_verified"] = bool(item["is_verified"])
     item["author_online"] = item["user_id"] in ws_manager.online_user_ids()
@@ -478,12 +518,13 @@ def _fetch_reel_dict(conn: sqlite3.Connection, reel_id: int, viewer_id: int) -> 
             (SELECT COUNT(*) FROM reel_comments WHERE reel_id = r.id) AS comments_count,
             EXISTS(SELECT 1 FROM reel_likes WHERE reel_id = r.id AND user_id = ?) AS is_liked,
             EXISTS(SELECT 1 FROM reel_bookmarks WHERE reel_id = r.id AND user_id = ?) AS is_bookmarked,
+            EXISTS(SELECT 1 FROM reel_reposts WHERE reel_id = r.id AND user_id = ?) AS is_reposted,
             EXISTS(SELECT 1 FROM follows WHERE follower_id = ? AND following_id = r.user_id) AS is_following_author
         FROM reels r
         JOIN users u ON u.id = r.user_id
         WHERE r.id = ?
         """,
-        (viewer_id, viewer_id, viewer_id, reel_id),
+        (viewer_id, viewer_id, viewer_id, viewer_id, reel_id),
     ).fetchone()
     if not row:
         return None
@@ -493,6 +534,7 @@ def _fetch_reel_dict(conn: sqlite3.Connection, reel_id: int, viewer_id: int) -> 
     item["media_url"] = _media_url_for_viewer(item["media_url"], viewer_id)
     item["is_liked"] = bool(item["is_liked"])
     item["is_bookmarked"] = bool(item["is_bookmarked"])
+    item["is_reposted"] = bool(item["is_reposted"])
     item["is_following_author"] = bool(item["is_following_author"])
     item["is_verified"] = bool(item["is_verified"])
     return item
@@ -1409,9 +1451,10 @@ async def create_post(
     current_user: dict = Depends(get_current_user),
 ):
     content_type = (file.content_type or "").lower()
+    extension = Path(file.filename or "").suffix.lower()
     if content_type.startswith("image/"):
         media_url = _save_uploaded_image(file, "posts")
-    elif content_type.startswith("video/"):
+    elif content_type.startswith("video/") or extension in ALLOWED_VIDEO_EXTS:
         media_url = _save_uploaded_video(file, "posts")
     else:
         raise HTTPException(status_code=400, detail="Rasm yoki qo'llab-quvvatlanadigan video tanlang.")
@@ -1438,9 +1481,10 @@ async def create_reel(
     current_user: dict = Depends(get_current_user),
 ):
     content_type = (file.content_type or "").lower()
+    extension = Path(file.filename or "").suffix.lower()
     if content_type.startswith("image/"):
         media_url = _save_uploaded_image(file, "reels")
-    elif content_type.startswith("video/"):
+    elif content_type.startswith("video/") or extension in ALLOWED_VIDEO_EXTS:
         media_url = _save_uploaded_video(file, "reels")
     else:
         raise HTTPException(status_code=400, detail="Reel uchun rasm yoki video tanlang.")
@@ -1701,6 +1745,32 @@ def toggle_story_like(story_id: int, current_user: dict = Depends(get_current_us
         ).fetchone()[0]
     return {"is_liked": is_liked, "likes_count": likes_count}
 
+
+
+@app.post("/api/posts/{post_id}/repost")
+def toggle_post_repost(post_id: int, current_user: dict = Depends(get_current_user)):
+    me = int(current_user["id"])
+    with get_db() as conn:
+        post = conn.execute("SELECT id, user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if not post:
+            raise HTTPException(status_code=404, detail="Post topilmadi.")
+        _require_user_content_access(conn, post["user_id"], me)
+        existing = conn.execute(
+            "SELECT 1 FROM post_reposts WHERE post_id = ? AND user_id = ?", (post_id, me)
+        ).fetchone()
+        if existing:
+            conn.execute("DELETE FROM post_reposts WHERE post_id = ? AND user_id = ?", (post_id, me))
+            is_reposted = False
+        else:
+            conn.execute(
+                "INSERT INTO post_reposts (user_id, post_id, created_at) VALUES (?, ?, ?)",
+                (me, post_id, utc_now_iso()),
+            )
+            is_reposted = True
+        reposts_count = conn.execute(
+            "SELECT COUNT(*) FROM post_reposts WHERE post_id = ?", (post_id,)
+        ).fetchone()[0]
+    return {"is_reposted": is_reposted, "reposts_count": reposts_count, "post_id": post_id}
 
 
 @app.post("/api/posts/{post_id}/bookmark")
@@ -2128,6 +2198,32 @@ def record_reel_watch(reel_id: int, current_user: dict = Depends(get_current_use
     return {"watch_count": count}
 
 
+@app.post("/api/reels/{reel_id}/repost")
+def toggle_reel_repost(reel_id: int, current_user: dict = Depends(get_current_user)):
+    me = int(current_user["id"])
+    with get_db() as conn:
+        reel = conn.execute("SELECT id, user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
+        if not reel:
+            raise HTTPException(status_code=404, detail="Reel topilmadi.")
+        _require_user_content_access(conn, reel["user_id"], me)
+        existing = conn.execute(
+            "SELECT 1 FROM reel_reposts WHERE reel_id = ? AND user_id = ?", (reel_id, me)
+        ).fetchone()
+        if existing:
+            conn.execute("DELETE FROM reel_reposts WHERE reel_id = ? AND user_id = ?", (reel_id, me))
+            is_reposted = False
+        else:
+            conn.execute(
+                "INSERT INTO reel_reposts (user_id, reel_id, created_at) VALUES (?, ?, ?)",
+                (me, reel_id, utc_now_iso()),
+            )
+            is_reposted = True
+        reposts_count = conn.execute(
+            "SELECT COUNT(*) FROM reel_reposts WHERE reel_id = ?", (reel_id,)
+        ).fetchone()[0]
+    return {"is_reposted": is_reposted, "reposts_count": reposts_count, "reel_id": reel_id}
+
+
 @app.post("/api/reels/{reel_id}/bookmark")
 def toggle_reel_bookmark(reel_id: int, current_user: dict = Depends(get_current_user)):
     me = int(current_user["id"])
@@ -2387,14 +2483,47 @@ def _get_profile_by_username(username: str, me: int) -> dict[str, Any]:
         user = _serialize_user_stats(conn, uid, me)
         can_view_content = _can_view_user_content(conn, uid, me)
         user["can_view_content"] = can_view_content
+        reposts = []
         if can_view_content:
             post_rows = conn.execute("SELECT id FROM posts WHERE user_id = ? ORDER BY created_at DESC", (uid,)).fetchall()
             posts = [_fetch_post_dict(conn, r["id"], me, preview_comments=0) for r in post_rows]
             reel_rows = conn.execute("SELECT id FROM reels WHERE user_id = ? ORDER BY created_at DESC", (uid,)).fetchall()
             reels = [_fetch_reel_dict(conn, r["id"], me) for r in reel_rows]
+            repost_rows = conn.execute(
+                """
+                SELECT 'post' AS content_type, pr.post_id AS content_id, pr.created_at AS reposted_at,
+                       p.user_id AS owner_id
+                FROM post_reposts pr JOIN posts p ON p.id = pr.post_id
+                WHERE pr.user_id = ?
+                UNION ALL
+                SELECT 'reel' AS content_type, rr.reel_id AS content_id, rr.created_at AS reposted_at,
+                       r.user_id AS owner_id
+                FROM reel_reposts rr JOIN reels r ON r.id = rr.reel_id
+                WHERE rr.user_id = ?
+                ORDER BY reposted_at DESC
+                LIMIT 100
+                """,
+                (uid, uid),
+            ).fetchall()
+            for repost_row in repost_rows:
+                if not _can_view_user_content(conn, int(repost_row["owner_id"]), me):
+                    continue
+                if repost_row["content_type"] == "post":
+                    content = _fetch_post_dict(conn, int(repost_row["content_id"]), me, preview_comments=0)
+                else:
+                    content = _fetch_reel_dict(conn, int(repost_row["content_id"]), me)
+                if content:
+                    content["content_type"] = repost_row["content_type"]
+                    content["reposted_at"] = repost_row["reposted_at"]
+                    reposts.append(content)
         else:
-            posts, reels = [], []
-    return {"user": user, "posts": [p for p in posts if p], "reels": [r for r in reels if r]}
+            posts, reels, reposts = [], [], []
+    return {
+        "user": user,
+        "posts": [p for p in posts if p],
+        "reels": [r for r in reels if r],
+        "reposts": reposts,
+    }
 
 
 @app.get("/api/profiles")
@@ -2545,7 +2674,11 @@ def upload_avatar(file: UploadFile = File(...), current_user: dict = Depends(get
 
 
 @app.get("/uploads/{file_path:path}")
-def serve_upload(file_path: str, media_token: Optional[str] = Query(default=None)):
+def serve_upload(
+    file_path: str,
+    request: Request,
+    media_token: Optional[str] = Query(default=None),
+):
     uploads_root = UPLOADS_DIR.resolve()
     full_path = (uploads_root / file_path).resolve()
     try:
@@ -2577,7 +2710,48 @@ def serve_upload(file_path: str, media_token: Optional[str] = Query(default=None
                 if not viewer_id:
                     raise HTTPException(status_code=401, detail="Yopiq akkaunt kontentini ko'rish uchun ruxsat kerak.")
                 _require_user_content_access(conn, owner_id, viewer_id)
-    return FileResponse(str(full_path))
+    # Browsers request byte ranges for video playback, scrubbing and previews.
+    # Honor a single Range header so mobile Safari can stream MP4 reliably.
+    range_header = request.headers.get("range")
+    if range_header:
+        match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
+        file_size = full_path.stat().st_size
+        if not match or (not match.group(1) and not match.group(2)):
+            raise HTTPException(status_code=416, detail="Video diapazoni noto'g'ri.", headers={"Content-Range": f"bytes */{file_size}"})
+        if not match.group(1):
+            suffix_length = int(match.group(2))
+            start = max(0, file_size - suffix_length)
+            end = file_size - 1
+        else:
+            start = int(match.group(1))
+            end = min(int(match.group(2)) if match.group(2) else file_size - 1, file_size - 1)
+        if start >= file_size or end < start:
+            raise HTTPException(status_code=416, detail="Video diapazoni mavjud emas.", headers={"Content-Range": f"bytes */{file_size}"})
+        length = end - start + 1
+
+        def stream_file():
+            with full_path.open("rb") as source:
+                source.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = source.read(min(1024 * 1024, remaining))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+                    yield chunk
+
+        media_type = mimetypes.guess_type(full_path.name)[0] or "application/octet-stream"
+        return StreamingResponse(
+            stream_file(),
+            status_code=206,
+            media_type=media_type,
+            headers={
+                "Accept-Ranges": "bytes",
+                "Content-Length": str(length),
+                "Content-Range": f"bytes {start}-{end}/{file_size}",
+            },
+        )
+    return FileResponse(str(full_path), headers={"Accept-Ranges": "bytes"})
 
 
 app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
