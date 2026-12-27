@@ -6642,9 +6642,8 @@
             video.load();
           });
         })();
-        const thumbnail = await thumbnailPromise;
         status.innerHTML = `
-          <img class="create-upload-thumb" src="${esc(thumbnail)}" alt="Video preview" ${thumbnail ? "" : "hidden"} />
+          <img class="create-upload-thumb" alt="Video preview" hidden />
           <div class="create-upload-copy">
             <strong>${placedMode === "reel" ? "Reels yuklanmoqda..." : placedMode === "post" ? "Post yuklanmoqda..." : "Hikoya yuklanmoqda..."}</strong>
             <small id="create-upload-label">Serverga yuborishga tayyorlanmoqda...</small>
@@ -6652,6 +6651,14 @@
             <small class="create-upload-keep-open">Yuklanish tugaguncha oynani yopmang.</small>
           </div>`;
         status.classList.remove("hidden");
+        // Start the network upload immediately; generate the local preview in parallel.
+        thumbnailPromise.then((thumbnail) => {
+          const image = status.querySelector(".create-upload-thumb");
+          if (image && thumbnail) {
+            image.src = thumbnail;
+            image.hidden = false;
+          }
+        }).catch(() => {});
         $("#create-modal").classList.add("is-uploading");
         $("#create-caption").disabled = true;
         $("#create-location").disabled = true;
