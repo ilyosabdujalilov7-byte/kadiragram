@@ -7588,3 +7588,9 @@ body #camera-capture-panel.is-live .camera-side-modes button {
 body #camera-capture-panel.is-live .camera-side-modes button.active { background:rgba(0,0,0,.4) !important; }
 .camera-side-modes button svg { width:28px; height:28px; filter:drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
 .camera-side-modes button b { font:500 25px/1 -apple-system,sans-serif; text-shadow:0 1px 4px rgba(0,0,0,.6); }
+
+/* Story tools sit at the lower left, clear of the back button and the shutter bar */
+body #camera-capture-panel.is-live .camera-side-modes {
+  position:fixed !important; z-index:2147483002 !important; left:16px !important; top:auto !important;
+  bottom:calc(max(10px, env(safe-area-inset-bottom)) + 160px) !important;
+}

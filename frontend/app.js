@@ -3668,49 +3668,66 @@
   }
 
   function drawEyeLashes(context, landmarks, preview, width, height, dramatic = false) {
-    const eyes = [
-      [33, 160, 158, 133, 153, 144],
-      [362, 387, 385, 263, 380, 373],
-    ];
-    eyes.forEach((ids) => {
-      const points = ids.map((id) => facePoint(landmarks, id, width, height, preview));
-      if (points.some((p) => !p)) return;
-      const [outer, upper1, upper2, inner, lower1, lower2] = points;
-      const dx = inner.x - outer.x, dy = inner.y - outer.y;
-      const length = Math.hypot(dx, dy);
-      const lashCount = dramatic ? 11 : 8;
+    const P = (id) => facePoint(landmarks, id, width, height, preview);
+    const top = P(10), chin = P(152);
+    if (!top || !chin) return;
+    const faceH = Math.hypot(top.x - chin.x, top.y - chin.y) || 1;
+    const up = { x: (top.x - chin.x) / faceH, y: (top.y - chin.y) / faceH };
+    // Upper eyelid, outer corner to inner corner.
+    [[33, 246, 161, 160, 159, 158, 157, 173, 133], [263, 466, 388, 387, 386, 385, 384, 398, 362]].forEach((ids) => {
+      const lid = ids.map(P);
+      if (lid.some((q) => !q)) return;
+      const outer = lid[0], inner = lid[8];
+      const eyeW = Math.hypot(inner.x - outer.x, inner.y - outer.y) || 1;
+      const side = { x: (outer.x - inner.x) / eyeW, y: (outer.y - inner.y) / eyeW };
+      const lash = eyeW * (dramatic ? .24 : .16);
       context.save();
-      context.lineCap = "round";
-      context.strokeStyle = "#20101d";
-      context.lineWidth = Math.max(1.5, width * .0019);
-      context.shadowColor = "rgba(25,8,22,.38)";
-      context.shadowBlur = width * .002;
+      context.fillStyle = "rgba(18,10,12,.82)";
+      context.shadowColor = "rgba(18,10,12,.5)";
+      context.shadowBlur = eyeW * .015;
+      for (let seg = 0; seg < 8; seg++) {
+        for (let k = 0; k < 4; k++) {
+          const t = (seg + k / 4) / 8; // 0 = outer corner
+          const a = lid[seg], b = lid[seg + 1];
+          const x = a.x + (b.x - a.x) * k / 4, y = a.y + (b.y - a.y) * k / 4;
+          const len = lash * (1.15 - t * .7) * (k % 2 ? .75 : 1);
+          const fan = (1 - t) * .9 - .15;
+          const tx = x + (up.x + side.x * fan) * len, ty = y + (up.y + side.y * fan) * len;
+          const w = eyeW * .012;
+          context.beginPath();
+          context.moveTo(x - side.x * w, y - side.y * w);
+          context.quadraticCurveTo(x + up.x * len * .7, y + up.y * len * .7, tx, ty);
+          context.quadraticCurveTo(x + up.x * len * .4, y + up.y * len * .4, x + side.x * w, y + side.y * w);
+          context.fill();
+        }
+      }
+      context.strokeStyle = "rgba(18,10,12,.7)";
+      context.lineWidth = eyeW * (dramatic ? .03 : .018);
+      context.lineJoin = "round";
       context.beginPath();
-      context.moveTo(outer.x, outer.y);
-      context.quadraticCurveTo(upper1.x, upper1.y - (dramatic ? 2 : 0), inner.x, inner.y);
+      lid.forEach((q, i) => (i ? context.lineTo(q.x, q.y) : context.moveTo(q.x, q.y)));
       context.stroke();
-      for (let i = 0; i <= lashCount; i++) {
-        const t = i / lashCount;
-        const bx = outer.x + dx * t;
-        const by = outer.y + dy * t - Math.sin(t * Math.PI) * length * .13;
-        const lift = (dramatic ? .12 : .075) * length * (0.65 + Math.sin(t * Math.PI) * .55);
-        const fan = (t - .5) * length * .12;
-        context.lineWidth = Math.max(1, width * .00135 * (1 - Math.abs(t - .5) * .35));
-        context.beginPath();
-        context.moveTo(bx, by);
-        context.quadraticCurveTo(bx + fan * .25, by - lift * .65, bx + fan, by - lift);
-        context.stroke();
-      }
-      if (dramatic) {
-        context.strokeStyle = "#5a233e";
-        context.lineWidth = Math.max(2, width * .0025);
-        context.beginPath();
-        context.moveTo(outer.x, outer.y);
-        context.lineTo(outer.x - dx * .12, outer.y - Math.abs(dy) - length * .12);
-        context.stroke();
-      }
       context.restore();
     });
+  }
+
+  function drawLips(context, landmarks, preview, width, height, color) {
+    const outer = [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146];
+    const inner = [78,191,80,81,82,13,312,311,310,415,308,324,318,402,317,14,87,178,88,95];
+    context.save();
+    context.beginPath();
+    [outer, inner].forEach((ring) => {
+      ring.forEach((id, i) => {
+        const q = facePoint(landmarks, id, width, height, preview);
+        if (q) i ? context.lineTo(q.x, q.y) : context.moveTo(q.x, q.y);
+      });
+      context.closePath();
+    });
+    context.fillStyle = color;
+    context.shadowColor = color;
+    context.shadowBlur = width * .006;
+    context.fill("evenodd");
+    context.restore();
   }
 
   function drawTrackedFaceEffect(context, canvas, preview) {
@@ -3727,6 +3744,9 @@
 
     if (["lashes", "cat", "doll", "pink", "rose"].includes(effect)) {
       drawEyeLashes(context, landmarks, preview, width, height, effect === "lashes" || effect === "cat" || effect === "doll");
+    }
+    if (["rose", "doll", "pink"].includes(effect)) {
+      drawLips(context, landmarks, preview, width, height, effect === "rose" ? "rgba(170,20,60,.38)" : "rgba(225,60,120,.3)");
     }
     if (effect === "cat") {
       const nose = p(1);
@@ -3775,6 +3795,12 @@
         });
       }
     }
+    context.save();
+    if (["bunny", "puppy", "angel"].includes(effect)) {
+      context.translate(forehead.x, forehead.y);
+      context.rotate(Math.atan2(forehead.x - chin.x, chin.y - forehead.y));
+      context.translate(-forehead.x, -forehead.y);
+    }
     if (effect === "bunny" || effect === "puppy") {
       const earY = forehead.y - faceWidth * .42;
       const earW = faceWidth * .17, earH = faceWidth * (effect === "bunny" ? .42 : .28);
@@ -3812,8 +3838,9 @@
       context.ellipse(forehead.x, forehead.y - faceWidth * .38, faceWidth * .22, faceWidth * .065, 0, 0, Math.PI * 2);
       context.stroke();
       context.restore();
-      drawEyeLashes(context, landmarks, preview, width, height, false);
     }
+    context.restore();
+    if (effect === "angel") drawEyeLashes(context, landmarks, preview, width, height, false);
     if (effect === "soft") {
       [p(50), p(280), forehead].filter(Boolean).forEach((spot) => drawFaceSparkle(context, spot.x, spot.y, unit * .45, "#fff4fa", .7));
     }
@@ -3840,6 +3867,8 @@
     const context = canvas.getContext("2d");
     const tick = () => {
       if (!state.cameraStream || !canvas.isConnected) return;
+      [["left", preview.offsetLeft], ["top", preview.offsetTop], ["width", preview.offsetWidth], ["height", preview.offsetHeight]]
+        .forEach(([key, value]) => canvas.style.setProperty(key, value + "px", "important"));
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const targetW = Math.max(1, Math.round(rect.width * dpr));
