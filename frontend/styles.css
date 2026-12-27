@@ -8022,3 +8022,6 @@ html[data-theme="dark"] #create-modal textarea::placeholder {
 .reel-under-action:hover{background:rgba(0,0,0,.68)}
 .reel-under-count{opacity:.8;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.reel-under-actions{gap:7px}.reel-under-action{min-height:32px;padding:6px 9px;font-size:11px}.reel-hashtag-row{gap:6px}}
+
+/* Dedicated hashtag entry for Reel publishing */
+#reel-hashtag-field input{width:100%;box-sizing:border-box;border:1px solid var(--border-color,rgba(128,128,128,.35));border-radius:12px;padding:12px 14px;background:var(--input-bg,rgba(128,128,128,.1));color:inherit;font:inherit}#reel-hashtag-field small{display:block;margin-top:6px;opacity:.72;font-size:12px}
