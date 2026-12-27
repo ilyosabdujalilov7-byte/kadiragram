@@ -437,6 +437,13 @@
     .settings-nav-btn { justify-content:flex-start; gap:10px; }
     .settings-nav-btn .nav-badge { margin-left:auto; }
 
+    html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+
     .create-modal-card { max-width:520px; }
     .create-form { display:flex; flex-direction:column; gap:14px; padding:16px 20px 20px; overflow-y:auto; min-height:0; }
     .create-form > * { flex-shrink:0; }
@@ -749,6 +756,16 @@
             <div class="settings-actions">
               <button type="button" class="btn btn-secondary settings-nav-btn" data-action="open-my-activity" data-activity-kind="likes">Like bosganlar</button>
               <button type="button" class="btn btn-secondary settings-nav-btn" data-action="open-my-activity" data-activity-kind="comments">Komment yozganlar</button>
+            </div>
+
+            <div class="settings-section-label">Qulaylik</div>
+            <div class="settings-row">
+              <div><strong>Reels avtomatik ijrosi</strong><p class="settings-muted">O‘chirilsa, videolarni faqat o‘zingiz bosib ijro qilasiz.</p></div>
+              <button id="reels-autoplay-toggle" type="button" class="btn btn-secondary btn-sm" data-action="toggle-reels-autoplay" aria-pressed="true">Yoqilgan</button>
+            </div>
+            <div class="settings-row">
+              <div><strong>Harakatlarni kamaytirish</strong><p class="settings-muted">Animatsiyalarni kamaytirib, ko‘zga qulayroq ko‘rinish beradi.</p></div>
+              <button id="reduce-motion-toggle" type="button" class="btn btn-secondary btn-sm" data-action="toggle-reduce-motion" aria-pressed="false">O‘chiq</button>
             </div>
 
             <div class="settings-section-label">Boshqaruv</div>
