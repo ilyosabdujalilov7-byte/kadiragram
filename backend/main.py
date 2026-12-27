@@ -1465,6 +1465,30 @@ async def _push_mention_messages(targets):
     for target in targets or []:
         await ws_manager.send_to_user(target["id"], {"type": "dm_message", "message": target["message"]})
 
+
+async def _retry_database_operation(operation, action: str):
+    """Retry media-record writes when the managed Postgres instance briefly restarts."""
+    delays = (1, 2, 4, 6)
+    for attempt, delay in enumerate((*delays, None)):
+        try:
+            return await operation()
+        except Exception as exc:
+            try:
+                import psycopg
+                transient = isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError, TimeoutError))
+            except ImportError:
+                transient = isinstance(exc, TimeoutError)
+            if not transient:
+                raise
+            if delay is None:
+                print(f"[Kadiragram] Database remained unavailable while saving {action}: {exc}")
+                raise HTTPException(
+                    status_code=503,
+                    detail="Ma'lumotlar bazasi vaqtincha ulanmayapti. Video saqlandi, lekin joylash yakunlanmadi. Iltimos, birozdan keyin qayta urinib ko'ring.",
+                ) from exc
+            print(f"[Kadiragram] Temporary database error while saving {action}; retry {attempt + 1}/4 in {delay}s")
+            await asyncio.sleep(delay)
+
 @app.post("/api/posts", status_code=status.HTTP_201_CREATED)
 async def create_post(
     file: UploadFile = File(...),
@@ -1484,14 +1508,18 @@ async def create_post(
         raise HTTPException(status_code=400, detail="Rasm yoki qo'llab-quvvatlanadigan video tanlang.")
     allowed_filters = {"normal", "warm", "cool", "vintage", "bw", "vivid", "fade", "dramatic"}
     clean_filter = filter_name if filter_name in allowed_filters else "normal"
-    with get_db() as conn:
-        cursor = conn.execute(
-            "INSERT INTO posts (user_id, image_url, caption, location, filter_name, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (current_user["id"], media_url, caption.strip()[:2200], location.strip()[:120], clean_filter, utc_now_iso()),
-        )
-        post_id = cursor.lastrowid
-        post = _fetch_post_dict(conn, post_id, current_user["id"], preview_comments=2)
-        mention_targets = await _deliver_mention_messages(conn, caption, current_user, "post", post_id, media_url)
+    async def save_post():
+        with get_db() as conn:
+            cursor = conn.execute(
+                "INSERT INTO posts (user_id, image_url, caption, location, filter_name, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (current_user["id"], media_url, caption.strip()[:2200], location.strip()[:120], clean_filter, utc_now_iso()),
+            )
+            post_id = cursor.lastrowid
+            post = _fetch_post_dict(conn, post_id, current_user["id"], preview_comments=2)
+            mention_targets = await _deliver_mention_messages(conn, caption, current_user, "post", post_id, media_url)
+        return post, mention_targets
+
+    post, mention_targets = await _retry_database_operation(save_post, "post")
     await _push_mention_messages(mention_targets)
     return {"post": post}
 
@@ -1514,14 +1542,18 @@ async def create_reel(
         raise HTTPException(status_code=400, detail="Reel uchun rasm yoki video tanlang.")
     scale = min(1.5, max(0.5, float(media_scale)))
     media_type = _media_type_from_path(media_url)
-    with get_db() as conn:
-        cursor = conn.execute(
-            "INSERT INTO reels (user_id, media_url, media_type, media_scale, caption, audio_name, views_count, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
-            (current_user["id"], media_url, media_type, scale, caption.strip()[:2200], (audio_name.strip() or "Original audio")[:120], utc_now_iso()),
-        )
-        reel_id = cursor.lastrowid
-        reel = _fetch_reel_dict(conn, reel_id, current_user["id"])
-        mention_targets = await _deliver_mention_messages(conn, caption, current_user, "reel", reel_id, media_url)
+    async def save_reel():
+        with get_db() as conn:
+            cursor = conn.execute(
+                "INSERT INTO reels (user_id, media_url, media_type, media_scale, caption, audio_name, views_count, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+                (current_user["id"], media_url, media_type, scale, caption.strip()[:2200], (audio_name.strip() or "Original audio")[:120], utc_now_iso()),
+            )
+            reel_id = cursor.lastrowid
+            reel = _fetch_reel_dict(conn, reel_id, current_user["id"])
+            mention_targets = await _deliver_mention_messages(conn, caption, current_user, "reel", reel_id, media_url)
+        return reel, mention_targets
+
+    reel, mention_targets = await _retry_database_operation(save_reel, "reel")
     await _push_mention_messages(mention_targets)
     return {"reel": reel}
 
@@ -1580,17 +1612,21 @@ async def create_story(
     expires_at = "9999-12-31T23:59:59+00:00"
     allowed_filters = {"normal", "warm", "cool", "vintage", "bw", "vivid", "fade", "dramatic"}
     clean_filter = filter_name if filter_name in allowed_filters else "normal"
-    with get_db() as conn:
-        try:
-            conn.execute("ALTER TABLE stories ADD COLUMN close_friends_only INTEGER NOT NULL DEFAULT 0")
-        except Exception:
-            pass
-        cursor = conn.execute(
-            "INSERT INTO stories (user_id, image_url, caption, filter_name, created_at, expires_at, close_friends_only) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (current_user["id"], media_url, caption.strip()[:500], clean_filter, now.isoformat(), expires_at, int(close_friends_only)),
-        )
-        story_id = cursor.lastrowid
-        mention_targets = await _deliver_mention_messages(conn, caption, current_user, "story", story_id, media_url)
+    async def save_story():
+        with get_db() as conn:
+            try:
+                conn.execute("ALTER TABLE stories ADD COLUMN close_friends_only INTEGER NOT NULL DEFAULT 0")
+            except Exception:
+                pass
+            cursor = conn.execute(
+                "INSERT INTO stories (user_id, image_url, caption, filter_name, created_at, expires_at, close_friends_only) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (current_user["id"], media_url, caption.strip()[:500], clean_filter, now.isoformat(), expires_at, int(close_friends_only)),
+            )
+            story_id = cursor.lastrowid
+            mention_targets = await _deliver_mention_messages(conn, caption, current_user, "story", story_id, media_url)
+        return story_id, mention_targets
+
+    story_id, mention_targets = await _retry_database_operation(save_story, "story")
     await _push_mention_messages(mention_targets)
     return {"story": {"id": story_id, "image_url": media_url, "caption": caption.strip()[:500], "expires_at": expires_at}}
 
