@@ -755,12 +755,24 @@
             <div class="settings-section-label">Boshqaruv</div>
             <div class="settings-actions">
               <button type="button" class="btn btn-secondary" data-action="settings-edit-profile">Profilni tahrirlash</button>
+              <button type="button" class="btn btn-secondary" data-action="open-language-settings">🌐 Til / Язык / Language</button>
               <button id="settings-theme-btn" type="button" class="btn btn-secondary" data-action="toggle-theme"></button>
               <button type="button" class="btn btn-secondary" data-action="settings-notifications">Bildirishnomalar <span id="settings-notif-count" class="nav-badge hidden"></span></button>
               <button type="button" class="btn btn-danger" data-action="logout">Chiqish</button>
             </div>
           </div>
 
+
+          <div id="settings-language-panel" class="settings-card hidden">
+            <div class="settings-header">
+              <button type="button" class="icon-btn" data-action="language-settings-back" aria-label="Back"><span class="nav-svg" data-icon="arrowLeft"></span></button>
+              <h3>Til / Язык / Language</h3>
+            </div>
+            <p class="settings-muted">Interfeys tilini tanlang. Tanlovingiz saqlanadi.</p>
+            <button type="button" class="btn btn-secondary language-option" data-action="select-language" data-language="uz">🇺🇿 O‘zbekcha</button>
+            <button type="button" class="btn btn-secondary language-option" data-action="select-language" data-language="ru">🇷🇺 Русский</button>
+            <button type="button" class="btn btn-secondary language-option" data-action="select-language" data-language="en">🇬🇧 English</button>
+          </div>
 
           <div id="settings-activity-panel" class="settings-card hidden">
             <div class="settings-header">
