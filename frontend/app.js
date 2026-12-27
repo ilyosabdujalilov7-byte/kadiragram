@@ -2537,6 +2537,18 @@
             }
           </div>
           ${r.caption ? `<div class="reel-caption">${formatCaption(r.caption)}</div>` : ""}
+          ${(() => {
+            const tags = [...new Set((String(r.caption || "").match(/#[a-zA-Z0-9_\u0400-\u04FF]+/g) || []))];
+            return tags.length ? `<div class="reel-hashtag-row" aria-label="Reels heshteglari">${tags.map(tag => `<button type="button" class="reel-hashtag-chip" data-jump-tag="${esc(tag.slice(1))}">${esc(tag)}</button>`).join("")}</div>` : "";
+          })()}
+          <div class="reel-under-actions">
+            <button type="button" class="reel-under-action reel-under-comment" data-action="reel-comments" data-reel-id="${r.id}">
+              ${ICONS.comment}<span>Kommentariyalar</span><span class="reel-under-count">${Number(r.comments_count) || 0}</span>
+            </button>
+            <button type="button" class="reel-under-action" data-action="copy-reel-link" data-reel-id="${r.id}" title="Reel havolasini nusxalash">
+              ${ICONS.link}<span>Havolani nusxalash</span>
+            </button>
+          </div>
           <div class="reel-audio-row"><span class="inline-icon">${ICONS.music}</span>${esc(r.audio_name || "Original audio")}</div>
         </div>
       </article>
@@ -5543,6 +5555,29 @@
         }
       } else if (action === "reel-comments") {
         openReelComments(Number(actionEl.getAttribute("data-reel-id")));
+      } else if (action === "copy-reel-link") {
+        const rid = Number(actionEl.getAttribute("data-reel-id"));
+        const url = new URL(location.href);
+        url.search = "";
+        url.hash = "";
+        url.searchParams.set("reel", String(rid));
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(url.toString());
+          } else {
+            const field = document.createElement("textarea");
+            field.value = url.toString();
+            field.style.position = "fixed";
+            field.style.opacity = "0";
+            document.body.appendChild(field);
+            field.select();
+            document.execCommand("copy");
+            field.remove();
+          }
+          showToast("Reel havolasi nusxalandi", "check");
+        } catch (_) {
+          showToast("Havolani nusxalab bo‘lmadi", "alert");
+        }
       } else if (action === "open-chat-user") {
         if (Date.now() < suppressChatOpenUntil) return;
         const userId = Number(actionEl.getAttribute("data-user-id"));
