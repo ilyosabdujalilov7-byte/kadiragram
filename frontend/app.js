@@ -4292,6 +4292,7 @@
     $$(".create-mode-tab").forEach((t) => t.classList.toggle("active", t.getAttribute("data-create-mode") === mode));
     const fileInput = $("#create-file-input");
     if (mode === "reel") {
+      $("#reel-hashtag-field")?.classList.remove("hidden");
       $("#create-modal-title").textContent = "Yangi Reel joylash";
       $("#dropzone-icon").innerHTML = ICONS.reels;
       $("#dropzone-title").textContent = "Video yoki rasm tanlang";
@@ -4303,6 +4304,7 @@
       $("#create-submit-btn").textContent = "Reel joylash";
       $("#filter-strip").classList.add("hidden");
     } else if (mode === "story") {
+      $("#reel-hashtag-field")?.classList.add("hidden");
       $("#create-modal-title").textContent = "Yangi hikoya qo'shish";
       $("#dropzone-icon").innerHTML = ICONS.image;
       $("#dropzone-title").textContent = "Hikoya uchun rasm yoki video tanlang";
@@ -4313,6 +4315,7 @@
       $("#caption-label").textContent = "Matn (ixtiyoriy)";
       $("#create-submit-btn").textContent = "Hikoya joylash";
     } else {
+      $("#reel-hashtag-field")?.classList.add("hidden");
       $("#create-modal-title").textContent = "Yangi post yaratish";
       $("#dropzone-icon").innerHTML = ICONS.image;
       $("#dropzone-title").textContent = "Post uchun rasm yoki video tanlang";
@@ -6624,7 +6627,9 @@
         stopCameraStream();
         const fd = new FormData();
         fd.append("file", fileToUpload, fileToUpload.name || "kadiragram-upload.mp4");
-        fd.append("caption", placedMode === "story" ? encodeStoryCaption($("#create-caption").value.trim()) : $("#create-caption").value);
+        const reelTags = placedMode === "reel" ? ($("#create-reel-hashtags")?.value || "").trim().split(/[\\s,]+/).filter(Boolean).map((tag) => `#${tag.replace(/^#+/, "").replace(/[^a-zA-Z0-9_\\u0400-\\u04FF]/g, "")}`).filter((tag) => tag.length > 1).join(" ") : "";
+        const reelCaption = [$("#create-caption").value.trim(), reelTags].filter(Boolean).join(" ");
+        fd.append("caption", placedMode === "story" ? encodeStoryCaption($("#create-caption").value.trim()) : reelCaption);
         fd.append("filter_name", state.createFilter);
         if (placedMode === "story") fd.append("close_friends_only", String($("#story-close-friends-only")?.checked || false));
         let endpoint = "/api/stories";
