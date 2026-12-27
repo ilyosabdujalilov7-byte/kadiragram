@@ -343,22 +343,43 @@ def _save_uploaded_video(file: UploadFile, subdir: str) -> str:
             input_path = temp_root / f"source{extension}"
             output_path = temp_root / "ready.mp4"
             input_path.write_bytes(raw)
-            command = [
-                imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-i", str(input_path),
-                "-map", "0:v:0", "-map", "0:a?", "-vf",
-                "scale=w='min(720,iw)':h=-2:force_original_aspect_ratio=decrease",
-                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
-                "-pix_fmt", "yuv420p", "-profile:v", "high",
-                "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
-                "-movflags", "+faststart", "-threads", "2", str(output_path),
-            ]
-            result = subprocess.run(command, capture_output=True, text=True, timeout=180)
-            if result.returncode != 0 or not output_path.is_file() or output_path.stat().st_size < 1024:
-                raise HTTPException(
-                    status_code=422,
-                    detail="Video ochilmadi. MP4 yoki iPhone videosini qayta tanlab ko'ring.",
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+
+            # Most Android and desktop MP4 uploads are already H.264/AAC.
+            # Probe the container first and preserve compatible MP4 files
+            # instead of needlessly re-encoding them on the small web instance.
+            compatible_mp4 = False
+            if extension == ".mp4":
+                probe = subprocess.run(
+                    [ffmpeg, "-hide_banner", "-i", str(input_path)],
+                    capture_output=True, text=True, timeout=15,
                 )
-            normalized = output_path.read_bytes()
+                media_info = (probe.stderr or "") + (probe.stdout or "")
+                has_h264 = "Video: h264" in media_info.lower()
+                audio_info = media_info.lower().split("audio:", 1)
+                has_supported_audio = len(audio_info) == 1 or "aac" in audio_info[1].splitlines()[0]
+                has_browser_pixel_format = "yuv420p" in media_info.lower()
+                compatible_mp4 = has_h264 and has_supported_audio and has_browser_pixel_format
+
+            if compatible_mp4:
+                normalized = raw
+            else:
+                command = [
+                    ffmpeg, "-y", "-i", str(input_path),
+                    "-map", "0:v:0", "-map", "0:a?", "-vf",
+                    "scale=w='min(720,iw)':h=-2:force_original_aspect_ratio=decrease",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
+                    "-pix_fmt", "yuv420p", "-profile:v", "high",
+                    "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+                    "-movflags", "+faststart", "-threads", "2", str(output_path),
+                ]
+                result = subprocess.run(command, capture_output=True, text=True, timeout=180)
+                if result.returncode != 0 or not output_path.is_file() or output_path.stat().st_size < 1024:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Video ochilmadi. MP4 yoki iPhone videosini qayta tanlab ko'ring.",
+                    )
+                normalized = output_path.read_bytes()
     except HTTPException:
         raise
     except Exception as exc:
