@@ -69,7 +69,8 @@ from .seed import seed_if_empty, seed_reels_if_empty
 
 FRONTEND_DIR = BASE_DIR / "frontend"
 MAX_IMAGE_BYTES = 12 * 1024 * 1024  # 12 MB
-MAX_VIDEO_BYTES = 150 * 1024 * 1024  # 150 MB
+MAX_VIDEO_BYTES = 500 * 1024 * 1024  # 500 MB incoming source limit
+MAX_STORED_VIDEO_BYTES = 150 * 1024 * 1024  # compact file persisted in the media database
 ALLOWED_VIDEO_EXTS = {".mp4", ".webm", ".mov", ".m4v"}
 
 OTP_STORE: dict[str, dict[str, Any]] = {}
@@ -360,18 +361,14 @@ def _save_uploaded_video(file: UploadFile, subdir: str, max_duration_seconds: Op
         }.get((file.content_type or "").lower(), extension)
     if extension not in ALLOWED_VIDEO_EXTS:
         raise HTTPException(status_code=400, detail="Video formati MP4, WebM, MOV yoki M4V bo'lishi kerak.")
+
+    # Accept large source videos for Reels up to 10 minutes. Stream the upload
+    # to a temporary file instead of loading the entire original into RAM.
     try:
         file.file.seek(0)
     except (AttributeError, OSError):
         pass
-    raw = file.file.read()
-    if not raw:
-        raise HTTPException(status_code=400, detail="Video fayl bo'sh.")
-    if len(raw) > MAX_VIDEO_BYTES:
-        raise HTTPException(status_code=400, detail="Video hajmi 150 MB dan oshmasligi kerak.")
 
-    # Normalize uploads to browser-friendly H.264/AAC MP4. iPhone MOV/HEVC
-    # and some WebM codecs otherwise upload successfully but render as black.
     try:
         import imageio_ffmpeg
 
@@ -379,12 +376,23 @@ def _save_uploaded_video(file: UploadFile, subdir: str, max_duration_seconds: Op
             temp_root = Path(temp_dir)
             input_path = temp_root / f"source{extension}"
             output_path = temp_root / "ready.mp4"
-            input_path.write_bytes(raw)
+            input_size = 0
+            with input_path.open("wb") as target:
+                while True:
+                    chunk = file.file.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    input_size += len(chunk)
+                    if input_size > MAX_VIDEO_BYTES:
+                        raise HTTPException(status_code=413, detail="Video hajmi 500 MB dan oshmasligi kerak.")
+                    target.write(chunk)
+            if input_size == 0:
+                raise HTTPException(status_code=400, detail="Video fayl bo'sh.")
+
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-            # One FFmpeg inspection checks both duration and browser compatibility.
             probe = subprocess.run(
                 [ffmpeg, "-hide_banner", "-i", str(input_path)],
-                capture_output=True, text=True, timeout=20,
+                capture_output=True, text=True, timeout=30,
             )
             media_info = (probe.stderr or "") + (probe.stdout or "")
             if max_duration_seconds is not None:
@@ -395,7 +403,6 @@ def _save_uploaded_video(file: UploadFile, subdir: str, max_duration_seconds: Op
                 if duration > max_duration_seconds:
                     raise HTTPException(status_code=400, detail="Video 10 daqiqadan oshmasligi kerak.")
 
-            # Keep already-compatible MP4 unchanged: avoid expensive re-encoding.
             compatible_mp4 = False
             if extension == ".mp4":
                 media_lower = media_info.lower()
@@ -405,8 +412,11 @@ def _save_uploaded_video(file: UploadFile, subdir: str, max_duration_seconds: Op
                 has_browser_pixel_format = "yuv420p" in media_lower
                 compatible_mp4 = has_h264 and has_supported_audio and has_browser_pixel_format
 
-            if compatible_mp4:
-                normalized = raw
+            # Keep small browser-ready MP4 files unchanged. Re-encode larger
+            # sources and unsupported codecs to a compact, browser-friendly MP4
+            # before storing the media backup in Postgres.
+            if compatible_mp4 and input_size <= MAX_STORED_VIDEO_BYTES:
+                ready_path = input_path
             else:
                 command = [
                     ffmpeg, "-y", "-i", str(input_path),
@@ -419,11 +429,30 @@ def _save_uploaded_video(file: UploadFile, subdir: str, max_duration_seconds: Op
                 ]
                 result = subprocess.run(command, capture_output=True, text=True, timeout=600)
                 if result.returncode != 0 or not output_path.is_file() or output_path.stat().st_size < 1024:
-                    raise HTTPException(
-                        status_code=422,
-                        detail="Video ochilmadi. MP4 yoki iPhone videosini qayta tanlab ko'ring.",
-                    )
-                normalized = output_path.read_bytes()
+                    raise HTTPException(status_code=422, detail="Video ochilmadi. MP4 yoki iPhone videosini qayta tanlab ko'ring.")
+                ready_path = output_path
+
+            ready_size = ready_path.stat().st_size
+            if ready_size > MAX_STORED_VIDEO_BYTES:
+                raise HTTPException(
+                    status_code=413,
+                    detail="Video qayta ishlangandan keyin ham juda katta. Iltimos, videoni siqib qayta yuklang.",
+                )
+
+            dest_dir = UPLOADS_DIR / subdir
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            filename = f"{uuid.uuid4().hex}.mp4"
+            target_path = dest_dir / filename
+            with ready_path.open("rb") as source, target_path.open("wb") as target:
+                while True:
+                    chunk = source.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    target.write(chunk)
+
+            # Keep the existing durable media backup behavior unchanged.
+            _backup_media(f"{subdir}/{filename}", target_path.read_bytes())
+            return f"/uploads/{subdir}/{filename}"
     except HTTPException:
         raise
     except Exception as exc:
@@ -432,14 +461,6 @@ def _save_uploaded_video(file: UploadFile, subdir: str, max_duration_seconds: Op
             status_code=422,
             detail="Videoni qayta ishlashda xato. Boshqa MP4 video tanlab ko'ring.",
         )
-
-    dest_dir = UPLOADS_DIR / subdir
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    filename = f"{uuid.uuid4().hex}.mp4"
-    (dest_dir / filename).write_bytes(normalized)
-    _backup_media(f"{subdir}/{filename}", normalized)
-    return f"/uploads/{subdir}/{filename}"
-
 
 def _media_type_from_path(path: str) -> str:
     return "video" if Path(path.split("?", 1)[0]).suffix.lower() in ALLOWED_VIDEO_EXTS else "image"
