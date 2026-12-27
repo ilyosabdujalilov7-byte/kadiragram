@@ -320,7 +320,8 @@ def _backup_media(path: str, data: bytes) -> None:
         except Exception as exc:
             try:
                 import psycopg
-                transient = isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError, TimeoutError))
+                from psycopg_pool import PoolTimeout
+                transient = isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError, PoolTimeout, TimeoutError))
             except ImportError:
                 transient = isinstance(exc, TimeoutError)
             if not transient or attempt >= len(delays):
@@ -376,33 +377,28 @@ def _save_uploaded_video(file: UploadFile, subdir: str, max_duration_seconds: Op
             output_path = temp_root / "ready.mp4"
             input_path.write_bytes(raw)
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            # One FFmpeg inspection checks both duration and browser compatibility.
+            probe = subprocess.run(
+                [ffmpeg, "-hide_banner", "-i", str(input_path)],
+                capture_output=True, text=True, timeout=20,
+            )
+            media_info = (probe.stderr or "") + (probe.stdout or "")
             if max_duration_seconds is not None:
-                duration_probe = subprocess.run(
-                    [ffmpeg, "-hide_banner", "-i", str(input_path)],
-                    capture_output=True, text=True, timeout=20,
-                )
-                probe_text = (duration_probe.stderr or "") + (duration_probe.stdout or "")
-                duration_match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", probe_text)
+                duration_match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", media_info)
                 if not duration_match:
                     raise HTTPException(status_code=400, detail="Video davomiyligini aniqlab bo'lmadi. MP4 formatida qayta tanlang.")
                 duration = int(duration_match.group(1)) * 3600 + int(duration_match.group(2)) * 60 + float(duration_match.group(3))
                 if duration > max_duration_seconds:
                     raise HTTPException(status_code=400, detail="Video 10 daqiqadan oshmasligi kerak.")
 
-            # Most Android and desktop MP4 uploads are already H.264/AAC.
-            # Probe the container first and preserve compatible MP4 files
-            # instead of needlessly re-encoding them on the small web instance.
+            # Keep already-compatible MP4 unchanged: avoid expensive re-encoding.
             compatible_mp4 = False
             if extension == ".mp4":
-                probe = subprocess.run(
-                    [ffmpeg, "-hide_banner", "-i", str(input_path)],
-                    capture_output=True, text=True, timeout=15,
-                )
-                media_info = (probe.stderr or "") + (probe.stdout or "")
-                has_h264 = "video: h264" in media_info.lower()
-                audio_info = media_info.lower().split("audio:", 1)
+                media_lower = media_info.lower()
+                has_h264 = "video: h264" in media_lower
+                audio_info = media_lower.split("audio:", 1)
                 has_supported_audio = len(audio_info) == 1 or "aac" in audio_info[1].splitlines()[0]
-                has_browser_pixel_format = "yuv420p" in media_info.lower()
+                has_browser_pixel_format = "yuv420p" in media_lower
                 compatible_mp4 = has_h264 and has_supported_audio and has_browser_pixel_format
 
             if compatible_mp4:
@@ -417,7 +413,7 @@ def _save_uploaded_video(file: UploadFile, subdir: str, max_duration_seconds: Op
                     "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
                     "-movflags", "+faststart", "-threads", "2", str(output_path),
                 ]
-                result = subprocess.run(command, capture_output=True, text=True, timeout=180)
+                result = subprocess.run(command, capture_output=True, text=True, timeout=240)
                 if result.returncode != 0 or not output_path.is_file() or output_path.stat().st_size < 1024:
                     raise HTTPException(
                         status_code=422,
@@ -1519,7 +1515,8 @@ async def _retry_database_operation(operation, action: str):
         except Exception as exc:
             try:
                 import psycopg
-                transient = isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError, TimeoutError))
+                from psycopg_pool import PoolTimeout
+                transient = isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError, PoolTimeout, TimeoutError))
             except ImportError:
                 transient = isinstance(exc, TimeoutError)
             if not transient:
