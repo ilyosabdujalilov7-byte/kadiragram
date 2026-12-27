@@ -7617,3 +7617,63 @@ body #chat-form:has(#chat-message-input:focus) > :is(#chat-voice-btn, #chat-medi
 .grid-tile .reel-tile-badge { top:auto !important; right:auto !important; left:6px !important; bottom:6px !important; z-index:3; }
 .kg-views { position:absolute; left:6px; bottom:6px; z-index:3; padding:2px 8px; border-radius:10px; background:rgba(0,0,0,.55); color:#fff; font:600 12px system-ui; pointer-events:none; }
 .post-card > .kg-views { position:static; display:inline-block; margin:0 0 10px 12px; }
+
+
+/* Repost controls and the profile's native media tabs */
+.action-btn.reposted,
+#view-reels .reel-action-btn.reposted {
+  color: var(--primary);
+}
+#view-reels .reel-repost-count {
+  font-size: .68rem;
+  line-height: 1;
+  opacity: .9;
+}
+.profile-tab .tab-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+.profile-tab .tab-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.profile-repost-tile {
+  position: relative;
+  cursor: pointer;
+}
+.profile-repost-tile > img,
+.profile-repost-tile > video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.profile-repost-mark {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(0,0,0,.62);
+  font-size: .68rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+.profile-repost-mark svg {
+  width: 13px;
+  height: 13px;
+}
+@media (max-width: 600px) {
+  .profile-tabs { gap: 13px; }
+  .profile-tab { gap: 5px; padding: 12px 2px; font-size: .72rem; letter-spacing: .2px; }
+  .profile-tab .tab-icon, .profile-tab .tab-icon svg { width: 16px; height: 16px; }
+}
