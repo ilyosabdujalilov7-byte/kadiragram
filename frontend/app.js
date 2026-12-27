@@ -2342,6 +2342,8 @@
   function stopReelPlayback() {
     state.reelObserver?.disconnect();
     state.reelObserver = null;
+    state.reelLazyObserver?.disconnect();
+    state.reelLazyObserver = null;
     $("#reels-feed")?.querySelectorAll("video.reel-media").forEach((video) => video.pause());
   }
 
@@ -2386,6 +2388,28 @@
       video.addEventListener("pause", () => showReelPlaybackIndicator(video, ICONS.pause));
       video.addEventListener("play", () => showReelPlaybackIndicator(video, ICONS.play));
     });
+    // Load only the current Reel and nearby cards instead of starting metadata
+    // requests for every video in the feed at once.
+    state.reelLazyObserver?.disconnect();
+    state.reelLazyObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const video = entry.target.querySelector("video.reel-media");
+        if (!video) return;
+        if (entry.isIntersecting) {
+          if (!video.getAttribute("src") && video.dataset.reelSrc) {
+            video.src = video.dataset.reelSrc;
+            video.preload = "auto";
+            video.load();
+          }
+        } else if (video.getAttribute("src")) {
+          video.pause();
+          video.removeAttribute("src");
+          video.load();
+          video.preload = "none";
+        }
+      });
+    }, { root: feed, rootMargin: "120% 0px", threshold: 0.01 });
+    feed.querySelectorAll(".reel-card").forEach((card) => state.reelLazyObserver.observe(card));
     state.reelObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -2450,7 +2474,7 @@
       <article class="reel-card" data-reel-id="${r.id}">
         ${
           isVideo
-            ? `<video class="reel-media" src="${esc(r.media_url)}" style="--reel-media-scale:${mediaScale}" loop playsinline muted preload="metadata"></video>`
+            ? `<video class="reel-media" data-reel-src="${esc(r.media_url)}" style="--reel-media-scale:${mediaScale}" loop playsinline muted preload="none"></video>`
             : `<img class="reel-media" src="${esc(r.media_url)}" alt="${esc(r.caption || "Reel")}" />`
         }
         <div class="reel-gradient-bottom"></div>
@@ -2513,6 +2537,10 @@
       const card = document.querySelector(`.reel-card[data-reel-id="${reelId}"]`);
       const button = card?.querySelector("[data-action='reel-like']");
       button?.classList.toggle("liked", result.is_liked);
+      if (result.is_liked && button) {
+        button.classList.remove("like-pop"); void button.offsetWidth; button.classList.add("like-pop");
+        button.addEventListener("animationend", () => button.classList.remove("like-pop"), { once: true });
+      }
       const icon = button?.querySelector(".reel-action-icon");
       if (icon) icon.innerHTML = result.is_liked ? ICONS.heartFilled : ICONS.heart;
       const count = button?.querySelector(".reel-like-count");
@@ -4793,6 +4821,10 @@
         const btn = card.querySelector("[data-action='like']");
         btn.classList.toggle("liked", res.is_liked);
         btn.innerHTML = res.is_liked ? ICONS.heartFilled : ICONS.heart;
+        if (res.is_liked) {
+          btn.classList.remove("like-pop"); void btn.offsetWidth; btn.classList.add("like-pop");
+          btn.addEventListener("animationend", () => btn.classList.remove("like-pop"), { once: true });
+        }
         card.querySelector(".post-likes").textContent = `${res.likes_count} ta like`;
       }
       if (state.activePostId === postId) {
@@ -4819,6 +4851,10 @@
         : `[data-action="repost-post"][data-post-id="${contentId}"]`;
       document.querySelectorAll(selector).forEach((button) => {
         button.classList.toggle("reposted", result.is_reposted);
+        if (result.is_reposted) {
+          button.classList.remove("repost-pop"); void button.offsetWidth; button.classList.add("repost-pop");
+          button.addEventListener("animationend", () => button.classList.remove("repost-pop"), { once: true });
+        }
         if (isReel) {
           const icon = button.querySelector(".reel-action-icon");
           if (icon) icon.innerHTML = result.is_reposted ? ICONS.repeatFilled : ICONS.repeat;
