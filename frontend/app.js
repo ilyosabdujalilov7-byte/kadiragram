@@ -4274,6 +4274,7 @@
       submitButton.classList.toggle("hidden", !state.createFile);
     }
     document.body.classList.toggle("seasonal-story-camera", mode === "story");
+    document.body.classList.toggle("kg-compose", mode !== "story"); // post/reel: full page
     $("#story-close-friends-row")?.classList.toggle("hidden", mode !== "story");
     $$(".create-mode-tab").forEach((t) => t.classList.toggle("active", t.getAttribute("data-create-mode") === mode));
     const fileInput = $("#create-file-input");
@@ -6596,41 +6597,6 @@
           fd.append("media_scale", String(state.reelMediaScale));
           endpoint = "/api/reels";
         }
-        const createModal = $("#create-modal");
-        const dropzone = $("#dropzone");
-        let uploadStatus = $("#create-upload-status");
-        if (!uploadStatus && dropzone) {
-          uploadStatus = document.createElement("div");
-          uploadStatus.id = "create-upload-status";
-          uploadStatus.className = "create-upload-status hidden";
-          uploadStatus.innerHTML = '<span class="create-upload-spinner" aria-hidden="true"></span><strong data-no-translate>Reels yuklanmoqda...</strong><small class="create-upload-message" data-no-translate>Serverga yuborilmoqda: 0%</small><div class="create-upload-progress-track"><span class="create-upload-progress-fill"></span></div>';
-          dropzone.appendChild(uploadStatus);
-        }
-        const isReelUpload = placedMode === "reel";
-        if (uploadStatus) {
-          uploadStatus.classList.remove("hidden");
-          uploadStatus.querySelector("strong").textContent = isReelUpload ? uploadText("reel") : placedMode === "post" ? uploadText("post") : uploadText("story");
-          uploadStatus.querySelector(".create-upload-message").textContent = uploadText("sending", 0);
-          uploadStatus.querySelector(".create-upload-progress-fill").style.width = "0%";
-        }
-        createModal?.classList.add("is-uploading");
-        btn.dataset.noTranslate = "true"; btn.textContent = uploadText("uploading");
-        $("#create-caption").disabled = true;
-        $("#create-location").disabled = true;
-        $("#create-audio").disabled = true;
-        $("#create-file-input").disabled = true;
-        showToast(uploadText("keepOpen"), "info");
-        await apiUpload(endpoint, fd, (percent) => {
-          if (!uploadStatus) return;
-          uploadStatus.querySelector(".create-upload-message").textContent = percent < 100 ? uploadText("sending", percent) : uploadText("processing");
-          uploadStatus.querySelector(".create-upload-progress-fill").style.width = percent + "%";
-        });
-        if (uploadStatus) uploadStatus.classList.add("hidden");
-        createModal?.classList.remove("is-uploading");
-        $("#create-caption").disabled = false;
-        $("#create-location").disabled = false;
-        $("#create-audio").disabled = false;
-        $("#create-file-input").disabled = false;
         clearSelectedFile();
         $("#create-caption").value = "";
         $("#story-text-input").value = "";
@@ -6638,21 +6604,33 @@
         $("#create-location").value = "";
         $("#create-audio").value = "";
         closeModal("create-modal");
-        showToast("Joylandi ✅", "info");
-        if (placedMode === "reel") {
-          navigate("reels");
-        } else if (state.currentView === "home") {
-          loadStories();
-          loadFeed();
-        } else {
-          navigate("home");
+        if (placedMode !== "story" && state.user?.username) navigate("profile", state.user.username);
+        // progress bar above the profile tabs
+        let box = $("#kg-upload");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "kg-upload";
+          box.innerHTML = "<span></span><progress max='100'></progress>";
+          $("#profile-tabs")?.before(box);
         }
+        const show = (percent) => {
+          box.querySelector("progress").value = percent;
+          box.querySelector("span").textContent = percent < 100 ? uploadText("sending", percent) : uploadText("processing");
+        };
+        box.hidden = false;
+        show(0);
+        await apiUpload(endpoint, fd, show);
+        box.hidden = true;
+        showToast("Joylandi ✅", "info");
+        if (state.currentView === "profile") loadProfile(state.activeProfileUsername);
+        else if (state.currentView === "home") { loadStories(); loadFeed(); }
       } catch (err) {
         $("#create-upload-status")?.classList.add("hidden");
         $("#create-modal")?.classList.remove("is-uploading");
         $("#create-caption").disabled = false;
         $("#create-location").disabled = false;
         $("#create-audio").disabled = false;
+        if ($("#kg-upload")) $("#kg-upload").hidden = true;
         $("#create-file-input").disabled = false;
         errBox.textContent = err.message;
         errBox.classList.remove("hidden");
