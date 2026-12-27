@@ -355,7 +355,7 @@ def _save_uploaded_video(file: UploadFile, subdir: str) -> str:
                     capture_output=True, text=True, timeout=15,
                 )
                 media_info = (probe.stderr or "") + (probe.stdout or "")
-                has_h264 = "Video: h264" in media_info.lower()
+                has_h264 = "video: h264" in media_info.lower()
                 audio_info = media_info.lower().split("audio:", 1)
                 has_supported_audio = len(audio_info) == 1 or "aac" in audio_info[1].splitlines()[0]
                 has_browser_pixel_format = "yuv420p" in media_info.lower()
