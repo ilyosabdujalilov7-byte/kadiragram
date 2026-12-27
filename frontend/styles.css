@@ -7677,3 +7677,83 @@ body #chat-form:has(#chat-message-input:focus) > :is(#chat-voice-btn, #chat-medi
   .profile-tab { gap: 5px; padding: 12px 2px; font-size: .72rem; letter-spacing: .2px; }
   .profile-tab .tab-icon, .profile-tab .tab-icon svg { width: 16px; height: 16px; }
 }
+
+
+/* Reel playback details and the profile long-press preview */
+#view-reels .reel-view-count {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(0,0,0,.48);
+  font-size: .78rem;
+  font-weight: 650;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+#view-reels .reel-view-count svg { width: 16px; height: 16px; }
+.profile-reel-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0,0,0,.82);
+  opacity: 0;
+  transition: opacity .24s ease;
+  backdrop-filter: blur(8px);
+}
+.profile-reel-preview.hidden { display: none; }
+.profile-reel-preview.is-open { opacity: 1; }
+.profile-reel-preview-card {
+  position: relative;
+  width: min(88vw,520px);
+  height: min(82vh,900px);
+  max-width: 92vw;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #050505;
+  transform: translateY(18px) scale(.94);
+  transition: transform .28s cubic-bezier(.2,.8,.2,1);
+  box-shadow: 0 24px 90px rgba(0,0,0,.5);
+}
+.profile-reel-preview.is-open .profile-reel-preview-card { transform: translateY(0) scale(1); }
+.profile-reel-preview-media {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #050505;
+}
+.profile-reel-preview-close {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 3;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(0,0,0,.55);
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+.profile-reel-preview-close svg { width: 20px; height: 20px; }
+@media (max-width: 600px) {
+  .profile-reel-preview { padding: 12px; }
+  .profile-reel-preview-card { width: min(92vw,52vh); height: min(82vh,760px); border-radius: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-reel-preview, .profile-reel-preview-card { transition: none !important; }
+}
