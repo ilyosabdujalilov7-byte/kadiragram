@@ -306,11 +306,7 @@
       groupQuickReactions.forEach((emoji) => {
         const b = btn(emoji, async () => {
           try {
-            const result = await json(`/api/group-messages/${m.id}/reaction`, formData({ emoji }));
-            m.reactions = result.reactions || [];
-            m.my_reaction = result.my_reaction || null;
-            messagesById.set(m.id, m);
-            renderGroupReactions(row, m.reactions, m.my_reaction);
+            await applyGroupReaction(m, row, emoji);
             layer.remove();
           } catch (e) { status.textContent = e.message; }
         }, "group-reaction-choice");
@@ -334,6 +330,25 @@
       layer.append(card);
       layer.addEventListener("click", (e) => { if (e.target === layer) layer.remove(); });
       document.body.append(layer);
+    }
+    async function applyGroupReaction(m, row, emoji) {
+      const result = await json(`/api/group-messages/${m.id}/reaction`, formData({ emoji }));
+      m.reactions = result.reactions || [];
+      m.my_reaction = result.my_reaction || null;
+      messagesById.set(m.id, m);
+      renderGroupReactions(row, m.reactions, m.my_reaction);
+      if (emoji === "❤️" && result.my_reaction === "❤️") {
+        const bubble = row.querySelector(".chat-message-bubble");
+        if (bubble) {
+          let burst = bubble.querySelector(".group-heart-burst");
+          if (!burst) { burst = el("span", { className: "group-heart-burst", textContent: "❤️", "aria-hidden": "true" }); bubble.append(burst); }
+          burst.classList.remove("animate");
+          void burst.offsetWidth;
+          burst.classList.add("animate");
+          burst.addEventListener("animationend", () => { burst.classList.remove("animate"); }, { once: true });
+        }
+      }
+      return result;
     }
     function renderGroupReactions(row, reactions = [], mine = null) {
       const bubble = row.querySelector(".chat-message-bubble");
@@ -377,12 +392,35 @@
         if (m.mime) media(m, bubble);
         row = el("div", { className: `chat-message-row group-message-row ${mine ? "mine" : "theirs"}` }, bubble);
         row.dataset.messageId = String(m.id);
+        let holdTriggered = false;
+        let lastTouchTapAt = 0;
         bubble.addEventListener("pointerdown", (e) => {
           if (e.target.closest("button,video,audio")) return;
+          holdTriggered = false;
           clearTimeout(holdTimer);
-          holdTimer = setTimeout(() => showGroupMessageFocus(m, row, mine, data.me === data.admin), 520);
+          holdTimer = setTimeout(() => {
+            holdTriggered = true;
+            lastTouchTapAt = 0;
+            showGroupMessageFocus(m, row, mine, data.me === data.admin);
+          }, 520);
         });
-        ["pointerup", "pointerleave", "pointercancel"].forEach((event) => bubble.addEventListener(event, () => clearTimeout(holdTimer)));
+        bubble.addEventListener("pointerup", (e) => {
+          clearTimeout(holdTimer);
+          if (e.pointerType !== "touch" || holdTriggered || e.target.closest("button,video,audio")) return;
+          const now = Date.now();
+          if (lastTouchTapAt && now - lastTouchTapAt < 340) {
+            lastTouchTapAt = 0;
+            applyGroupReaction(m, row, "❤️").catch((error) => { status.textContent = error.message; });
+          } else {
+            lastTouchTapAt = now;
+          }
+        });
+        ["pointerleave", "pointercancel"].forEach((event) => bubble.addEventListener(event, () => clearTimeout(holdTimer)));
+        bubble.addEventListener("dblclick", (e) => {
+          if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches || e.target.closest("button,video,audio")) return;
+          e.preventDefault();
+          applyGroupReaction(m, row, "❤️").catch((error) => { status.textContent = error.message; });
+        });
         bubble.addEventListener("contextmenu", (e) => { e.preventDefault(); showGroupMessageFocus(m, row, mine, data.me === data.admin); });
         rows.set(m.id, row);
         log.append(row);
