@@ -7757,3 +7757,14 @@ body #chat-form:has(#chat-message-input:focus) > :is(#chat-voice-btn, #chat-medi
 @media (prefers-reduced-motion: reduce) {
   .profile-reel-preview, .profile-reel-preview-card { transition: none !important; }
 }
+
+
+/* Make the profile preview's native video pause/play control more compact */
+#profile-reel-preview video::-webkit-media-controls-overlay-play-button {
+  width: 34px;
+  height: 34px;
+  transform: scale(.82);
+}
+#profile-reel-preview video::-webkit-media-controls-play-button {
+  transform: scale(.82);
+}
