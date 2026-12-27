@@ -39,6 +39,7 @@ from fastapi import (
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel
@@ -1363,7 +1364,7 @@ async def send_message_media(
         media_url = _save_uploaded_image(file, "messages")
     elif content_type.startswith("video/") or Path(filename).suffix in ALLOWED_VIDEO_EXTS:
         media_kind = "video"
-        media_url = _save_uploaded_video(file, "messages")
+        media_url = await run_in_threadpool(_save_uploaded_video, file, "messages")
     elif content_type.startswith("audio/") or Path(filename).suffix in {".webm", ".ogg", ".m4a", ".mp3", ".wav"}:
         media_kind = "audio"
         raw = file.file.read()
@@ -1457,7 +1458,7 @@ async def create_post(
     if content_type.startswith("image/"):
         media_url = _save_uploaded_image(file, "posts")
     elif content_type.startswith("video/") or extension in ALLOWED_VIDEO_EXTS:
-        media_url = _save_uploaded_video(file, "posts")
+        media_url = await run_in_threadpool(_save_uploaded_video, file, "posts")
     else:
         raise HTTPException(status_code=400, detail="Rasm yoki qo'llab-quvvatlanadigan video tanlang.")
     allowed_filters = {"normal", "warm", "cool", "vintage", "bw", "vivid", "fade", "dramatic"}
@@ -1487,7 +1488,7 @@ async def create_reel(
     if content_type.startswith("image/"):
         media_url = _save_uploaded_image(file, "reels")
     elif content_type.startswith("video/") or extension in ALLOWED_VIDEO_EXTS:
-        media_url = _save_uploaded_video(file, "reels")
+        media_url = await run_in_threadpool(_save_uploaded_video, file, "reels")
     else:
         raise HTTPException(status_code=400, detail="Reel uchun rasm yoki video tanlang.")
     scale = min(1.5, max(0.5, float(media_scale)))
@@ -1546,10 +1547,11 @@ async def create_story(
     current_user: dict = Depends(get_current_user),
 ):
     content_type = (file.content_type or "").lower()
+    extension = Path(file.filename or "").suffix.lower()
     if content_type.startswith("image/"):
         media_url = _save_uploaded_image(file, "stories", max_dim=1440)
-    elif content_type.startswith("video/"):
-        media_url = _save_uploaded_video(file, "stories")
+    elif content_type.startswith("video/") or extension in ALLOWED_VIDEO_EXTS:
+        media_url = await run_in_threadpool(_save_uploaded_video, file, "stories")
     else:
         raise HTTPException(status_code=400, detail="Hikoya uchun rasm yoki video tanlang.")
     now = datetime.now(timezone.utc)
