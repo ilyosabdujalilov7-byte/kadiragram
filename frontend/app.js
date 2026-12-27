@@ -3702,7 +3702,12 @@
       context.restore();
     }
 
-    if (look.blush) [P(50), P(280)].forEach((q) => spot(q, faceW * .17, faceW * .11, look.blush, .24));
+    if (look.blush) {
+      context.save();
+      context.globalCompositeOperation = "multiply";
+      [P(50), P(280)].forEach((q) => spot(q, faceW * .18, faceW * .12, look.blush, .3));
+      context.restore();
+    }
     if (look.glow) {
       [[P(117), .1], [P(346), .1], [P(6), .045], [P(10), .12]].forEach(([q, r]) => spot(q, faceW * r, faceW * r * .6, "255,244,232", .2));
     }
@@ -3721,7 +3726,8 @@
         }
         context.shadowColor = `rgba(${look.shadow},.8)`;
         context.shadowBlur = eyeW * .14;
-        context.fillStyle = `rgba(${look.shadow},.24)`;
+        context.globalCompositeOperation = "multiply";
+        context.fillStyle = `rgba(${look.shadow},.32)`;
         context.fill();
         context.restore();
       }
@@ -3740,30 +3746,52 @@
         context.stroke();
       }
       if (look.lashes) {
-        context.strokeStyle = "rgba(22,12,12,.55)";
-        context.lineWidth = Math.max(.7, eyeW * .009);
-        for (let i = 0; i < 24; i++) {
-          const t = i / 3, n = Math.floor(t), a = lid[n], b = lid[n + 1];
-          const x = a.x + (b.x - a.x) * (t - n), y = a.y + (b.y - a.y) * (t - n);
-          const len = eyeW * (.17 - t * .012) * (i % 2 ? .75 : 1);
-          const fan = .75 - t * .11;
-          context.beginPath();
-          context.moveTo(x, y);
-          context.quadraticCurveTo(x + up.x * len * .7, y + up.y * len * .7, x + (up.x + side.x * fan) * len, y + (up.y + side.y * fan) * len);
-          context.stroke();
-        }
+        const lower = ids.slice(8).concat(ids[0]).map(P); // inner corner back to outer
+        const rows = [
+          { line: lid, dir: 1, count: 56, len: .24, alpha: .8 },
+          { line: lower, dir: -1, count: 26, len: .09, alpha: .45 },
+        ];
+        rows.forEach(({ line, dir, count, len: base, alpha }) => {
+          context.fillStyle = `rgba(16,9,8,${alpha})`;
+          for (let i = 1; i < count; i++) {
+            const pos = (i / count) * (line.length - 1), n = Math.floor(pos);
+            const a = line[n], b = line[n + 1];
+            const x = a.x + (b.x - a.x) * (pos - n), y = a.y + (b.y - a.y) * (pos - n);
+            const t = dir > 0 ? i / count : 1 - i / count; // 0 = outer corner
+            const jitter = (Math.sin(i * 91.7) + 1) / 2; // fixed per hair, so it never flickers
+            const len = eyeW * base * (1 - t * .55) * (.65 + jitter * .5);
+            const fan = .95 - t * 1.15 + (jitter - .5) * .25;
+            const ex = x + (up.x * dir * .8 + side.x * fan) * len, ey = y + (up.y * dir * .8 + side.y * fan) * len;
+            const cx = x + (up.x * dir * .15 + side.x * fan * .65) * len, cy = y + (up.y * dir * .15 + side.y * fan * .65) * len;
+            const w = eyeW * .007;
+            context.beginPath();
+            context.moveTo(x - side.x * w, y - side.y * w);
+            context.quadraticCurveTo(cx, cy, ex, ey);
+            context.quadraticCurveTo(cx + side.x * w, cy + side.y * w, x + side.x * w, y + side.y * w);
+            context.fill();
+          }
+        });
       }
       context.restore();
     });
 
+    const lipPath = () => { context.beginPath(); trace(LIPS_OUT); trace(LIPS_IN); };
+    [["multiply", .42], ["soft-light", .55]].forEach(([mode, alpha]) => {
+      context.save();
+      context.globalCompositeOperation = mode;
+      lipPath();
+      context.shadowColor = `rgba(${look.lips},${alpha})`;
+      context.shadowBlur = faceW * .01;
+      context.fillStyle = `rgba(${look.lips},${alpha})`;
+      context.fill("evenodd");
+      context.restore();
+    });
     context.save();
-    context.beginPath();
-    trace(LIPS_OUT);
-    trace(LIPS_IN);
-    context.shadowColor = `rgba(${look.lips},.55)`;
-    context.shadowBlur = faceW * .012;
-    context.fillStyle = `rgba(${look.lips},.36)`;
-    context.fill("evenodd");
+    lipPath();
+    context.clip("evenodd");
+    context.globalCompositeOperation = "screen";
+    const low = P(17), mid = P(14), mouthW = Math.hypot(P(291).x - P(61).x, P(291).y - P(61).y);
+    spot({ x: (low.x + mid.x) / 2, y: (low.y + mid.y) / 2 }, mouthW * .24, mouthW * .065, "255,235,235", .4);
     context.restore();
   }
 
