@@ -7827,3 +7827,48 @@ body #chat-form:has(#chat-message-input:focus) > :is(#chat-voice-btn, #chat-medi
 .users-page-list .user-row-username { font-size:.95rem; }
 .users-page-list .user-row-sub { font-size:.84rem; }
 @media(max-width:600px) { .users-page-header { padding-left:12px; padding-right:12px; } .users-page-tabs { padding:10px 12px; } .users-page-tabs button { font-size:.86rem; padding:8px 6px; } .users-page-list { padding-left:12px; padding-right:12px; } }
+
+
+/* Light theme: keep post and Reels comments readable instead of inheriting dark-only white text. */
+html[data-theme="light"] #reel-comments-modal .reel-comments-sheet,
+html[data-theme="light"] #post-comments-modal .post-comments-sheet {
+  color:#17171b !important; background:#fff !important; border-color:#e5e5ea !important;
+}
+html[data-theme="light"] #reel-comments-modal .reel-comments-header,
+html[data-theme="light"] #post-comments-modal .post-comments-header,
+html[data-theme="light"] #reel-comments-modal .reel-comment-form,
+html[data-theme="light"] #post-comments-modal .post-comments-form {
+  color:#17171b !important; background:#fff !important; border-color:#e7e7ec !important;
+}
+html[data-theme="light"] #reel-comments-modal .reel-comments-list,
+html[data-theme="light"] #reel-comments-modal .reel-comment-row,
+html[data-theme="light"] #reel-comments-modal .comment-content,
+html[data-theme="light"] #reel-comments-modal .reel-comment-body,
+html[data-theme="light"] #post-comments-modal .post-comments-list,
+html[data-theme="light"] #post-comments-modal .comment-row,
+html[data-theme="light"] #post-comments-modal .comment-content,
+html[data-theme="light"] #post-comments-modal .comment-body,
+html[data-theme="light"] #post-comments-modal .comment-text,
+html[data-theme="light"] .post-caption,
+html[data-theme="light"] .post-mini-comments,
+html[data-theme="light"] .post-mini-comments .mini-comment {
+  color:#17171b !important;
+}
+html[data-theme="light"] #reel-comments-modal .reel-comment-row .comment-content > strong,
+html[data-theme="light"] #reel-comments-modal .reel-comment-body,
+html[data-theme="light"] #post-comments-modal .comment-content > strong,
+html[data-theme="light"] #post-comments-modal .comment-body,
+html[data-theme="light"] #post-comments-modal .comment-text {
+  color:#17171b !important;
+}
+html[data-theme="light"] #reel-comments-modal .reel-comment-row .comment-meta,
+html[data-theme="light"] #post-comments-modal .comment-meta,
+html[data-theme="light"] .post-view-comments {
+  color:#666873 !important;
+}
+html[data-theme="light"] #reel-comments-modal .reel-comment-form input,
+html[data-theme="light"] #post-comments-modal .post-comments-form input,
+html[data-theme="light"] .post-comment-form input {
+  color:#17171b !important; background:#f5f5f7 !important;
+}
+html[data-theme="light"] .post-comment-form button { color:var(--primary) !important; }
