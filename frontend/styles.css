@@ -6194,7 +6194,7 @@ button[aria-label="Kamerani yopish"]:active {
 }
 #app-view.reels-active #view-reels .reel-actions {
   right: max(14px, env(safe-area-inset-right));
-  bottom: max(112px, calc(env(safe-area-inset-bottom) + 92px));
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 62px));
   gap: 14px;
 }
 #app-view.reels-active #view-reels .reel-action-btn {
@@ -6272,7 +6272,7 @@ button[aria-label="Kamerani yopish"]:active {
   }
   #app-view.reels-active #view-reels .reel-actions {
     right: max(12px, env(safe-area-inset-right));
-    bottom: max(106px, calc(env(safe-area-inset-bottom) + 92px));
+    bottom: max(76px, calc(env(safe-area-inset-bottom) + 62px));
     gap: 12px;
   }
   #app-view.reels-active #view-reels .reel-info {
@@ -6410,7 +6410,7 @@ body.seasonal-story-camera .seasonal-snow-layer {
     flex-basis:100% !important;
   }
   #app-view.reels-active #view-reels .reel-actions {
-    bottom:max(100px,calc(env(safe-area-inset-bottom) + 82px)) !important;
+    bottom:max(76px,calc(env(safe-area-inset-bottom) + 60px)) !important;
   }
   #app-view.reels-active #view-reels .reel-info {
     bottom:max(14px,calc(env(safe-area-inset-bottom) + 10px)) !important;
@@ -7615,6 +7615,8 @@ body #chat-form:has(#chat-message-input:focus) > :is(#chat-voice-btn, #chat-medi
 /* View counts at the bottom left */
 .grid-tile, .post-card { position:relative; }
 .grid-tile .reel-tile-badge { top:auto !important; right:auto !important; left:6px !important; bottom:6px !important; z-index:3; }
+.profile-reel-views { position:absolute; left:7px; bottom:7px; z-index:4; display:inline-flex; align-items:center; gap:4px; padding:3px 7px; border-radius:10px; background:rgba(0,0,0,.62); color:#fff; font:600 11px/1 system-ui,sans-serif; pointer-events:none; }
+.profile-reel-views .inline-icon, .profile-reel-views svg { width:13px; height:13px; display:block; }
 .kg-views { position:absolute; left:6px; bottom:6px; z-index:3; padding:2px 8px; border-radius:10px; background:rgba(0,0,0,.55); color:#fff; font:600 12px system-ui; pointer-events:none; }
 .post-card > .kg-views { position:static; display:inline-block; margin:0 0 10px 12px; }
 
