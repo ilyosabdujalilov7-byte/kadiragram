@@ -1597,6 +1597,7 @@ async def create_story(
     file: UploadFile = File(...),
     caption: str = Form(default=""),
     filter_name: str = Form(default="normal"),
+    close_friends_only: bool = Form(default=False),
     current_user: dict = Depends(get_current_user),
 ):
     content_type = (file.content_type or "").lower()
