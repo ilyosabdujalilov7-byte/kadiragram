@@ -69,7 +69,7 @@ from .seed import seed_if_empty, seed_reels_if_empty
 
 FRONTEND_DIR = BASE_DIR / "frontend"
 MAX_IMAGE_BYTES = 12 * 1024 * 1024  # 12 MB
-MAX_VIDEO_BYTES = 45 * 1024 * 1024  # 45 MB
+MAX_VIDEO_BYTES = 150 * 1024 * 1024  # 150 MB
 ALLOWED_VIDEO_EXTS = {".mp4", ".webm", ".mov", ".m4v"}
 
 OTP_STORE: dict[str, dict[str, Any]] = {}
@@ -343,7 +343,7 @@ def _restore_media(path: str, target: Path) -> None:
         target.write_bytes(bytes(row["data"]))
 
 
-def _save_uploaded_video(file: UploadFile, subdir: str) -> str:
+def _save_uploaded_video(file: UploadFile, subdir: str, max_duration_seconds: Optional[int] = None) -> str:
     extension = Path(file.filename or "").suffix.lower()
     if extension not in ALLOWED_VIDEO_EXTS:
         # MIME-based fallback for mobile browsers that omit a file extension.
@@ -363,7 +363,7 @@ def _save_uploaded_video(file: UploadFile, subdir: str) -> str:
     if not raw:
         raise HTTPException(status_code=400, detail="Video fayl bo'sh.")
     if len(raw) > MAX_VIDEO_BYTES:
-        raise HTTPException(status_code=400, detail="Video hajmi 45 MB dan oshmasligi kerak.")
+        raise HTTPException(status_code=400, detail="Video hajmi 150 MB dan oshmasligi kerak.")
 
     # Normalize uploads to browser-friendly H.264/AAC MP4. iPhone MOV/HEVC
     # and some WebM codecs otherwise upload successfully but render as black.
@@ -376,6 +376,18 @@ def _save_uploaded_video(file: UploadFile, subdir: str) -> str:
             output_path = temp_root / "ready.mp4"
             input_path.write_bytes(raw)
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            if max_duration_seconds is not None:
+                duration_probe = subprocess.run(
+                    [ffmpeg, "-hide_banner", "-i", str(input_path)],
+                    capture_output=True, text=True, timeout=20,
+                )
+                probe_text = (duration_probe.stderr or "") + (duration_probe.stdout or "")
+                duration_match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", probe_text)
+                if not duration_match:
+                    raise HTTPException(status_code=400, detail="Video davomiyligini aniqlab bo'lmadi. MP4 formatida qayta tanlang.")
+                duration = int(duration_match.group(1)) * 3600 + int(duration_match.group(2)) * 60 + float(duration_match.group(3))
+                if duration > max_duration_seconds:
+                    raise HTTPException(status_code=400, detail="Video 10 daqiqadan oshmasligi kerak.")
 
             # Most Android and desktop MP4 uploads are already H.264/AAC.
             # Probe the container first and preserve compatible MP4 files
@@ -1535,7 +1547,7 @@ async def create_post(
     if content_type.startswith("image/"):
         media_url = _save_uploaded_image(file, "posts")
     elif content_type.startswith("video/") or extension in ALLOWED_VIDEO_EXTS:
-        media_url = await run_in_threadpool(_save_uploaded_video, file, "posts")
+        media_url = await run_in_threadpool(_save_uploaded_video, file, "posts", 600)
     else:
         raise HTTPException(status_code=400, detail="Rasm yoki qo'llab-quvvatlanadigan video tanlang.")
     allowed_filters = {"normal", "warm", "cool", "vintage", "bw", "vivid", "fade", "dramatic"}
@@ -1569,7 +1581,7 @@ async def create_reel(
     if content_type.startswith("image/"):
         media_url = _save_uploaded_image(file, "reels")
     elif content_type.startswith("video/") or extension in ALLOWED_VIDEO_EXTS:
-        media_url = await run_in_threadpool(_save_uploaded_video, file, "reels")
+        media_url = await run_in_threadpool(_save_uploaded_video, file, "reels", 600)
     else:
         raise HTTPException(status_code=400, detail="Reel uchun rasm yoki video tanlang.")
     scale = min(1.5, max(0.5, float(media_scale)))
