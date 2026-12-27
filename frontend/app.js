@@ -3406,18 +3406,14 @@
 
   // Face-tracked story effects: these follow the user's face instead of acting as color filters only.
   const CAMERA_EFFECTS = [
-    { key: "sparkle", label: "Zarrin", icon: "✨", filter: "brightness(1.08) saturate(1.08)", faceEffect: "sparkle", glitter: true },
-    { key: "lashes", label: "Kiprik", icon: "💗", filter: "brightness(1.09) contrast(.96) saturate(1.08)", faceEffect: "lashes" },
-    { key: "cat", label: "Cat Eye", icon: "🐱", filter: "brightness(1.07) contrast(1.03) saturate(1.1)", faceEffect: "cat" },
-    { key: "rose", label: "Rose Glow", icon: "🌹", filter: "brightness(1.1) contrast(.94) saturate(1.12)", faceEffect: "rose" },
-    { key: "doll", label: "Doll Face", icon: "🎀", filter: "brightness(1.13) contrast(.9) saturate(1.13)", faceEffect: "doll" },
-    { key: "bunny", label: "Bunny", icon: "🐰", filter: "brightness(1.1) contrast(.94) saturate(1.08)", faceEffect: "bunny" },
-    { key: "puppy", label: "Puppy", icon: "🐶", filter: "brightness(1.08) contrast(.95) saturate(1.1)", faceEffect: "puppy" },
-    { key: "angel", label: "Angel", icon: "😇", filter: "brightness(1.13) contrast(.91) saturate(1.06)", faceEffect: "angel" },
-    { key: "butterfly", label: "Butterfly", icon: "🦋", filter: "brightness(1.1) saturate(1.13)", faceEffect: "butterfly" },
-    { key: "pearl", label: "Pearl", icon: "🫧", filter: "brightness(1.12) contrast(.92) saturate(.96)", faceEffect: "pearl" },
-    { key: "pink", label: "Pink Bloom", icon: "🌷", filter: "brightness(1.1) contrast(.94) saturate(1.18) sepia(.06)", faceEffect: "pink" },
-    { key: "soft", label: "Soft Glow", icon: "✨", filter: "brightness(1.12) contrast(.91) saturate(1.08) blur(.12px)", faceEffect: "soft" },
+    { key: "sparkle", label: "Glam", icon: "✨", filter: "brightness(1.06) saturate(1.08)", faceEffect: "sparkle", look: { smooth: 0.45, lips: '190,45,75', blush: '235,100,115', shadow: '150,95,60', lashes: true, glow: true } },
+    { key: "lashes", label: "Kiprik", icon: "👁️", filter: "brightness(1.05)", faceEffect: "lashes", look: { smooth: 0.35, lips: '195,90,100', lashes: true } },
+    { key: "cat", label: "Cat Eye", icon: "🖤", filter: "contrast(1.04)", faceEffect: "cat", look: { smooth: 0.4, lips: '165,25,45', shadow: '60,40,45', lashes: true, wing: true } },
+    { key: "rose", label: "Rose", icon: "🌹", filter: "brightness(1.07) saturate(1.1)", faceEffect: "rose", look: { smooth: 0.45, lips: '180,25,65', blush: '240,80,125', shadow: '180,80,110', lashes: true } },
+    { key: "doll", label: "Doll", icon: "🎀", filter: "brightness(1.1) contrast(.95)", faceEffect: "doll", look: { smooth: 0.6, lips: '230,75,125', blush: '255,120,155', shadow: '215,130,160', lashes: true, glow: true } },
+    { key: "pink", label: "Pink", icon: "🌷", filter: "brightness(1.07) saturate(1.14)", faceEffect: "pink", look: { smooth: 0.45, lips: '225,55,115', blush: '255,105,150' } },
+    { key: "pearl", label: "Pearl", icon: "🤍", filter: "brightness(1.1) saturate(.96)", faceEffect: "pearl", look: { smooth: 0.55, lips: '205,115,125', shadow: '205,185,215', glow: true } },
+    { key: "soft", label: "Soft", icon: "☁️", filter: "brightness(1.08) contrast(.95)", faceEffect: "soft", look: { smooth: 0.65, lips: '200,95,105', blush: '240,130,130' } },
     { key: "natural", label: "Natural", icon: "✦", filter: "none", faceEffect: "none" },
   ];
 
@@ -3651,199 +3647,124 @@
     return { x, y };
   }
 
-  function drawFaceSparkle(context, x, y, size, color = "#ffe6a0", alpha = 1) {
-    context.save();
-    context.globalAlpha = alpha;
-    context.fillStyle = color;
-    context.shadowColor = color;
-    context.shadowBlur = size * 2.2;
-    context.beginPath();
-    context.moveTo(x, y - size);
-    context.quadraticCurveTo(x + size * .16, y - size * .16, x + size, y);
-    context.quadraticCurveTo(x + size * .16, y + size * .16, x, y + size);
-    context.quadraticCurveTo(x - size * .16, y + size * .16, x - size, y);
-    context.quadraticCurveTo(x - size * .16, y - size * .16, x, y - size);
-    context.fill();
-    context.restore();
-  }
-
-  function drawEyeLashes(context, landmarks, preview, width, height, dramatic = false) {
-    const P = (id) => facePoint(landmarks, id, width, height, preview);
-    const top = P(10), chin = P(152);
-    if (!top || !chin) return;
-    const faceH = Math.hypot(top.x - chin.x, top.y - chin.y) || 1;
-    const up = { x: (top.x - chin.x) / faceH, y: (top.y - chin.y) / faceH };
-    // Upper eyelid, outer corner to inner corner.
-    [[33, 246, 161, 160, 159, 158, 157, 173, 133], [263, 466, 388, 387, 386, 385, 384, 398, 362]].forEach((ids) => {
-      const lid = ids.map(P);
-      if (lid.some((q) => !q)) return;
-      const outer = lid[0], inner = lid[8];
-      const eyeW = Math.hypot(inner.x - outer.x, inner.y - outer.y) || 1;
-      const side = { x: (outer.x - inner.x) / eyeW, y: (outer.y - inner.y) / eyeW };
-      const lash = eyeW * (dramatic ? .24 : .16);
-      context.save();
-      context.fillStyle = "rgba(18,10,12,.82)";
-      context.shadowColor = "rgba(18,10,12,.5)";
-      context.shadowBlur = eyeW * .015;
-      for (let seg = 0; seg < 8; seg++) {
-        for (let k = 0; k < 4; k++) {
-          const t = (seg + k / 4) / 8; // 0 = outer corner
-          const a = lid[seg], b = lid[seg + 1];
-          const x = a.x + (b.x - a.x) * k / 4, y = a.y + (b.y - a.y) * k / 4;
-          const len = lash * (1.15 - t * .7) * (k % 2 ? .75 : 1);
-          const fan = (1 - t) * .9 - .15;
-          const tx = x + (up.x + side.x * fan) * len, ty = y + (up.y + side.y * fan) * len;
-          const w = eyeW * .012;
-          context.beginPath();
-          context.moveTo(x - side.x * w, y - side.y * w);
-          context.quadraticCurveTo(x + up.x * len * .7, y + up.y * len * .7, tx, ty);
-          context.quadraticCurveTo(x + up.x * len * .4, y + up.y * len * .4, x + side.x * w, y + side.y * w);
-          context.fill();
-        }
-      }
-      context.strokeStyle = "rgba(18,10,12,.7)";
-      context.lineWidth = eyeW * (dramatic ? .03 : .018);
-      context.lineJoin = "round";
-      context.beginPath();
-      lid.forEach((q, i) => (i ? context.lineTo(q.x, q.y) : context.moveTo(q.x, q.y)));
-      context.stroke();
-      context.restore();
-    });
-  }
-
-  function drawLips(context, landmarks, preview, width, height, color) {
-    const outer = [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146];
-    const inner = [78,191,80,81,82,13,312,311,310,415,308,324,318,402,317,14,87,178,88,95];
-    context.save();
-    context.beginPath();
-    [outer, inner].forEach((ring) => {
-      ring.forEach((id, i) => {
-        const q = facePoint(landmarks, id, width, height, preview);
-        if (q) i ? context.lineTo(q.x, q.y) : context.moveTo(q.x, q.y);
-      });
-      context.closePath();
-    });
-    context.fillStyle = color;
-    context.shadowColor = color;
-    context.shadowBlur = width * .006;
-    context.fill("evenodd");
-    context.restore();
-  }
+  const FACE_OVAL = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+  const EYE_A = [33,246,161,160,159,158,157,173,133,155,154,153,145,144,163,7];
+  const EYE_B = [263,466,388,387,386,385,384,398,362,382,381,380,374,373,390,249];
+  const BROW_A = [70,63,105,66,107,55,65,52,53,46];
+  const BROW_B = [300,293,334,296,336,285,295,282,283,276];
+  const LIPS_OUT = [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146];
+  const LIPS_IN = [78,191,80,81,82,13,312,311,310,415,308,324,318,402,317,14,87,178,88,95];
+  const smoothCanvas = document.createElement("canvas");
 
   function drawTrackedFaceEffect(context, canvas, preview) {
     const landmarks = state.cameraFaceResults?.[0];
-    const effect = selectedCameraEffect().faceEffect;
-    if (!landmarks || !effect || effect === "none") return;
+    const look = selectedCameraEffect().look;
+    if (!landmarks || !look) return;
     const width = canvas.width, height = canvas.height;
-    const p = (index) => facePoint(landmarks, index, width, height, preview);
-    const forehead = p(10), left = p(234), right = p(454), chin = p(152);
-    if (!forehead || !left || !right || !chin) return;
-    const faceWidth = Math.hypot(right.x - left.x, right.y - left.y);
-    const unit = Math.max(5, faceWidth * .018);
-    const now = performance.now() / 1000;
-
-    if (["lashes", "cat", "doll", "pink", "rose"].includes(effect)) {
-      drawEyeLashes(context, landmarks, preview, width, height, effect === "lashes" || effect === "cat" || effect === "doll");
-    }
-    if (["rose", "doll", "pink"].includes(effect)) {
-      drawLips(context, landmarks, preview, width, height, effect === "rose" ? "rgba(170,20,60,.38)" : "rgba(225,60,120,.3)");
-    }
-    if (effect === "cat") {
-      const nose = p(1);
-      if (nose) {
-        [33, 263].forEach((id) => {
-          const eye = p(id);
-          if (!eye) return;
-          const direction = eye.x < nose.x ? -1 : 1;
-          context.save();
-          context.strokeStyle = "#24101f";
-          context.lineWidth = Math.max(2, unit * .22);
-          context.lineCap = "round";
-          context.beginPath();
-          context.moveTo(eye.x, eye.y);
-          context.quadraticCurveTo(eye.x + direction * unit * 1.7, eye.y - unit * .15, eye.x + direction * unit * 2.7, eye.y - unit * .95);
-          context.stroke();
-          context.restore();
-        });
-      }
-    }
-    if (["rose", "doll", "pink"].includes(effect)) {
-      [p(50), p(280)].forEach((cheek) => {
-        if (!cheek) return;
-        const radius = faceWidth * .075;
-        const gradient = context.createRadialGradient(cheek.x, cheek.y, 1, cheek.x, cheek.y, radius);
-        gradient.addColorStop(0, effect === "rose" ? "rgba(255,105,145,.42)" : "rgba(255,135,175,.34)");
-        gradient.addColorStop(1, "rgba(255,135,175,0)");
-        context.fillStyle = gradient;
-        context.beginPath();
-        context.ellipse(cheek.x, cheek.y, radius, radius * .58, 0, 0, Math.PI * 2);
-        context.fill();
-      });
-    }
-    if (effect === "sparkle" || effect === "pearl" || effect === "butterfly") {
-      const spots = [forehead, p(234), p(454), p(127), p(356), p(50), p(280), chin].filter(Boolean);
-      spots.forEach((spot, i) => {
-        const phase = now * 2.4 + i * 1.7;
-        const size = unit * (effect === "sparkle" ? .75 : .52);
-        drawFaceSparkle(context, spot.x + Math.sin(phase) * unit * .3, spot.y + Math.cos(phase) * unit * .3, size * (.65 + Math.abs(Math.sin(phase)) * .6), effect === "pearl" ? "#e6f7ff" : "#ffe5a0", .55 + Math.abs(Math.sin(phase)) * .45);
-      });
-      if (effect === "butterfly") {
-        [p(127), p(356)].filter(Boolean).forEach((spot, i) => {
-          context.font = `${Math.round(faceWidth * .14)}px serif`;
-          context.textAlign = "center";
-          context.fillText("🦋", spot.x + (i ? 1 : -1) * unit * 1.5, spot.y - unit * 1.8);
-        });
-      }
-    }
-    context.save();
-    if (["bunny", "puppy", "angel"].includes(effect)) {
-      context.translate(forehead.x, forehead.y);
-      context.rotate(Math.atan2(forehead.x - chin.x, chin.y - forehead.y));
-      context.translate(-forehead.x, -forehead.y);
-    }
-    if (effect === "bunny" || effect === "puppy") {
-      const earY = forehead.y - faceWidth * .42;
-      const earW = faceWidth * .17, earH = faceWidth * (effect === "bunny" ? .42 : .28);
-      [-1, 1].forEach((side) => {
-        const ex = forehead.x + side * faceWidth * .22;
-        context.save();
-        context.translate(ex, earY);
-        context.rotate(side * (effect === "bunny" ? -.16 : .28));
-        context.fillStyle = effect === "bunny" ? "rgba(255,224,238,.94)" : "rgba(120,72,58,.9)";
-        context.strokeStyle = "rgba(255,255,255,.88)";
-        context.lineWidth = Math.max(2, unit * .18);
-        context.beginPath();
-        context.ellipse(0, 0, earW * .5, earH * .5, 0, 0, Math.PI * 2);
-        context.fill(); context.stroke();
-        context.fillStyle = effect === "bunny" ? "rgba(245,145,180,.8)" : "rgba(225,165,145,.85)";
-        context.beginPath();
-        context.ellipse(0, 0, earW * .23, earH * .38, 0, 0, Math.PI * 2);
-        context.fill();
-        context.restore();
-      });
-      const nose = p(1);
-      if (nose) {
-        context.font = `${Math.round(faceWidth * .085)}px serif`;
-        context.textAlign = "center";
-        context.fillText(effect === "bunny" ? "♡" : "♥", nose.x, nose.y + unit * 2);
-      }
-    }
-    if (effect === "angel") {
+    const P = (id) => facePoint(landmarks, id, width, height, preview);
+    const top = P(10), chin = P(152), left = P(234), right = P(454);
+    if (!top || !chin || !left || !right) return;
+    const faceW = Math.hypot(right.x - left.x, right.y - left.y) || 1;
+    const faceH = Math.hypot(top.x - chin.x, top.y - chin.y) || 1;
+    const up = { x: (top.x - chin.x) / faceH, y: (top.y - chin.y) / faceH };
+    const trace = (ids) => {
+      ids.forEach((id, i) => { const q = P(id); i ? context.lineTo(q.x, q.y) : context.moveTo(q.x, q.y); });
+      context.closePath();
+    };
+    const spot = (q, rx, ry, rgb, alpha) => {
       context.save();
-      context.strokeStyle = "rgba(255,232,160,.96)";
-      context.shadowColor = "#ffe8a0";
-      context.shadowBlur = unit * 2;
-      context.lineWidth = Math.max(3, unit * .45);
+      context.translate(q.x, q.y);
+      context.rotate(Math.atan2(up.x, -up.y));
+      context.scale(1, ry / rx);
+      const g = context.createRadialGradient(0, 0, 0, 0, 0, rx);
+      g.addColorStop(0, `rgba(${rgb},${alpha})`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
+      context.fillStyle = g;
+      context.fillRect(-rx, -rx, rx * 2, rx * 2);
+      context.restore();
+    };
+
+    // Skin smoothing: a downscaled copy of the video (iOS has no canvas blur filter).
+    const vw = preview.videoWidth, vh = preview.videoHeight;
+    if (vw && vh) {
+      smoothCanvas.width = 150;
+      smoothCanvas.height = Math.round(150 * vh / vw);
+      smoothCanvas.getContext("2d").drawImage(preview, 0, 0, smoothCanvas.width, smoothCanvas.height);
+      const scale = Math.max(width / vw, height / vh);
+      context.save();
       context.beginPath();
-      context.ellipse(forehead.x, forehead.y - faceWidth * .38, faceWidth * .22, faceWidth * .065, 0, 0, Math.PI * 2);
-      context.stroke();
+      [FACE_OVAL, EYE_A, EYE_B, BROW_A, BROW_B, LIPS_OUT].forEach(trace);
+      context.clip("evenodd");
+      context.globalAlpha = look.smooth;
+      if (state.cameraFacingMode === "user") { context.translate(width, 0); context.scale(-1, 1); }
+      context.imageSmoothingQuality = "high";
+      context.drawImage(smoothCanvas, (width - vw * scale) / 2, (height - vh * scale) / 2, vw * scale, vh * scale);
       context.restore();
     }
-    context.restore();
-    if (effect === "angel") drawEyeLashes(context, landmarks, preview, width, height, false);
-    if (effect === "soft") {
-      [p(50), p(280), forehead].filter(Boolean).forEach((spot) => drawFaceSparkle(context, spot.x, spot.y, unit * .45, "#fff4fa", .7));
+
+    if (look.blush) [P(50), P(280)].forEach((q) => spot(q, faceW * .17, faceW * .11, look.blush, .24));
+    if (look.glow) {
+      [[P(117), .1], [P(346), .1], [P(6), .045], [P(10), .12]].forEach(([q, r]) => spot(q, faceW * r, faceW * r * .6, "255,244,232", .2));
     }
+    [EYE_A, EYE_B].forEach((ids) => {
+      const lid = ids.slice(0, 9).map(P);
+      const outer = lid[0], inner = lid[8];
+      const eyeW = Math.hypot(inner.x - outer.x, inner.y - outer.y) || 1;
+      const side = { x: (outer.x - inner.x) / eyeW, y: (outer.y - inner.y) / eyeW };
+      if (look.shadow) {
+        context.save();
+        context.beginPath();
+        lid.forEach((q, i) => (i ? context.lineTo(q.x, q.y) : context.moveTo(q.x, q.y)));
+        for (let i = 8; i >= 0; i--) {
+          const lift = eyeW * (.08 + Math.sin((i / 8) * Math.PI) * .22 + (i === 0 ? .06 : 0));
+          context.lineTo(lid[i].x + up.x * lift, lid[i].y + up.y * lift);
+        }
+        context.shadowColor = `rgba(${look.shadow},.8)`;
+        context.shadowBlur = eyeW * .14;
+        context.fillStyle = `rgba(${look.shadow},.24)`;
+        context.fill();
+        context.restore();
+      }
+      context.save();
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.strokeStyle = "rgba(25,14,14,.6)";
+      context.lineWidth = eyeW * (look.wing ? .045 : .022);
+      context.beginPath();
+      lid.forEach((q, i) => (i ? context.lineTo(q.x, q.y) : context.moveTo(q.x, q.y)));
+      context.stroke();
+      if (look.wing) {
+        context.beginPath();
+        context.moveTo(outer.x, outer.y);
+        context.lineTo(outer.x + (side.x * .22 + up.x * .12) * eyeW, outer.y + (side.y * .22 + up.y * .12) * eyeW);
+        context.stroke();
+      }
+      if (look.lashes) {
+        context.strokeStyle = "rgba(22,12,12,.55)";
+        context.lineWidth = Math.max(.7, eyeW * .009);
+        for (let i = 0; i < 24; i++) {
+          const t = i / 3, n = Math.floor(t), a = lid[n], b = lid[n + 1];
+          const x = a.x + (b.x - a.x) * (t - n), y = a.y + (b.y - a.y) * (t - n);
+          const len = eyeW * (.17 - t * .012) * (i % 2 ? .75 : 1);
+          const fan = .75 - t * .11;
+          context.beginPath();
+          context.moveTo(x, y);
+          context.quadraticCurveTo(x + up.x * len * .7, y + up.y * len * .7, x + (up.x + side.x * fan) * len, y + (up.y + side.y * fan) * len);
+          context.stroke();
+        }
+      }
+      context.restore();
+    });
+
+    context.save();
+    context.beginPath();
+    trace(LIPS_OUT);
+    trace(LIPS_IN);
+    context.shadowColor = `rgba(${look.lips},.55)`;
+    context.shadowBlur = faceW * .012;
+    context.fillStyle = `rgba(${look.lips},.36)`;
+    context.fill("evenodd");
+    context.restore();
   }
 
   function ensureFaceOverlayCanvas() {
@@ -3877,10 +3798,19 @@
         canvas.width = targetW;
         canvas.height = targetH;
       }
-      if (state.cameraFaceLandmarker && preview.readyState >= 2 && performance.now() - state.cameraFaceLastDetectAt > 55) {
+      if (state.cameraFaceLandmarker && preview.readyState >= 2 && preview.currentTime !== state.cameraFaceLastVideoTime) {
         try {
           const result = state.cameraFaceLandmarker.detectForVideo(preview, performance.now());
-          state.cameraFaceResults = result.faceLandmarks || null;
+          const next = result.faceLandmarks?.[0];
+          const prev = state.cameraFaceResults?.[0];
+          state.cameraFaceResults = next ? [next.map((q, i) => {
+            const o = prev?.[i];
+            if (!o) return q;
+            // still face: heavy smoothing; fast movement: follow immediately
+            const k = Math.min(1, .2 + Math.hypot(q.x - o.x, q.y - o.y) * 60);
+            return { x: o.x + (q.x - o.x) * k, y: o.y + (q.y - o.y) * k, z: q.z };
+          })] : null;
+          state.cameraFaceLastVideoTime = preview.currentTime;
           state.cameraFaceLastDetectAt = performance.now();
         } catch (error) {
           console.debug("Face tracking frame skipped:", error);
