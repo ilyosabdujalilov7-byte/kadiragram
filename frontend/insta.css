@@ -366,3 +366,6 @@
   58% { opacity:1; transform:translate(-50%,-50%) scale(.94) rotate(0); }
   100% { opacity:0; transform:translate(-50%,-50%) scale(1.24) rotate(0); }
 }
+
+/* Language picker */
+.language-option { justify-content:flex-start; min-height:48px; text-align:left; }
