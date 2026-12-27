@@ -3816,8 +3816,17 @@
           console.debug("Face tracking frame skipped:", error);
         }
       }
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      drawTrackedFaceEffect(context, canvas, preview);
+      const vw = preview.videoWidth, vh = preview.videoHeight;
+      if (vw && vh && preview.readyState >= 2) {
+        const scale = Math.max(canvas.width / vw, canvas.height / vh);
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.save();
+        if (state.cameraFacingMode === "user") { context.translate(canvas.width, 0); context.scale(-1, 1); }
+        context.drawImage(preview, (canvas.width - vw * scale) / 2, (canvas.height - vh * scale) / 2, vw * scale, vh * scale);
+        context.restore();
+        canvas.style.filter = preview.style.filter;
+        drawTrackedFaceEffect(context, canvas, preview);
+      }
       state.cameraFaceOverlayFrame = requestAnimationFrame(tick);
     };
     if (state.cameraFaceOverlayFrame) cancelAnimationFrame(state.cameraFaceOverlayFrame);
