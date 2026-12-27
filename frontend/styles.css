@@ -8010,3 +8010,15 @@ html[data-theme="dark"] #create-modal textarea::placeholder {
   pointer-events: none !important;
 }
 #create-modal.is-uploading [data-close-modal="create-modal"] { opacity: .4; }
+
+
+/* Reels: hashtags and quick actions below the video details */
+.reel-hashtag-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px;max-width:min(100%,560px)}
+.reel-hashtag-chip{appearance:none;border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.10);color:inherit;border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;font-weight:650;cursor:pointer;line-height:1.25}
+.reel-hashtag-chip:hover{background:rgba(255,255,255,.2)}
+.reel-under-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:10px;pointer-events:auto}
+.reel-under-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 11px;border:1px solid rgba(255,255,255,.24);border-radius:10px;background:rgba(0,0,0,.48);color:#fff;font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.reel-under-action svg{width:15px;height:15px;flex:0 0 15px}
+.reel-under-action:hover{background:rgba(0,0,0,.68)}
+.reel-under-count{opacity:.8;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.reel-under-actions{gap:7px}.reel-under-action{min-height:32px;padding:6px 9px;font-size:11px}.reel-hashtag-row{gap:6px}}
