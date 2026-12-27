@@ -216,9 +216,26 @@
     const status = el("small");
     const input = el("input", { placeholder: "Xabar yozing...", maxLength: 2000 });
 
+    let sendButton = null;
+    let sendingMessage = false;
     async function send(fields) {
-      try { status.textContent = "Yuborilmoqda..."; await json(`/api/groups/${group.id}/messages`, formData(fields)); status.textContent = ""; await load(); return true; }
-      catch (e) { status.textContent = e.message; return false; }
+      if (sendingMessage) return false;
+      sendingMessage = true;
+      if (sendButton) sendButton.disabled = true;
+      status.textContent = "Yuborilmoqda...";
+      try {
+        await json(`/api/groups/${group.id}/messages`, formData(fields));
+        status.textContent = "";
+        try { await load(); } catch (refreshError) { status.textContent = "Xabar yuborildi. Ro‘yxat yangilanmoqda..."; }
+        return true;
+      } catch (e) {
+        status.textContent = e.message || "Xabar yuborilmadi. Qayta urinib ko‘ring.";
+        return false;
+      } finally {
+        sendingMessage = false;
+        if (sendButton) sendButton.disabled = false;
+        input.focus();
+      }
     }
     const picker = (capture) => {
       const file = el("input", { type: "file", accept: "image/*,video/*", hidden: true, onchange: () => { if (file.files[0]) send({ file: file.files[0] }); file.value = ""; } });
@@ -255,8 +272,29 @@
     }
 
     const rows = new Map();
+    const messagesById = new Map();
     const groupQuickReactions = ["❤️", "😂", "😮", "😢", "🔥", "👍"];
     let holdTimer = null;
+    function showGroupReactionPeople(m, row, emoji) {
+      if (!m || !row) return;
+      document.querySelector(".group-reaction-people-layer")?.remove();
+      const layer = el("div", { className: "group-reaction-people-layer" });
+      const card = el("div", { className: "group-reaction-people-card" });
+      const preview = row.querySelector(".chat-message-bubble")?.cloneNode(true);
+      preview?.querySelector(".group-reaction-strip")?.remove();
+      if (preview) card.append(preview);
+      const people = (m.reactions || []).filter((item) => item.emoji === emoji);
+      card.append(el("strong", { className: "group-reaction-people-title", textContent: "Reaksiyalar" }));
+      const list = el("div", { className: "group-reaction-people-list" });
+      if (!people.length) list.append(el("small", { textContent: "Hozircha reaksiya yo‘q." }));
+      people.forEach((person) => list.append(el("div", { className: "group-reaction-person" },
+        el("span", { className: "group-reaction-person-emoji", textContent: person.emoji }),
+        user("span", person.username))));
+      card.append(list, btn("Yopish", () => layer.remove(), "group-reaction-people-close"));
+      layer.append(card);
+      layer.addEventListener("click", (event) => { if (event.target === layer) layer.remove(); });
+      document.body.append(layer);
+    }
     function showGroupMessageFocus(m, row, mine, admin) {
       document.querySelector(".group-focus-layer")?.remove();
       const layer = el("div", { className: "group-focus-layer" });
@@ -269,7 +307,10 @@
         const b = btn(emoji, async () => {
           try {
             const result = await json(`/api/group-messages/${m.id}/reaction`, formData({ emoji }));
-            renderGroupReactions(row, result.reactions, result.my_reaction);
+            m.reactions = result.reactions || [];
+            m.my_reaction = result.my_reaction || null;
+            messagesById.set(m.id, m);
+            renderGroupReactions(row, m.reactions, m.my_reaction);
             layer.remove();
           } catch (e) { status.textContent = e.message; }
         }, "group-reaction-choice");
@@ -295,16 +336,37 @@
       document.body.append(layer);
     }
     function renderGroupReactions(row, reactions = [], mine = null) {
-      let strip = row.querySelector(".group-reaction-strip");
-      if (!strip) { strip = el("div", { className: "group-reaction-strip" }); row.append(strip); }
-      strip.replaceChildren(...reactions.map((r) => el("span", { className: r.emoji === mine ? "mine-reaction" : "", textContent: r.emoji + " " + r.username })));
+      const bubble = row.querySelector(".chat-message-bubble");
+      if (!bubble) return;
+      let strip = bubble.querySelector(".group-reaction-strip");
+      if (!strip) { strip = el("div", { className: "group-reaction-strip" }); bubble.append(strip); }
+      const grouped = new Map();
+      reactions.forEach((reaction) => {
+        const current = grouped.get(reaction.emoji) || [];
+        current.push(reaction);
+        grouped.set(reaction.emoji, current);
+      });
+      strip.replaceChildren(...[...grouped.entries()].map(([emoji, people]) => {
+        const chip = btn(emoji + (people.length > 1 ? " " + people.length : ""), () => {
+          showGroupReactionPeople(messagesById.get(row.dataset.messageId), row, emoji);
+        }, "group-reaction-chip" + (emoji === mine ? " mine-reaction" : ""));
+        chip.setAttribute("aria-label", `${emoji}, ${people.length} ta reaksiya. Bosib kimlar reaksiya bildirganini ko‘ring.`);
+        let longPress = null;
+        chip.addEventListener("pointerdown", () => {
+          clearTimeout(longPress);
+          longPress = setTimeout(() => showGroupReactionPeople(messagesById.get(row.dataset.messageId), row, emoji), 420);
+        });
+        ["pointerup", "pointerleave", "pointercancel"].forEach((eventName) => chip.addEventListener(eventName, () => clearTimeout(longPress)));
+        return chip;
+      }));
     }
     async function load() {
       const data = await json(`/api/groups/${group.id}/messages`);
       const ids = new Set(data.messages.map((m) => m.id));
-      rows.forEach((row, id) => { if (!ids.has(id)) { row.remove(); rows.delete(id); seen.delete(id); } });
+      rows.forEach((row, id) => { if (!ids.has(id)) { row.remove(); rows.delete(id); seen.delete(id); messagesById.delete(id); } });
       join.hidden = !data.live;
       data.messages.forEach((m) => {
+        messagesById.set(m.id, m);
         const mine = m.sender_id === data.me;
         let row = rows.get(m.id);
         if (row) { renderGroupReactions(row, m.reactions || [], m.my_reaction); return; }
@@ -331,8 +393,17 @@
       if (open) timer = setTimeout(poll, 3000);
     }
 
-    const submit = async () => { const sticker = input.dataset.sticker; delete input.dataset.sticker; const text = sticker || input.value.trim(); if (text && await send({ body: text }) && !sticker) input.value = ""; };
-    input.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") submit(); };
+    const submit = async () => {
+      const sticker = input.dataset.sticker;
+      delete input.dataset.sticker;
+      const text = sticker || input.value.trim();
+      if (!text || sendingMessage) return;
+      if (await send({ body: text }) && !sticker) input.value = "";
+    };
+    input.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") { e.preventDefault(); submit(); }
+    };
     const vv = window.visualViewport;
     // klaviatura ochilganda input uning ustida qoladi
     const fit = () => { if (!box.isConnected) return vv.removeEventListener("resize", fit); Object.assign(box.style, { height: `${vv.height}px`, top: `${vv.offsetTop}px` }); log.scrollTop = log.scrollHeight; };
@@ -347,7 +418,9 @@
       icon("video", "Video qo‘ng‘iroq", () => videoCall(group)));
     const join = btn("Video qo‘ng‘iroqqa qo‘shilish", () => videoCall(group));
     join.hidden = true;
-    box.append(title, join, log, status, el("div", { className: "group-bar" }, input, icon("send", "Yuborish", submit), icon("image", "Rasm yoki video", () => gallery.click()), icon("camera", "Suratga olish", () => live.click()), mic, gallery, live));
+    const groupBar = el("div", { className: "group-bar" }, input, icon("send", "Yuborish", (event) => { event?.preventDefault?.(); submit(); }), icon("image", "Rasm yoki video", () => gallery.click()), icon("camera", "Suratga olish", () => live.click()), mic, gallery, live);
+    sendButton = groupBar.querySelector('button[aria-label="Yuborish"]');
+    box.append(title, join, log, status, groupBar);
     poll();
   }
 
