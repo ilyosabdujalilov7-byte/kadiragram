@@ -225,6 +225,8 @@
     messages: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5a7.5 7.5 0 0 1-7.8 7.3 8.7 8.7 0 0 1-3.2-.6L4 20l1.4-4a7 7 0 0 1-1.1-3.7A7.5 7.5 0 0 1 12 5a7.5 7.5 0 0 1 8.5 6.5z"/><path d="M7.5 3.5a8.6 8.6 0 0 1 13 4.2"/></svg>`,
     share: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21.5 3.5L10.3 14.7"/><path d="M21.5 3.5l-7 17-4.2-5.8-5.8-4.2 17-7z"/></svg>`,
     bookmark: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h16v13H4z"/><path d="M7 4h13v3.5M8 12h8M8 16h5"/></svg>`,
+    reelBookmark: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.8h12a1.5 1.5 0 0 1 1.5 1.5V21L12 16.2 4.5 21V5.3A1.5 1.5 0 0 1 6 3.8Z"/></svg>`,
+    reelBookmarkFilled: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3.8h12a1.5 1.5 0 0 1 1.5 1.5V21L12 16.2 4.5 21V5.3A1.5 1.5 0 0 1 6 3.8Z"/></svg>`,
     bookmarkFilled: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 7.5h16v13H4z"/><path d="M7 4h13v3.5H7z" opacity=".72"/><path d="M8 12h8M8 16h5" stroke="var(--bg-card)" stroke-width="1.5" stroke-linecap="round"/></svg>`,
     repeat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>`,
     repeatFilled: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="m17 2 4 4-4 4V7H6a2 2 0 0 0-2 2v2H2V9a4 4 0 0 1 4-4h11zM7 22l-4-4 4-4v3h11a2 2 0 0 0 2-2v-2h2v2a4 4 0 0 1-4 4H7z"/></svg>`,
@@ -2448,7 +2450,7 @@
             <span class="reel-repost-count">${Number(r.reposts_count) || 0}</span>
           </button>
           <button type="button" class="reel-action-btn ${r.is_bookmarked ? "bookmarked" : ""}" data-action="reel-bookmark" data-reel-id="${r.id}">
-            <span class="reel-action-icon">${r.is_bookmarked ? ICONS.bookmarkFilled : ICONS.bookmark}</span>
+            <span class="reel-action-icon">${r.is_bookmarked ? ICONS.reelBookmarkFilled : ICONS.reelBookmark}</span>
             <span>Saqlash</span>
           </button>
           ${
@@ -3209,7 +3211,7 @@
                     ? `<video src="${esc(reel.media_url)}" muted playsinline loop preload="metadata" style="--reel-media-scale:${reelScaleValue(reel)}"></video>`
                     : `<img src="${esc(reel.media_url)}" alt="" />`
                 }
-                <span class="reel-tile-badge"><span class="inline-icon">${ICONS.reels}</span>${reel.views_count}</span>
+                <span class="profile-reel-views" aria-label="Ko‘rishlar soni"><span class="inline-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span>${Number(reel.views_count) || 0}</span>
                 <div class="grid-overlay"><span><span class="inline-icon">${ICONS.heartFilled}</span>${reel.likes_count}</span><span><span class="inline-icon">${ICONS.comment}</span>${reel.comments_count}</span></div>
               </div>`
             )
@@ -4817,7 +4819,7 @@
       if (card) {
         const btn = card.querySelector("[data-action='bookmark']");
         btn.classList.toggle("bookmarked", res.is_bookmarked);
-        btn.innerHTML = res.is_bookmarked ? ICONS.bookmarkFilled : ICONS.bookmark;
+        btn.innerHTML = res.is_bookmarked ? ICONS.reelBookmarkFilled : ICONS.reelBookmark;
       }
       if (state.activePostId === postId) {
         const btn = $("#pm-bookmark-btn");
