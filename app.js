@@ -2390,7 +2390,6 @@
         <div class="reel-gradient-bottom"></div>
         <div class="heart-burst" aria-hidden="true">${ICONS.heartFilled}</div>
         ${isVideo ? `<div class="reel-playback-indicator hidden" aria-hidden="true" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.48);color:#fff;opacity:0;transition:opacity .18s ease;pointer-events:none;">${ICONS.pause}</div>` : ""}
-        <div class="reel-top-badge"><span class="inline-icon">${ICONS.reels}</span>${r.views_count}</div>
         <div class="reel-view-count" aria-label="Ko‘rishlar soni"><span class="inline-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="reel-view-count-value">${Number(r.views_count)||0}</span></div>
         <div class="reel-actions">
           ${isVideo ? `<button type="button" class="reel-action-btn" data-action="toggle-reel-sound" aria-label="${state.reelsMuted ? "Ovozni yoqish" : "Ovozni o'chirish"}" title="${state.reelsMuted ? "Ovozni yoqish" : "Ovozni o'chirish"}">${state.reelsMuted ? ICONS.volumeOff : ICONS.volumeOn}</button>` : ""}
