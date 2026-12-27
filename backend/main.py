@@ -2053,6 +2053,35 @@ async def create_comment_reply(comment_id: int, payload: ReelCommentRequest, cur
     return {"reply": {**dict(row), "is_verified": bool(row["is_verified"])}}
 
 
+def _post_views_table(conn) -> None:
+    conn.execute("CREATE TABLE IF NOT EXISTS post_views (user_id INTEGER NOT NULL, post_id INTEGER NOT NULL, PRIMARY KEY (user_id, post_id))")
+
+
+@app.post("/api/posts/{post_id}/view")
+def record_post_view(post_id: int, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    with get_db() as conn:
+        post = conn.execute("SELECT user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if not post:
+            raise HTTPException(status_code=404, detail="Post topilmadi.")
+        _require_user_content_access(conn, post["user_id"], me)
+        _post_views_table(conn)
+        conn.execute("INSERT OR IGNORE INTO post_views (user_id, post_id) VALUES (?, ?)", (me, post_id))
+        count = conn.execute("SELECT COUNT(*) AS n FROM post_views WHERE post_id = ?", (post_id,)).fetchone()["n"]
+    return {"views_count": count}
+
+
+@app.get("/api/post-views")
+def post_view_counts(ids: str = Query(default="", max_length=2000), current_user: dict = Depends(get_current_user)):
+    wanted = [int(x) for x in ids.split(",") if x.isdigit()][:200]
+    views = {}
+    with get_db() as conn:
+        _post_views_table(conn)
+        for post_id in wanted:
+            views[post_id] = conn.execute("SELECT COUNT(*) AS n FROM post_views WHERE post_id = ?", (post_id,)).fetchone()["n"]
+    return {"views": views}
+
+
 @app.post("/api/reels/{reel_id}/view")
 def record_reel_view(reel_id: int, current_user: dict = Depends(get_current_user)):
     me = current_user["id"]
