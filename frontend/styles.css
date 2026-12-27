@@ -7607,3 +7607,7 @@ body #camera-capture-panel.is-live .camera-side-modes {
 #chat-form:has(#chat-message-input:focus) #chat-camera-open,
 .group-bar:has(input:focus) button:not(.kg-sticker-btn):not([aria-label="Yuborish"]) { display:none !important; }
 @media (max-width:768px) { .kg-sticker-btn, .kg-sticker-panel { display:none !important; } }
+
+/* Same typing behaviour on phones: stronger than the mobile layout rules */
+body #chat-form:has(#chat-message-input:focus) > :is(#chat-voice-btn, #chat-media-btn, #chat-camera-open) { display:none !important; }
+.kg-sticker-btn { flex:0 0 auto; }

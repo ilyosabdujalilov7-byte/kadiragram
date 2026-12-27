@@ -6735,22 +6735,30 @@
     panel.style.right = Math.max(8, window.innerWidth - r.right) + "px";
     panel.style.bottom = window.innerHeight - r.top + 8 + "px";
   };
-  const add = (bar, send, pick) => {
-    if (!bar || !send || bar.querySelector(".kg-sticker-btn")) return;
+  // Put the sticker into the input at the cursor; the person sends it themselves.
+  const insert = (input, sticker) => {
+    if (!input) return;
+    input.setRangeText(sticker, input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length, "end");
+    input.focus();
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const add = (bar, send, input) => {
+    if (!bar || !send || !input || bar.querySelector(".kg-sticker-btn")) return;
     const b = document.createElement("button");
-    b.type = "button"; b.className = "kg-sticker-btn " + send.className.replace("chat-send-btn", "");
+    b.type = "button"; b.className = "kg-sticker-btn " + (send.classList.contains("group-icon") ? "group-icon" : "chat-tool-btn");
     b.title = "Stikerlar"; b.ariaLabel = "Stikerlar";
     b.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a4 4 0 0 0-4 4v10a4 4 0 0 0 4 4h10a4 4 0 0 0 4-4v-7z"/><path d="M14 3v4a3 3 0 0 0 3 3h4M8 14s1.5 2 4 2 4-2 4-2"/></svg>';
-    b.onclick = () => open(b, pick);
+    b.onclick = () => open(b, (s) => insert(input, s));
     keepFocus(b); keepFocus(send);
-    bar.insertBefore(b, send);
+    send.parentNode.insertBefore(b, send);
   };
   const scan = () => {
-    const form = document.querySelector("#chat-form");
-    add(form, document.querySelector("#chat-send-btn"), (s) => { form.dataset.sticker = s; form.requestSubmit(); });
+    add(document.querySelector("#chat-form"), document.querySelector("#chat-send-btn"), document.querySelector("#chat-message-input"));
     document.querySelectorAll(".group-bar").forEach((bar) => {
-      const input = bar.querySelector("input:not([type=file])"), send = bar.querySelector('button[aria-label="Yuborish"]');
-      add(bar, send, (s) => { input.dataset.sticker = s; send.click(); });
+      add(bar, bar.querySelector('button[aria-label="Yuborish"]'), bar.querySelector("input:not([type=file])"));
+    });
+    document.querySelectorAll("form[data-comment-form], .reel-comment-form").forEach((form) => {
+      add(form, form.querySelector('[type="submit"], button:not([type])'), form.querySelector('input[type="text"], input:not([type]), textarea'));
     });
     // messages that are a single sticker are shown large
     document.querySelectorAll("#chat-messages *, .group-log *").forEach((n) => {
