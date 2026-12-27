@@ -102,6 +102,8 @@ def _get_pool():
             DATABASE_URL,
             min_size=1,
             max_size=8,
+            timeout=8,
+            reconnect_timeout=60,
             open=True,
             check=ConnectionPool.check_connection,
             kwargs={"row_factory": _row_factory, "prepare_threshold": None},
