@@ -169,7 +169,30 @@ def get_user_from_token_str(token: Optional[str]) -> Optional[dict]:
         user_id = int(payload["sub"])
     except (ValueError, TypeError):
         return None
-    return _fetch_user_by_id(user_id)
+
+    # A short managed-Postgres DNS interruption can leave every pooled
+    # connection unavailable. Retry pool checkout briefly instead of letting
+    # an upload sit behind the default 30-second PoolTimeout.
+    for attempt in range(2):
+        try:
+            return _fetch_user_by_id(user_id)
+        except Exception as exc:
+            try:
+                from psycopg import OperationalError, InterfaceError
+                from psycopg_pool import PoolTimeout
+                transient = isinstance(exc, (OperationalError, InterfaceError, PoolTimeout, TimeoutError))
+            except ImportError:
+                transient = isinstance(exc, TimeoutError)
+            if not transient:
+                raise
+            if attempt == 0:
+                time.sleep(0.5)
+                continue
+            raise HTTPException(
+                status_code=503,
+                detail="Server bazasi vaqtincha ulanmayapti. Bir necha soniyadan keyin qayta urinib ko'ring.",
+            ) from exc
+    return None
 
 
 def get_current_user(authorization: Optional[str] = Header(default=None)) -> dict:
