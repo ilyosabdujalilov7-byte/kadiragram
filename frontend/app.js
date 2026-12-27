@@ -6476,6 +6476,36 @@
           fd.append("media_scale", String(state.reelMediaScale));
           endpoint = "/api/reels";
         }
+        const createModal = $("#create-modal");
+        const dropzone = $("#dropzone");
+        let uploadStatus = $("#create-upload-status");
+        if (!uploadStatus && dropzone) {
+          uploadStatus = document.createElement("div");
+          uploadStatus.id = "create-upload-status";
+          uploadStatus.className = "create-upload-status hidden";
+          uploadStatus.innerHTML = '<span class="create-upload-spinner" aria-hidden="true"></span><strong>Reels yuklanmoqda...</strong><small>Video rasmi ko‘rinib turadi. Iltimos, kuting.</small>';
+          dropzone.appendChild(uploadStatus);
+        }
+        const isReelUpload = placedMode === "reel";
+        if (uploadStatus) {
+          uploadStatus.classList.remove("hidden");
+          uploadStatus.querySelector("strong").textContent = isReelUpload ? "Reels yuklanmoqda..." : placedMode === "post" ? "Post yuklanmoqda..." : "Hikoya yuklanmoqda...";
+          uploadStatus.querySelector("small").textContent = "Yuklanish tugaguncha shu oynani yopmang.";
+        }
+        createModal?.classList.add("is-uploading");
+        btn.textContent = "Yuklanmoqda...";
+        $("#create-caption").disabled = true;
+        $("#create-location").disabled = true;
+        $("#create-audio").disabled = true;
+        $("#create-file-input").disabled = true;
+        showToast("Yuklanmoqda… ilovani yopmang.", "info");
+        await api(endpoint, { method: "POST", body: fd });
+        if (uploadStatus) uploadStatus.classList.add("hidden");
+        createModal?.classList.remove("is-uploading");
+        $("#create-caption").disabled = false;
+        $("#create-location").disabled = false;
+        $("#create-audio").disabled = false;
+        $("#create-file-input").disabled = false;
         clearSelectedFile();
         $("#create-caption").value = "";
         $("#story-text-input").value = "";
@@ -6483,8 +6513,6 @@
         $("#create-location").value = "";
         $("#create-audio").value = "";
         closeModal("create-modal");
-        showToast("Yuklanmoqda… ilovani yopmang.", "info");
-        await api(endpoint, { method: "POST", body: fd });
         showToast("Joylandi ✅", "info");
         if (placedMode === "reel") {
           navigate("reels");
@@ -6495,6 +6523,12 @@
           navigate("home");
         }
       } catch (err) {
+        $("#create-upload-status")?.classList.add("hidden");
+        $("#create-modal")?.classList.remove("is-uploading");
+        $("#create-caption").disabled = false;
+        $("#create-location").disabled = false;
+        $("#create-audio").disabled = false;
+        $("#create-file-input").disabled = false;
         errBox.textContent = err.message;
         errBox.classList.remove("hidden");
         showToast("Yuklanmadi: " + err.message, "alert");
