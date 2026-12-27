@@ -419,8 +419,9 @@
       icon("video", "Video qo‘ng‘iroq", () => videoCall(group)));
     const join = btn("Video qo‘ng‘iroqqa qo‘shilish", () => videoCall(group));
     join.hidden = true;
-    const groupBar = el("div", { className: "group-bar" }, input, icon("send", "Yuborish", (event) => { event?.preventDefault?.(); submit(); }), icon("image", "Rasm yoki video", () => gallery.click()), icon("camera", "Suratga olish", () => live.click()), mic, gallery, live);
-    sendButton = groupBar.querySelector('button[aria-label="Yuborish"]');
+    const sendControl = icon("send", "Yuborish", (event) => { event?.preventDefault?.(); submit(); });
+    sendButton = sendControl;
+    const groupBar = el("div", { className: "group-bar" }, input, sendControl, icon("image", "Rasm yoki video", () => gallery.click()), icon("camera", "Suratga olish", () => live.click()), mic, gallery, live);
     box.append(title, join, log, status, groupBar);
     poll();
   }
