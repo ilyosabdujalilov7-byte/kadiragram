@@ -5,3 +5,4 @@ pillow>=10.0.0
 python-dotenv>=1.0.0
 pydantic[email]
 psycopg[binary,pool]>=3.2
+imageio-ffmpeg>=0.5.1
