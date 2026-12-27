@@ -312,7 +312,9 @@ def _backup_media(path: str, data: bytes) -> None:
     """Persist uploads, retrying short managed-Postgres connection interruptions."""
     # Render Postgres can briefly refuse connections during maintenance/recovery.
     # Keep the upload request alive long enough for the pool's reconnect cycle.
-    delays = (1, 2, 4, 8, 12, 20, 30, 45, 60)
+    # Stay within the web service's normal request window while covering
+    # the Postgres pool's 60-second reconnect cycle.
+    delays = (1, 2, 4, 8, 12, 20, 30)
     for attempt in range(len(delays) + 1):
         try:
             with get_db() as conn:
