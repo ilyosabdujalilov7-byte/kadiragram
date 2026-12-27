@@ -6103,14 +6103,16 @@
     $("#chat-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const input = $("#chat-message-input");
-      const body = input.value.trim();
+      const sticker = e.currentTarget.dataset.sticker;
+      delete e.currentTarget.dataset.sticker;
+      const body = sticker || input.value.trim();
       const recipientId = state.activeChatUserId;
       if (!body || !recipientId) return;
       const button = $("#chat-send-btn");
       button.disabled = true;
       try {
         const result = await api(`/api/messages/${recipientId}`, { method: "POST", body: { body } });
-        input.value = "";
+        if (!sticker) input.value = "";
         appendChatMessage(result.message);
         loadChatConversations();
       } catch (err) {
@@ -6709,4 +6711,58 @@
   const style = document.createElement("style");
   style.textContent = "#reels-feed, #reels-feed video { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }";
   document.head.appendChild(style);
+})();
+
+// Desktop chat and group chat: sticker button next to Send.
+(() => {
+  const STICKERS = "😀 😂 🤣 😊 😍 🥰 😘 😎 🤩 🥳 😜 🤔 😴 🥺 😢 😭 😡 🤯 😱 🤗 👍 👎 👏 🙏 🤝 💪 👌 ✌️ 👋 🔥 ❤️ 💔 💯 ✨ 🎉 🎂 🌹 🐱 🐶 🐻 🐼 🦋 🚀 ⚽ 🍕 ☕".split(" ");
+  let panel = null;
+  const close = () => { panel?.remove(); panel = null; };
+  const keepFocus = (el) => el.addEventListener("mousedown", (e) => e.preventDefault());
+  const open = (anchor, pick) => {
+    if (panel) return close();
+    panel = document.createElement("div");
+    panel.className = "kg-sticker-panel";
+    STICKERS.forEach((s) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = s;
+      b.onclick = () => { close(); pick(s); };
+      panel.appendChild(b);
+    });
+    keepFocus(panel);
+    document.body.appendChild(panel);
+    const r = anchor.getBoundingClientRect();
+    panel.style.right = Math.max(8, window.innerWidth - r.right) + "px";
+    panel.style.bottom = window.innerHeight - r.top + 8 + "px";
+  };
+  const add = (bar, send, pick) => {
+    if (!bar || !send || bar.querySelector(".kg-sticker-btn")) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "kg-sticker-btn " + send.className.replace("chat-send-btn", "");
+    b.title = "Stikerlar"; b.ariaLabel = "Stikerlar";
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a4 4 0 0 0-4 4v10a4 4 0 0 0 4 4h10a4 4 0 0 0 4-4v-7z"/><path d="M14 3v4a3 3 0 0 0 3 3h4M8 14s1.5 2 4 2 4-2 4-2"/></svg>';
+    b.onclick = () => open(b, pick);
+    keepFocus(b); keepFocus(send);
+    bar.insertBefore(b, send);
+  };
+  const scan = () => {
+    const form = document.querySelector("#chat-form");
+    add(form, document.querySelector("#chat-send-btn"), (s) => { form.dataset.sticker = s; form.requestSubmit(); });
+    document.querySelectorAll(".group-bar").forEach((bar) => {
+      const input = bar.querySelector("input:not([type=file])"), send = bar.querySelector('button[aria-label="Yuborish"]');
+      add(bar, send, (s) => { input.dataset.sticker = s; send.click(); });
+    });
+    // messages that are a single sticker are shown large
+    document.querySelectorAll("#chat-messages *, .group-log *").forEach((n) => {
+      if (!n.children.length && STICKERS.includes(n.textContent.trim())) n.classList.add("kg-big-sticker");
+    });
+  };
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; scan(); });
+  }).observe(document.body, { childList: true, subtree: true });
+  scan();
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest?.(".kg-sticker-panel, .kg-sticker-btn")) close(); });
 })();

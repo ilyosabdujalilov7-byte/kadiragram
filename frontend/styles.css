@@ -7595,3 +7595,15 @@ body #camera-capture-panel.is-live .camera-side-modes {
   left:auto !important; right:14px !important; bottom:auto !important;
   top:calc(env(safe-area-inset-top, 0px) + 72px) !important;
 }
+
+/* Stickers */
+.kg-sticker-panel { position:fixed; z-index:2147483000; display:grid; grid-template-columns:repeat(6,44px); gap:4px; max-height:280px; overflow-y:auto; padding:10px; border-radius:16px; background:#1c1c22; box-shadow:0 8px 30px rgba(0,0,0,.45); }
+.kg-sticker-panel button { width:44px; height:44px; border:0; border-radius:10px; background:transparent; font-size:28px; cursor:pointer; }
+.kg-sticker-panel button:hover { background:rgba(255,255,255,.12); }
+.kg-big-sticker { font-size:56px !important; line-height:1.15 !important; }
+/* While typing keep only Send and Stickers */
+#chat-form:has(#chat-message-input:focus) #chat-voice-btn,
+#chat-form:has(#chat-message-input:focus) #chat-media-btn,
+#chat-form:has(#chat-message-input:focus) #chat-camera-open,
+.group-bar:has(input:focus) button:not(.kg-sticker-btn):not([aria-label="Yuborish"]) { display:none !important; }
+@media (max-width:768px) { .kg-sticker-btn, .kg-sticker-panel { display:none !important; } }

@@ -331,7 +331,7 @@
       if (open) timer = setTimeout(poll, 3000);
     }
 
-    const submit = async () => { const text = input.value.trim(); if (text && await send({ body: text })) input.value = ""; };
+    const submit = async () => { const sticker = input.dataset.sticker; delete input.dataset.sticker; const text = sticker || input.value.trim(); if (text && await send({ body: text }) && !sticker) input.value = ""; };
     input.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") submit(); };
     const vv = window.visualViewport;
     // klaviatura ochilganda input uning ustida qoladi
