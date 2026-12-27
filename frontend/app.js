@@ -601,7 +601,8 @@
       const xhr = new XMLHttpRequest();
       xhr.open("POST", backendUrl(path), true);
       if (state.token) xhr.setRequestHeader("Authorization", "Bearer " + state.token);
-      xhr.timeout = 600000;
+      // Leave enough time for a 10-minute video plus server-side normalization.
+      xhr.timeout = 1200000;
       xhr.upload.addEventListener("progress", (event) => {
         if (event.lengthComputable && typeof onProgress === "function") onProgress(Math.min(100, Math.round(event.loaded / event.total * 100)));
       });
@@ -6578,16 +6579,19 @@
         return;
       }
       const btn = $("#create-submit-btn");
+      const fileToUpload = state.createFile;
+      const previewUrl = state.createPreviewUrl;
+      const placedMode = state.createMode;
       btn.disabled = true;
-      btn.dataset.noTranslate = "true"; btn.textContent = uploadText("uploading");
+      btn.dataset.noTranslate = "true";
+      btn.textContent = uploadText("uploading");
       try {
         stopCameraStream();
         const fd = new FormData();
-        fd.append("file", state.createFile);
-        fd.append("caption", state.createMode === "story" ? encodeStoryCaption($("#create-caption").value.trim()) : $("#create-caption").value);
+        fd.append("file", fileToUpload, fileToUpload.name || "kadiragram-upload.mp4");
+        fd.append("caption", placedMode === "story" ? encodeStoryCaption($("#create-caption").value.trim()) : $("#create-caption").value);
         fd.append("filter_name", state.createFilter);
-        if (state.createMode === "story") fd.append("close_friends_only", String($("#story-close-friends-only")?.checked || false));
-        const placedMode = state.createMode;
+        if (placedMode === "story") fd.append("close_friends_only", String($("#story-close-friends-only")?.checked || false));
         let endpoint = "/api/stories";
         if (placedMode === "post") {
           fd.append("location", $("#create-location").value);
@@ -6597,44 +6601,101 @@
           fd.append("media_scale", String(state.reelMediaScale));
           endpoint = "/api/reels";
         }
-        clearSelectedFile();
+
+        // Keep the selected media and the composer open until the server confirms
+        // the save. A failed request can then be retried without selecting again.
+        let status = $("#create-upload-status");
+        if (!status) {
+          status = document.createElement("div");
+          status.id = "create-upload-status";
+          status.className = "create-upload-status hidden";
+          $("#dropzone").append(status);
+        }
+        const thumbnailPromise = (async () => {
+          if (fileToUpload.type.startsWith("image/")) return previewUrl || "";
+          const video = document.createElement("video");
+          video.muted = true;
+          video.playsInline = true;
+          video.preload = "auto";
+          video.src = previewUrl || URL.createObjectURL(fileToUpload);
+          return await new Promise((resolve) => {
+            let finished = false;
+            const finish = (value) => {
+              if (finished) return;
+              finished = true;
+              clearTimeout(fallbackTimer);
+              video.removeAttribute("src");
+              video.load();
+              resolve(value || "");
+            };
+            const fallbackTimer = setTimeout(() => finish(""), 2500);
+            video.addEventListener("loadeddata", () => {
+              try {
+                const canvas = document.createElement("canvas");
+                canvas.width = 320;
+                canvas.height = Math.max(1, Math.round(320 * (video.videoHeight / video.videoWidth || 9 / 16)));
+                canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+                finish(canvas.toDataURL("image/jpeg", 0.78));
+              } catch (_) { finish(""); }
+            }, { once: true });
+            video.addEventListener("error", () => finish(""), { once: true });
+            video.load();
+          });
+        })();
+        const thumbnail = await thumbnailPromise;
+        status.innerHTML = `
+          <img class="create-upload-thumb" src="${esc(thumbnail)}" alt="Video preview" ${thumbnail ? "" : "hidden"} />
+          <div class="create-upload-copy">
+            <strong>${placedMode === "reel" ? "Reels yuklanmoqda..." : placedMode === "post" ? "Post yuklanmoqda..." : "Hikoya yuklanmoqda..."}</strong>
+            <small id="create-upload-label">Serverga yuborishga tayyorlanmoqda...</small>
+            <div class="create-upload-progress-track"><span id="create-upload-progress-fill" class="create-upload-progress-fill"></span></div>
+            <small class="create-upload-keep-open">Yuklanish tugaguncha oynani yopmang.</small>
+          </div>`;
+        status.classList.remove("hidden");
+        $("#create-modal").classList.add("is-uploading");
+        $("#create-caption").disabled = true;
+        $("#create-location").disabled = true;
+        $("#create-audio").disabled = true;
+        $("#create-file-input").disabled = true;
+        const show = (percent) => {
+          const label = $("#create-upload-label");
+          const fill = $("#create-upload-progress-fill");
+          if (fill) fill.style.width = percent + "%";
+          if (label) label.textContent = percent < 100 ? uploadText("sending", percent) : uploadText("processing");
+        };
+        show(0);
+        await apiUpload(endpoint, fd, show);
+
+        status.classList.add("hidden");
+        $("#create-modal").classList.remove("is-uploading");
+        $("#create-caption").disabled = false;
+        $("#create-location").disabled = false;
+        $("#create-audio").disabled = false;
+        $("#create-file-input").disabled = false;
         $("#create-caption").value = "";
         $("#story-text-input").value = "";
         updateStoryTextPreview();
         $("#create-location").value = "";
         $("#create-audio").value = "";
+        clearSelectedFile();
         closeModal("create-modal");
-        if (placedMode !== "story" && state.user?.username) navigate("profile", state.user.username);
-        // progress bar above the profile tabs
-        let box = $("#kg-upload");
-        if (!box) {
-          box = document.createElement("div");
-          box.id = "kg-upload";
-          box.innerHTML = "<span></span><progress max='100'></progress>";
-          $("#profile-tabs")?.before(box);
-        }
-        const show = (percent) => {
-          box.querySelector("progress").value = percent;
-          box.querySelector("span").textContent = percent < 100 ? uploadText("sending", percent) : uploadText("processing");
-        };
-        box.hidden = false;
-        show(0);
-        await apiUpload(endpoint, fd, show);
-        box.hidden = true;
         showToast("Joylandi ✅", "info");
-        if (state.currentView === "profile") loadProfile(state.activeProfileUsername);
-        else if (state.currentView === "home") { loadStories(); loadFeed(); }
+        if (placedMode === "story") {
+          loadStories();
+        } else if (state.user?.username) {
+          navigate("profile", state.user.username);
+          loadProfile(state.user.username);
+        }
       } catch (err) {
         $("#create-upload-status")?.classList.add("hidden");
         $("#create-modal")?.classList.remove("is-uploading");
         $("#create-caption").disabled = false;
         $("#create-location").disabled = false;
         $("#create-audio").disabled = false;
-        if ($("#kg-upload")) $("#kg-upload").hidden = true;
         $("#create-file-input").disabled = false;
         errBox.textContent = err.message;
         errBox.classList.remove("hidden");
-        showToast("Yuklanmadi: " + err.message, "alert");
+        showToast("Yuklanmadi: " + err.message + " — videoni qayta tanlamasdan yana urinib ko'rishingiz mumkin.", "alert");
       } finally {
         btn.disabled = false;
         setCreateMode(state.createMode);
