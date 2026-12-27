@@ -376,6 +376,7 @@
         if (m.body) bubble.append(user("div", m.body));
         if (m.mime) media(m, bubble);
         row = el("div", { className: `chat-message-row group-message-row ${mine ? "mine" : "theirs"}` }, bubble);
+        row.dataset.messageId = String(m.id);
         bubble.addEventListener("pointerdown", (e) => {
           if (e.target.closest("button,video,audio")) return;
           clearTimeout(holdTimer);
