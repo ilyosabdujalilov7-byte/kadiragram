@@ -4934,6 +4934,13 @@
     // page handlers can swallow the click. Controls with these attributes are
     // owned by this dispatcher; ordinary buttons keep their direct handlers.
     window.addEventListener("click", async (e) => {
+      const earlyPath = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
+      if (state.profileReelLongPressHandled && earlyPath.some((node) => node instanceof Element && node.closest?.("#profile-grid .grid-tile"))) {
+        state.profileReelLongPressHandled = false;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
       // Capture delegated actions before document-level listeners can steal or redirect them.
       // Always dispatch from the nearest real control in the event path.
       const eventPath = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
