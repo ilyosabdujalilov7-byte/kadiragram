@@ -346,13 +346,13 @@ def _save_uploaded_video(file: UploadFile, subdir: str) -> str:
             command = [
                 imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-i", str(input_path),
                 "-map", "0:v:0", "-map", "0:a?", "-vf",
-                "scale=w='min(1080,iw)':h=-2:force_original_aspect_ratio=decrease",
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
+                "scale=w='min(720,iw)':h=-2:force_original_aspect_ratio=decrease",
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
                 "-pix_fmt", "yuv420p", "-profile:v", "high",
                 "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
                 "-movflags", "+faststart", "-threads", "2", str(output_path),
             ]
-            result = subprocess.run(command, capture_output=True, text=True, timeout=240)
+            result = subprocess.run(command, capture_output=True, text=True, timeout=180)
             if result.returncode != 0 or not output_path.is_file() or output_path.stat().st_size < 1024:
                 raise HTTPException(
                     status_code=422,
