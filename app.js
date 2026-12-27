@@ -36,6 +36,8 @@
       '.message-body,.message-content,.message-bubble,.chat-bubble,.chat-message,' +
       '.profile-bio,.reel-caption,.story-caption,.username,.user-name,.display-name,' +
       '.user-handle,.hashtag-link,.activity-user-content,[data-user-content],[data-no-translate],' +
+      '.caption-author,.follow-request-user,.post-location,.post-username,.profile-bio-name,.profile-bio-text,.profile-username,' +
+      '.reel-author-name,.reel-comment-body,.story-name,.user-row-sub,.user-row-username,#chat-user-name,' +
       '.logo,.logo-box,.brand-bottom,.foot-note,.mobile-brand-title,.sidebar-brand,.sidebar-brand-text,.desktop-brand-logo,.chat-mobile-header strong,#chat-messages'
     ));
   }
@@ -269,7 +271,10 @@
 
   const state = {
     token: localStorage.getItem("pixgram_token") || "",
-    user: null,
+    user: (() => {
+      try { return JSON.parse(localStorage.getItem("pixgram_user") || "null"); }
+      catch (_) { return null; }
+    })(),
     theme: localStorage.getItem("pixgram_theme_choice") === "1" ? (localStorage.getItem("pixgram_theme") || "dark") : "dark",
     authPhone: "",
     authEmail: "",
@@ -583,30 +588,80 @@
   }
 
   function showApp() {
-    $("#auth-view")?.classList.add("hidden");
-    $("#app-view")?.classList.remove("hidden");
-    syncMyAvatars();
-    updateNotifBadge();
-    updateMessagesBadge();
-    loadChatConversations();
-    connectWs();
+    // Reveal the authenticated shell first. A failure in any secondary widget
+    // must never leave the user stuck on the login form.
+    const authView = $("#auth-view");
+    const appView = $("#app-view");
+    authView?.classList.add("hidden");
+    appView?.classList.remove("hidden");
+    try { syncMyAvatars(); } catch (error) { console.error("[Kadiragram] Avatar sync failed:", error); }
+    try { updateNotifBadge(); } catch (error) { console.error("[Kadiragram] Notification badge failed:", error); }
+    try { updateMessagesBadge(); } catch (error) { console.error("[Kadiragram] Message badge failed:", error); }
+    try { loadChatConversations(); } catch (error) { console.error("[Kadiragram] Chat list failed:", error); }
+    try { connectWs(); } catch (error) { console.error("[Kadiragram] WebSocket startup failed:", error); }
     const params = new URLSearchParams(location.search);
     const sharedProfile = params.get("profile");
     const sharedPostId = Number(params.get("post"));
     const sharedReelId = Number(params.get("reel"));
-    if (sharedReelId) navigate("reels", sharedReelId);
-    else navigate(sharedProfile ? "profile" : "home", sharedProfile);
-    if (sharedPostId) setTimeout(() => openPostModal(sharedPostId), 300);
+    try {
+      if (sharedReelId) navigate("reels", sharedReelId);
+      else navigate(sharedProfile ? "profile" : "home", sharedProfile);
+    } catch (error) {
+      console.error("[Kadiragram] Initial page navigation failed:", error);
+      // Always provide a usable home screen even if a page-specific loader fails.
+      $$(".page-view").forEach((el) => el.classList.add("hidden"));
+      $("#view-home")?.classList.remove("hidden");
+      $("#app-view")?.classList.remove("hidden");
+    }
+    if (sharedPostId) setTimeout(() => { try { openPostModal(sharedPostId); } catch (error) { console.error(error); } }, 300);
   }
 
-  // Complete password login/registration in the running app without a page reload.
+  // Login credentials were already verified by POST /api/auth/login.
+  // Open the account immediately; /api/auth/me refreshes profile data in the background
+  // and a temporary network/API failure must never throw the user back to the login screen.
   window.addEventListener("kadiragram:login", (event) => {
     const data = event.detail || {};
-    if (!data.token || !data.user) return;
+    const finish = (result) => {
+      try { data.onResult?.(result); } catch (_) {}
+    };
+    if (!data.token || !data.user) {
+      finish({ ok: false, message: "Serverdan kirish ma'lumotlari to'liq kelmadi." });
+      return;
+    }
     state.token = data.token;
     state.user = data.user;
-    localStorage.setItem("pixgram_token", data.token);
-    showApp();
+    try {
+      localStorage.setItem("pixgram_token", data.token);
+      localStorage.setItem("pixgram_user", JSON.stringify(data.user));
+    } catch (error) {
+      console.warn("[Kadiragram] Session storage unavailable:", error);
+    }
+    try {
+      showApp();
+      // Guarantee the authenticated shell is visible even if a page module
+      // throws while initializing its first view.
+      $("#auth-view")?.classList.add("hidden");
+      $("#app-view")?.classList.remove("hidden");
+      if ($("#view-home")) $("#view-home").classList.remove("hidden");
+      finish({ ok: true });
+    } catch (error) {
+      console.error("[Kadiragram] Could not initialize home after login:", error);
+      $("#auth-view")?.classList.add("hidden");
+      $("#app-view")?.classList.remove("hidden");
+      $("#view-home")?.classList.remove("hidden");
+      finish({ ok: true });
+    }
+    api("/api/auth/me").then((session) => {
+      if (session?.user?.id) {
+        state.user = session.user;
+        state.unreadNotifs = session.unread_notifications || 0;
+        state.onlineIds = new Set((session.online_user_ids || []).map(Number));
+        try { localStorage.setItem("pixgram_user", JSON.stringify(session.user)); } catch (_) {}
+        syncMyAvatars();
+      }
+    }).catch((error) => {
+      console.warn("[Kadiragram] Background session refresh failed; keeping signed-in session:", error);
+    });
   });
 
   function syncMyAvatars() {
@@ -711,7 +766,7 @@
           <button type="button" class="follow-request-row settings-nav-btn" data-action="open-activity-content" data-content-kind="${isReel ? "reel" : "post"}" data-content-id="${Number(item.content_id)}">
             <img class="avatar sm" src="${media}" alt="" />
             <span class="follow-request-user">
-              <strong>@${esc(item.owner_username || "")}</strong>
+              <strong data-user-content>@${esc(item.owner_username || "")}</strong>
               <small${isLikes ? "" : ' class="activity-user-content"'}>${esc(detail)}</small>
               <small>${esc(timeAgo(item.activity_at))}</small>
             </span>
@@ -755,7 +810,7 @@
         ? accounts.map((account) => `
             <div class="linked-account-row">
               <span class="linked-account-info">
-                <strong>@${esc(account.username)}${verifiedHtml(account.is_verified)}</strong>
+                <strong data-user-content>@${esc(account.username)}${verifiedHtml(account.is_verified)}</strong>
                 <small>${esc(account.email)}</small>
               </span>
               <span class="linked-account-actions">
@@ -849,6 +904,7 @@
     updateNotifBadge();
     updateMessagesBadge();
     localStorage.removeItem("pixgram_token");
+      localStorage.removeItem("pixgram_user");
     closeAllDrawers();
     $$(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
     closeStoryViewer();
@@ -1749,6 +1805,39 @@
       .join("");
   }
 
+
+  window.kgChooseCloseFriends = async function () {
+    const data = await api("/api/close-friends");
+    const selected = new Set((data.selected_ids || []).map(Number));
+    const overlay = document.createElement("div");
+    overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);display:grid;place-items:center;padding:16px";
+    const panel = document.createElement("div");
+    panel.style.cssText = "width:min(420px,100%);max-height:80vh;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:18px;padding:18px";
+    const title = document.createElement("h3"); title.textContent = "Yaqin do‘stlar"; panel.append(title);
+    (data.users || []).forEach(user => {
+      const label = document.createElement("label");
+      label.style.cssText = "display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--border)";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "kg-close-friends-checkbox"; cb.value = user.id; cb.checked = selected.has(Number(user.id));
+      const img = document.createElement("img"); img.src = avatarUrl(user); img.style.cssText = "width:34px;height:34px;border-radius:50%;object-fit:cover";
+      const name = document.createElement("span"); name.textContent = "@" + user.username;
+      label.append(cb, img, name); panel.append(label);
+    });
+    if (!(data.users || []).length) { const empty = document.createElement("p"); empty.textContent = "Ro‘yxatga qo‘shish uchun avval o‘zaro obuna bo‘ling."; panel.append(empty); }
+    const actions = document.createElement("div"); actions.style.cssText = "display:flex;gap:8px;justify-content:flex-end;margin-top:16px";
+    const cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = "Bekor qilish";
+    const save = document.createElement("button"); save.type = "button"; save.textContent = "Saqlash"; save.className = "btn btn-primary";
+    cancel.onclick = () => overlay.remove();
+    save.onclick = async () => {
+      save.disabled = true;
+      try {
+        const user_ids = Array.from(panel.querySelectorAll("input[type=checkbox]:checked")).map(cb => Number(cb.value));
+        await api("/api/close-friends", { method: "PUT", body: JSON.stringify({ user_ids }) });
+        overlay.remove(); showToast("Yaqin do‘stlar ro‘yxati saqlandi.", "check");
+      } catch (err) { showToast(err.message, "alert"); save.disabled = false; }
+    };
+    actions.append(cancel, save); panel.append(actions); overlay.append(panel); document.body.append(overlay);
+  };
+
   async function loadStories() {
     try {
       const data = await api("/api/stories");
@@ -2423,10 +2512,10 @@
           <img class="avatar md" src="${esc(avatarUrl(user))}" alt="" />
           <span class="chat-conversation-info">
             <span class="chat-conversation-heading">
-              <strong>${esc(user.username || "user")}${verifiedHtml(user.is_verified)}</strong>
+              <strong data-user-content>${esc(user.username || "user")}${verifiedHtml(user.is_verified)}</strong>
               <time>${timeAgo(conversation.last_message_at)}</time>
             </span>
-            <span class="chat-conversation-preview">${esc(String(conversation.last_message || "").startsWith("__KADIRAGRAM_REEL__:") ? "🎬 Reels yuborildi" : (conversation.last_message || ""))}</span>
+            <span class="chat-conversation-preview">${esc(String(conversation.last_message || "").startsWith("__KADIRAGRAM_REEL__:") ? "🎬 Reels yuborildi" : String(conversation.last_message || "").startsWith("__KADIRAGRAM_MENTION__:") ? "📌 Sizni media ichida belgiladi" : (conversation.last_message || ""))}</span>
           </span>
           ${conversation.unread_count ? `<span class="chat-unread-pill">${conversation.unread_count}</span>` : ""}
         </button>
@@ -2455,7 +2544,7 @@
         ? users.map((user) => `
             <button type="button" class="chat-person-item" data-action="open-chat-user" data-user-id="${user.id}">
               <img class="avatar md" src="${esc(avatarUrl(user))}" alt="" />
-              <span><strong>${esc(user.username)}${verifiedHtml(user.is_verified)}</strong><small>${esc(user.full_name)}</small></span>
+              <span><strong data-user-content>${esc(user.username)}${verifiedHtml(user.is_verified)}</strong><small>${esc(user.full_name)}</small></span>
               <span class="chat-person-message">Xabar</span>
             </button>
           `).join("")
@@ -2490,6 +2579,8 @@
       $("#chat-user-avatar").src = avatarUrl(data.user);
       $("#chat-user-avatar").alt = data.user.username;
       $("#chat-user-name").textContent = data.user.username;
+      $("#chat-user-name").dataset.openProfile = data.user.username;
+      $("#chat-user-name").setAttribute("aria-label", `@${data.user.username} profilini ochish`);
       $("#chat-user-status").textContent = data.user.is_online ? "Onlayn" : data.user.full_name;
       const messages = data.messages || [];
       $("#chat-messages").innerHTML = messages.length
@@ -2506,6 +2597,20 @@
   }
 
   function renderChatMessageBody(body, isRead = true, mine = false) {
+    const mentionMatch = String(body || "").match(/^__KADIRAGRAM_MENTION__:(.+)$/s);
+    if (mentionMatch) {
+      let mention = {};
+      try { mention = JSON.parse(mentionMatch[1]); } catch (_) {}
+      const mediaUrl = String(mention.media_url || "");
+      const safeMedia = mediaUrl.startsWith("/") || /^https:\/\//i.test(mediaUrl) ? mediaUrl : "";
+      const isVideo = mention.kind === "reel" || /\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(mediaUrl);
+      const media = safeMedia
+        ? (isVideo
+          ? `<video class="chat-reel-preview-media" src="${esc(safeMedia)}" controls playsinline preload="metadata"></video>`
+          : `<img class="chat-reel-preview-media" src="${esc(safeMedia)}" alt="Belgilangan media" loading="lazy" />`)
+        : "";
+      return `<div class="chat-reel-preview chat-mention-preview"><strong>@${esc(mention.username || "foydalanuvchi")} sizni belgiladi</strong>${media}<span>${esc(mention.text || "")}</span><small>${esc(mention.kind === "reel" ? "Reels" : mention.kind === "story" ? "Hikoya" : "Post")}</small></div>`;
+    }
     const callMatch = String(body || "").match(/^__KADIRAGRAM_CALL__:(.+)$/);
     if (callMatch) {
       let event = {};
@@ -2558,15 +2663,53 @@
 
   async function sendChatMedia(file) {
     const recipientId = state.activeChatUserId;
-    if (!recipientId || !file) return;
+    if (!recipientId || !file) return false;
     const form = new FormData();
     form.append("file", file, file.name || (file.type.startsWith("audio/") ? "voice-message.webm" : "chat-media"));
+
+    // Show the selected media immediately inside the conversation while it uploads.
+    const list = $("#chat-messages");
+    const pendingRow = document.createElement("div");
+    pendingRow.className = "chat-message-row mine chat-upload-pending";
+    const bubble = document.createElement("div");
+    bubble.className = "chat-message-bubble chat-upload-bubble";
+    let previewUrl = null;
+    if (file.type.startsWith("image/") || file.type.startsWith("video/")) {
+      previewUrl = URL.createObjectURL(file);
+      const preview = document.createElement(file.type.startsWith("video/") ? "video" : "img");
+      preview.className = "chat-upload-preview-media";
+      preview.src = previewUrl;
+      if (preview instanceof HTMLVideoElement) {
+        preview.muted = true;
+        preview.playsInline = true;
+        preview.preload = "metadata";
+      }
+      const overlay = document.createElement("span");
+      overlay.className = "chat-upload-overlay";
+      overlay.innerHTML = '<span class="chat-upload-spinner" aria-hidden="true"></span><small>Yuklanmoqda...</small>';
+      bubble.append(preview, overlay);
+    } else {
+      bubble.textContent = "Fayl yuborilmoqda...";
+    }
+    pendingRow.append(bubble);
+    if (list) {
+      list.querySelector(".chat-start-hint")?.remove();
+      list.append(pendingRow);
+      list.scrollTop = list.scrollHeight;
+    }
+
     try {
       const result = await api(`/api/messages/${recipientId}/media`, { method: "POST", body: form });
-      appendChatMessage(result.message);
+      pendingRow.remove();
+      if (Number(state.activeChatUserId) === Number(recipientId)) appendChatMessage(result.message);
       loadChatConversations();
+      return true;
     } catch (err) {
+      pendingRow.remove();
       showToast(err.message, "alert");
+      return false;
+    } finally {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
     }
   }
 
@@ -2613,7 +2756,86 @@
       layer.appendChild(flake);
     }
     document.body.appendChild(layer);
+    initSeasonalSnowCaps();
   }
+  // Interactive snow caps for the wordmark, Notes, direct chats and group chats.
+  let seasonalSnowCapObserver = null;
+  function initSeasonalSnowCaps() {
+    const winter = [11, 0, 1].includes(new Date().getMonth());
+    if (!winter || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      document.querySelectorAll(".seasonal-snow-cap").forEach((cap) => cap.remove());
+      seasonalSnowCapObserver?.disconnect();
+      seasonalSnowCapObserver = null;
+      return;
+    }
+    const selectors = [
+      ".sidebar-brand", ".auth-brand-row", ".chat-mobile-header",
+      "#insta-notes", ".insta-person", ".insta-note-reply",
+      ".chat-form", "#group-area", "#group-create-form",
+      ".group-create-form", ".group-chat-form",
+      'form:has(input[placeholder*="xabar" i])',
+      'form:has(textarea[placeholder*="xabar" i])'
+    ];
+    const attach = (root = document) => {
+      if (!winter) return;
+      const hosts = [];
+      if (root instanceof Element && root.matches(selectors.join(","))) hosts.push(root);
+      if (root.querySelectorAll) hosts.push(...root.querySelectorAll(selectors.join(",")));
+      hosts.forEach((host) => {
+        if (host.querySelector(":scope > .seasonal-snow-cap")) return;
+        if (getComputedStyle(host).position === "static") host.style.position = "relative";
+        host.classList.add("seasonal-snow-host");
+        const cap = document.createElement("span");
+        cap.className = "seasonal-snow-cap";
+        cap.setAttribute("aria-hidden", "true");
+        cap.innerHTML = '<i></i><i></i><i></i>';
+        let startX = 0, startY = 0, dragging = false;
+        cap.addEventListener("pointerdown", (event) => {
+          if (event.button !== undefined && event.button !== 0) return;
+          startX = event.clientX; startY = event.clientY; dragging = true;
+          cap.setPointerCapture?.(event.pointerId);
+          cap.classList.add("is-grabbed");
+          event.preventDefault();
+        });
+        cap.addEventListener("pointermove", (event) => {
+          if (!dragging) return;
+          const dx = event.clientX - startX;
+          cap.style.setProperty("--snow-push-x", Math.max(-130, Math.min(130, dx)) + "px");
+        });
+        const release = (event) => {
+          if (!dragging) return;
+          dragging = false;
+          const dx = event.clientX - startX, dy = event.clientY - startY;
+          cap.classList.remove("is-grabbed");
+          if (dx > 22) {
+            cap.classList.add("is-rolling");
+            cap.style.setProperty("--snow-roll-x", Math.max(90, Math.min(190, dx + 70)) + "px");
+            window.setTimeout(() => {
+              cap.remove();
+              if (host.isConnected && [11, 0, 1].includes(new Date().getMonth())) {
+                window.setTimeout(() => attach(host), 900);
+              }
+            }, 3500);
+          } else {
+            cap.style.removeProperty("--snow-push-x");
+          }
+        };
+        cap.addEventListener("pointerup", release);
+        cap.addEventListener("pointercancel", release);
+        host.appendChild(cap);
+      });
+    };
+    attach();
+    if (!seasonalSnowCapObserver) {
+      seasonalSnowCapObserver = new MutationObserver((records) => {
+        records.forEach((record) => record.addedNodes.forEach((node) => {
+          if (node.nodeType === Node.ELEMENT_NODE) attach(node);
+        }));
+      });
+      seasonalSnowCapObserver.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
   function openShareModal(type, contentId) {
     const isReel = type === "reel";
     state.shareSelectedUserIds = new Set();
@@ -2652,7 +2874,7 @@
             <div class="share-person-row">
               <img class="avatar md" src="${esc(avatarUrl(user))}" alt="" />
               <span class="share-person-info">
-                <strong>${esc(user.username)}${verifiedHtml(user.is_verified)}</strong>
+                <strong data-user-content>${esc(user.username)}${verifiedHtml(user.is_verified)}</strong>
                 <small>${esc(user.full_name || "")}</small>
               </span>
               <button type="button" class="btn ${state.shareSelectedUserIds.has(Number(user.id)) ? "btn-primary is-selected" : "btn-secondary"} btn-sm share-send-btn" data-action="share-toggle-user" data-user-id="${user.id}" aria-pressed="${state.shareSelectedUserIds.has(Number(user.id))}">${state.shareSelectedUserIds.has(Number(user.id)) ? "Tanlandi" : "Tanlash"}</button>
@@ -2945,7 +3167,7 @@
                 ? `<div class="comment-row">
                     <img class="avatar sm" src="${esc(avatarUrl(p))}" alt="" />
                     <div class="comment-content">
-                      <strong>${esc(p.username)}</strong> ${formatCaption(p.caption)}
+                      <strong data-user-content>${esc(p.username)}</strong> ${formatCaption(p.caption)}
                       <div class="comment-meta"><span>${timeAgo(p.created_at)}</span></div>
                     </div>
                   </div>`
@@ -3072,7 +3294,7 @@
           <div class="notif-item ${n.is_read ? "" : "unread"}" data-notif-post="${n.post_id || ""}" data-notif-reel="${n.reel_id || ""}" data-notif-user="${esc(n.actor_username)}">
             <img class="avatar sm" src="${esc(avatarUrl({ avatar_url: n.actor_avatar_url, username: n.actor_username, full_name: n.actor_full_name }))}" alt="" />
             <div class="notif-text">
-              <strong>${esc(n.actor_username)}</strong> ${esc(n.message)}
+              <strong data-user-content>${esc(n.actor_username)}</strong> ${esc(n.message)}
               <span class="notif-time">${timeAgo(n.created_at)}</span>
             </div>
             ${n.post_image_url ? renderMediaElement(n.post_image_url, null, { className: "notif-thumb", controls: false, muted: true }) : ""}
@@ -3184,18 +3406,14 @@
 
   // Face-tracked story effects: these follow the user's face instead of acting as color filters only.
   const CAMERA_EFFECTS = [
-    { key: "sparkle", label: "Zarrin", icon: "✨", filter: "brightness(1.08) saturate(1.08)", faceEffect: "sparkle", glitter: true },
-    { key: "lashes", label: "Kiprik", icon: "💗", filter: "brightness(1.09) contrast(.96) saturate(1.08)", faceEffect: "lashes" },
-    { key: "cat", label: "Cat Eye", icon: "🐱", filter: "brightness(1.07) contrast(1.03) saturate(1.1)", faceEffect: "cat" },
-    { key: "rose", label: "Rose Glow", icon: "🌹", filter: "brightness(1.1) contrast(.94) saturate(1.12)", faceEffect: "rose" },
-    { key: "doll", label: "Doll Face", icon: "🎀", filter: "brightness(1.13) contrast(.9) saturate(1.13)", faceEffect: "doll" },
-    { key: "bunny", label: "Bunny", icon: "🐰", filter: "brightness(1.1) contrast(.94) saturate(1.08)", faceEffect: "bunny" },
-    { key: "puppy", label: "Puppy", icon: "🐶", filter: "brightness(1.08) contrast(.95) saturate(1.1)", faceEffect: "puppy" },
-    { key: "angel", label: "Angel", icon: "😇", filter: "brightness(1.13) contrast(.91) saturate(1.06)", faceEffect: "angel" },
-    { key: "butterfly", label: "Butterfly", icon: "🦋", filter: "brightness(1.1) saturate(1.13)", faceEffect: "butterfly" },
-    { key: "pearl", label: "Pearl", icon: "🫧", filter: "brightness(1.12) contrast(.92) saturate(.96)", faceEffect: "pearl" },
-    { key: "pink", label: "Pink Bloom", icon: "🌷", filter: "brightness(1.1) contrast(.94) saturate(1.18) sepia(.06)", faceEffect: "pink" },
-    { key: "soft", label: "Soft Glow", icon: "✨", filter: "brightness(1.12) contrast(.91) saturate(1.08) blur(.12px)", faceEffect: "soft" },
+    { key: "sparkle", label: "Glam", icon: "✨", filter: "brightness(1.06) saturate(1.08)", faceEffect: "sparkle", look: { smooth: 0.45, lips: '190,45,75', blush: '235,100,115', shadow: '150,95,60', lashes: true, glow: true } },
+    { key: "lashes", label: "Kiprik", icon: "👁️", filter: "brightness(1.05)", faceEffect: "lashes", look: { smooth: 0.35, lips: '195,90,100', lashes: true } },
+    { key: "cat", label: "Cat Eye", icon: "🖤", filter: "contrast(1.04)", faceEffect: "cat", look: { smooth: 0.4, lips: '165,25,45', shadow: '60,40,45', lashes: true, wing: true } },
+    { key: "rose", label: "Rose", icon: "🌹", filter: "brightness(1.07) saturate(1.1)", faceEffect: "rose", look: { smooth: 0.45, lips: '180,25,65', blush: '240,80,125', shadow: '180,80,110', lashes: true } },
+    { key: "doll", label: "Doll", icon: "🎀", filter: "brightness(1.1) contrast(.95)", faceEffect: "doll", look: { smooth: 0.6, lips: '230,75,125', blush: '255,120,155', shadow: '215,130,160', lashes: true, glow: true } },
+    { key: "pink", label: "Pink", icon: "🌷", filter: "brightness(1.07) saturate(1.14)", faceEffect: "pink", look: { smooth: 0.45, lips: '225,55,115', blush: '255,105,150' } },
+    { key: "pearl", label: "Pearl", icon: "🤍", filter: "brightness(1.1) saturate(.96)", faceEffect: "pearl", look: { smooth: 0.55, lips: '205,115,125', shadow: '205,185,215', glow: true } },
+    { key: "soft", label: "Soft", icon: "☁️", filter: "brightness(1.08) contrast(.95)", faceEffect: "soft", look: { smooth: 0.65, lips: '200,95,105', blush: '240,130,130' } },
     { key: "natural", label: "Natural", icon: "✦", filter: "none", faceEffect: "none" },
   ];
 
@@ -3223,6 +3441,40 @@
       <button type="button" class="camera-effect-option ${effect.key === state.createFilter ? "active" : ""}" data-camera-effect="${effect.key}">
         <span class="camera-effect-icon">${effect.icon}</span><span>${effect.label}</span>
       </button>`).join("");
+  }
+
+  // Move the live story/reel camera out of the creation dialog so it behaves like a real page.
+  function openCameraCapturePage() {
+    const panel = $("#camera-capture-panel");
+    if (!panel) return;
+    const createModal = $("#create-modal");
+    if (!panel.__kgCameraHomeParent) {
+      panel.__kgCameraHomeParent = panel.parentNode;
+      panel.__kgCameraHomeNext = panel.nextSibling;
+      panel.__kgCreateModalWasOpen = !!createModal && !createModal.classList.contains("hidden");
+    }
+    document.body.appendChild(panel);
+    panel.classList.remove("hidden");
+    createModal?.classList.add("hidden");
+    document.body.classList.add("kg-camera-page-open");
+  }
+
+  function closeCameraCapturePage() {
+    const panel = $("#camera-capture-panel");
+    if (!panel) return;
+    const parent = panel.__kgCameraHomeParent;
+    const next = panel.__kgCameraHomeNext;
+    const reopenModal = panel.__kgCreateModalWasOpen;
+    if (parent) {
+      if (next && next.parentNode === parent) parent.insertBefore(panel, next);
+      else parent.appendChild(panel);
+    }
+    delete panel.__kgCameraHomeParent;
+    delete panel.__kgCameraHomeNext;
+    delete panel.__kgCreateModalWasOpen;
+    panel.classList.remove("is-live");
+    document.body.classList.remove("kg-camera-page-open");
+    if (reopenModal) $("#create-modal")?.classList.remove("hidden");
   }
 
   function stopCameraStream() {
@@ -3267,14 +3519,16 @@
     let videoStream = null;
     let audioStream = null;
     try {
+      openCameraCapturePage();
       stopCameraStream();
       // Ask for the camera first. A denied/missing microphone must not block Story video.
       videoStream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
           facingMode: { ideal: state.cameraFacingMode },
-          width: { ideal: 1080 },
-          height: { ideal: 1920 },
+          // 4:3 = the sensor's full field of view; 1080x1920 made iPhones crop/zoom.
+          width: { ideal: 1920 },
+          height: { ideal: 1440 },
         },
       });
       // Microphone is optional: request it separately and continue silently if unavailable.
@@ -3322,6 +3576,7 @@
       videoStream?.getTracks().forEach((track) => track.stop());
       audioStream?.getTracks().forEach((track) => track.stop());
       stopCameraStream();
+      closeCameraCapturePage();
       let message = "Kamerani ochib bo‘lmadi: " + (error?.message || "Noma’lum xato");
       if (error?.name === "NotAllowedError" || error?.name === "SecurityError") {
         message = "Kamera ruxsati bloklangan. Brauzer manzil satridagi qulf belgisini bosing → Sayt sozlamalari → Kamera: Ruxsat berish. Keyin sahifani yangilang.";
@@ -3392,172 +3647,124 @@
     return { x, y };
   }
 
-  function drawFaceSparkle(context, x, y, size, color = "#ffe6a0", alpha = 1) {
-    context.save();
-    context.globalAlpha = alpha;
-    context.fillStyle = color;
-    context.shadowColor = color;
-    context.shadowBlur = size * 2.2;
-    context.beginPath();
-    context.moveTo(x, y - size);
-    context.quadraticCurveTo(x + size * .16, y - size * .16, x + size, y);
-    context.quadraticCurveTo(x + size * .16, y + size * .16, x, y + size);
-    context.quadraticCurveTo(x - size * .16, y + size * .16, x - size, y);
-    context.quadraticCurveTo(x - size * .16, y - size * .16, x, y - size);
-    context.fill();
-    context.restore();
-  }
-
-  function drawEyeLashes(context, landmarks, preview, width, height, dramatic = false) {
-    const eyes = [
-      [33, 160, 158, 133, 153, 144],
-      [362, 387, 385, 263, 380, 373],
-    ];
-    eyes.forEach((ids) => {
-      const points = ids.map((id) => facePoint(landmarks, id, width, height, preview));
-      if (points.some((p) => !p)) return;
-      const [outer, upper1, upper2, inner, lower1, lower2] = points;
-      const dx = inner.x - outer.x, dy = inner.y - outer.y;
-      const length = Math.hypot(dx, dy);
-      const lashCount = dramatic ? 11 : 8;
-      context.save();
-      context.lineCap = "round";
-      context.strokeStyle = "#20101d";
-      context.lineWidth = Math.max(1.5, width * .0019);
-      context.shadowColor = "rgba(25,8,22,.38)";
-      context.shadowBlur = width * .002;
-      context.beginPath();
-      context.moveTo(outer.x, outer.y);
-      context.quadraticCurveTo(upper1.x, upper1.y - (dramatic ? 2 : 0), inner.x, inner.y);
-      context.stroke();
-      for (let i = 0; i <= lashCount; i++) {
-        const t = i / lashCount;
-        const bx = outer.x + dx * t;
-        const by = outer.y + dy * t - Math.sin(t * Math.PI) * length * .13;
-        const lift = (dramatic ? .12 : .075) * length * (0.65 + Math.sin(t * Math.PI) * .55);
-        const fan = (t - .5) * length * .12;
-        context.lineWidth = Math.max(1, width * .00135 * (1 - Math.abs(t - .5) * .35));
-        context.beginPath();
-        context.moveTo(bx, by);
-        context.quadraticCurveTo(bx + fan * .25, by - lift * .65, bx + fan, by - lift);
-        context.stroke();
-      }
-      if (dramatic) {
-        context.strokeStyle = "#5a233e";
-        context.lineWidth = Math.max(2, width * .0025);
-        context.beginPath();
-        context.moveTo(outer.x, outer.y);
-        context.lineTo(outer.x - dx * .12, outer.y - Math.abs(dy) - length * .12);
-        context.stroke();
-      }
-      context.restore();
-    });
-  }
+  const FACE_OVAL = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+  const EYE_A = [33,246,161,160,159,158,157,173,133,155,154,153,145,144,163,7];
+  const EYE_B = [263,466,388,387,386,385,384,398,362,382,381,380,374,373,390,249];
+  const BROW_A = [70,63,105,66,107,55,65,52,53,46];
+  const BROW_B = [300,293,334,296,336,285,295,282,283,276];
+  const LIPS_OUT = [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146];
+  const LIPS_IN = [78,191,80,81,82,13,312,311,310,415,308,324,318,402,317,14,87,178,88,95];
+  const smoothCanvas = document.createElement("canvas");
 
   function drawTrackedFaceEffect(context, canvas, preview) {
     const landmarks = state.cameraFaceResults?.[0];
-    const effect = selectedCameraEffect().faceEffect;
-    if (!landmarks || !effect || effect === "none") return;
+    const look = selectedCameraEffect().look;
+    if (!landmarks || !look) return;
     const width = canvas.width, height = canvas.height;
-    const p = (index) => facePoint(landmarks, index, width, height, preview);
-    const forehead = p(10), left = p(234), right = p(454), chin = p(152);
-    if (!forehead || !left || !right || !chin) return;
-    const faceWidth = Math.hypot(right.x - left.x, right.y - left.y);
-    const unit = Math.max(5, faceWidth * .018);
-    const now = performance.now() / 1000;
+    const P = (id) => facePoint(landmarks, id, width, height, preview);
+    const top = P(10), chin = P(152), left = P(234), right = P(454);
+    if (!top || !chin || !left || !right) return;
+    const faceW = Math.hypot(right.x - left.x, right.y - left.y) || 1;
+    const faceH = Math.hypot(top.x - chin.x, top.y - chin.y) || 1;
+    const up = { x: (top.x - chin.x) / faceH, y: (top.y - chin.y) / faceH };
+    const trace = (ids) => {
+      ids.forEach((id, i) => { const q = P(id); i ? context.lineTo(q.x, q.y) : context.moveTo(q.x, q.y); });
+      context.closePath();
+    };
+    const spot = (q, rx, ry, rgb, alpha) => {
+      context.save();
+      context.translate(q.x, q.y);
+      context.rotate(Math.atan2(up.x, -up.y));
+      context.scale(1, ry / rx);
+      const g = context.createRadialGradient(0, 0, 0, 0, 0, rx);
+      g.addColorStop(0, `rgba(${rgb},${alpha})`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
+      context.fillStyle = g;
+      context.fillRect(-rx, -rx, rx * 2, rx * 2);
+      context.restore();
+    };
 
-    if (["lashes", "cat", "doll", "pink", "rose"].includes(effect)) {
-      drawEyeLashes(context, landmarks, preview, width, height, effect === "lashes" || effect === "cat" || effect === "doll");
+    // Skin smoothing: a downscaled copy of the video (iOS has no canvas blur filter).
+    const vw = preview.videoWidth, vh = preview.videoHeight;
+    if (vw && vh) {
+      smoothCanvas.width = 150;
+      smoothCanvas.height = Math.round(150 * vh / vw);
+      smoothCanvas.getContext("2d").drawImage(preview, 0, 0, smoothCanvas.width, smoothCanvas.height);
+      const scale = Math.max(width / vw, height / vh);
+      context.save();
+      context.beginPath();
+      [FACE_OVAL, EYE_A, EYE_B, BROW_A, BROW_B, LIPS_OUT].forEach(trace);
+      context.clip("evenodd");
+      context.globalAlpha = look.smooth;
+      if (state.cameraFacingMode === "user") { context.translate(width, 0); context.scale(-1, 1); }
+      context.imageSmoothingQuality = "high";
+      context.drawImage(smoothCanvas, (width - vw * scale) / 2, (height - vh * scale) / 2, vw * scale, vh * scale);
+      context.restore();
     }
-    if (effect === "cat") {
-      const nose = p(1);
-      if (nose) {
-        [33, 263].forEach((id) => {
-          const eye = p(id);
-          if (!eye) return;
-          const direction = eye.x < nose.x ? -1 : 1;
-          context.save();
-          context.strokeStyle = "#24101f";
-          context.lineWidth = Math.max(2, unit * .22);
-          context.lineCap = "round";
-          context.beginPath();
-          context.moveTo(eye.x, eye.y);
-          context.quadraticCurveTo(eye.x + direction * unit * 1.7, eye.y - unit * .15, eye.x + direction * unit * 2.7, eye.y - unit * .95);
-          context.stroke();
-          context.restore();
-        });
-      }
+
+    if (look.blush) [P(50), P(280)].forEach((q) => spot(q, faceW * .17, faceW * .11, look.blush, .24));
+    if (look.glow) {
+      [[P(117), .1], [P(346), .1], [P(6), .045], [P(10), .12]].forEach(([q, r]) => spot(q, faceW * r, faceW * r * .6, "255,244,232", .2));
     }
-    if (["rose", "doll", "pink"].includes(effect)) {
-      [p(50), p(280)].forEach((cheek) => {
-        if (!cheek) return;
-        const radius = faceWidth * .075;
-        const gradient = context.createRadialGradient(cheek.x, cheek.y, 1, cheek.x, cheek.y, radius);
-        gradient.addColorStop(0, effect === "rose" ? "rgba(255,105,145,.42)" : "rgba(255,135,175,.34)");
-        gradient.addColorStop(1, "rgba(255,135,175,0)");
-        context.fillStyle = gradient;
-        context.beginPath();
-        context.ellipse(cheek.x, cheek.y, radius, radius * .58, 0, 0, Math.PI * 2);
-        context.fill();
-      });
-    }
-    if (effect === "sparkle" || effect === "pearl" || effect === "butterfly") {
-      const spots = [forehead, p(234), p(454), p(127), p(356), p(50), p(280), chin].filter(Boolean);
-      spots.forEach((spot, i) => {
-        const phase = now * 2.4 + i * 1.7;
-        const size = unit * (effect === "sparkle" ? .75 : .52);
-        drawFaceSparkle(context, spot.x + Math.sin(phase) * unit * .3, spot.y + Math.cos(phase) * unit * .3, size * (.65 + Math.abs(Math.sin(phase)) * .6), effect === "pearl" ? "#e6f7ff" : "#ffe5a0", .55 + Math.abs(Math.sin(phase)) * .45);
-      });
-      if (effect === "butterfly") {
-        [p(127), p(356)].filter(Boolean).forEach((spot, i) => {
-          context.font = `${Math.round(faceWidth * .14)}px serif`;
-          context.textAlign = "center";
-          context.fillText("🦋", spot.x + (i ? 1 : -1) * unit * 1.5, spot.y - unit * 1.8);
-        });
-      }
-    }
-    if (effect === "bunny" || effect === "puppy") {
-      const earY = forehead.y - faceWidth * .42;
-      const earW = faceWidth * .17, earH = faceWidth * (effect === "bunny" ? .42 : .28);
-      [-1, 1].forEach((side) => {
-        const ex = forehead.x + side * faceWidth * .22;
+    [EYE_A, EYE_B].forEach((ids) => {
+      const lid = ids.slice(0, 9).map(P);
+      const outer = lid[0], inner = lid[8];
+      const eyeW = Math.hypot(inner.x - outer.x, inner.y - outer.y) || 1;
+      const side = { x: (outer.x - inner.x) / eyeW, y: (outer.y - inner.y) / eyeW };
+      if (look.shadow) {
         context.save();
-        context.translate(ex, earY);
-        context.rotate(side * (effect === "bunny" ? -.16 : .28));
-        context.fillStyle = effect === "bunny" ? "rgba(255,224,238,.94)" : "rgba(120,72,58,.9)";
-        context.strokeStyle = "rgba(255,255,255,.88)";
-        context.lineWidth = Math.max(2, unit * .18);
         context.beginPath();
-        context.ellipse(0, 0, earW * .5, earH * .5, 0, 0, Math.PI * 2);
-        context.fill(); context.stroke();
-        context.fillStyle = effect === "bunny" ? "rgba(245,145,180,.8)" : "rgba(225,165,145,.85)";
-        context.beginPath();
-        context.ellipse(0, 0, earW * .23, earH * .38, 0, 0, Math.PI * 2);
+        lid.forEach((q, i) => (i ? context.lineTo(q.x, q.y) : context.moveTo(q.x, q.y)));
+        for (let i = 8; i >= 0; i--) {
+          const lift = eyeW * (.08 + Math.sin((i / 8) * Math.PI) * .22 + (i === 0 ? .06 : 0));
+          context.lineTo(lid[i].x + up.x * lift, lid[i].y + up.y * lift);
+        }
+        context.shadowColor = `rgba(${look.shadow},.8)`;
+        context.shadowBlur = eyeW * .14;
+        context.fillStyle = `rgba(${look.shadow},.24)`;
         context.fill();
         context.restore();
-      });
-      const nose = p(1);
-      if (nose) {
-        context.font = `${Math.round(faceWidth * .085)}px serif`;
-        context.textAlign = "center";
-        context.fillText(effect === "bunny" ? "♡" : "♥", nose.x, nose.y + unit * 2);
       }
-    }
-    if (effect === "angel") {
       context.save();
-      context.strokeStyle = "rgba(255,232,160,.96)";
-      context.shadowColor = "#ffe8a0";
-      context.shadowBlur = unit * 2;
-      context.lineWidth = Math.max(3, unit * .45);
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.strokeStyle = "rgba(25,14,14,.6)";
+      context.lineWidth = eyeW * (look.wing ? .045 : .022);
       context.beginPath();
-      context.ellipse(forehead.x, forehead.y - faceWidth * .38, faceWidth * .22, faceWidth * .065, 0, 0, Math.PI * 2);
+      lid.forEach((q, i) => (i ? context.lineTo(q.x, q.y) : context.moveTo(q.x, q.y)));
       context.stroke();
+      if (look.wing) {
+        context.beginPath();
+        context.moveTo(outer.x, outer.y);
+        context.lineTo(outer.x + (side.x * .22 + up.x * .12) * eyeW, outer.y + (side.y * .22 + up.y * .12) * eyeW);
+        context.stroke();
+      }
+      if (look.lashes) {
+        context.strokeStyle = "rgba(22,12,12,.55)";
+        context.lineWidth = Math.max(.7, eyeW * .009);
+        for (let i = 0; i < 24; i++) {
+          const t = i / 3, n = Math.floor(t), a = lid[n], b = lid[n + 1];
+          const x = a.x + (b.x - a.x) * (t - n), y = a.y + (b.y - a.y) * (t - n);
+          const len = eyeW * (.17 - t * .012) * (i % 2 ? .75 : 1);
+          const fan = .75 - t * .11;
+          context.beginPath();
+          context.moveTo(x, y);
+          context.quadraticCurveTo(x + up.x * len * .7, y + up.y * len * .7, x + (up.x + side.x * fan) * len, y + (up.y + side.y * fan) * len);
+          context.stroke();
+        }
+      }
       context.restore();
-      drawEyeLashes(context, landmarks, preview, width, height, false);
-    }
-    if (effect === "soft") {
-      [p(50), p(280), forehead].filter(Boolean).forEach((spot) => drawFaceSparkle(context, spot.x, spot.y, unit * .45, "#fff4fa", .7));
-    }
+    });
+
+    context.save();
+    context.beginPath();
+    trace(LIPS_OUT);
+    trace(LIPS_IN);
+    context.shadowColor = `rgba(${look.lips},.55)`;
+    context.shadowBlur = faceW * .012;
+    context.fillStyle = `rgba(${look.lips},.36)`;
+    context.fill("evenodd");
+    context.restore();
   }
 
   function ensureFaceOverlayCanvas() {
@@ -3581,6 +3788,8 @@
     const context = canvas.getContext("2d");
     const tick = () => {
       if (!state.cameraStream || !canvas.isConnected) return;
+      [["left", preview.offsetLeft], ["top", preview.offsetTop], ["width", preview.offsetWidth], ["height", preview.offsetHeight]]
+        .forEach(([key, value]) => canvas.style.setProperty(key, value + "px", "important"));
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const targetW = Math.max(1, Math.round(rect.width * dpr));
@@ -3589,10 +3798,19 @@
         canvas.width = targetW;
         canvas.height = targetH;
       }
-      if (state.cameraFaceLandmarker && preview.readyState >= 2 && performance.now() - state.cameraFaceLastDetectAt > 55) {
+      if (state.cameraFaceLandmarker && preview.readyState >= 2 && preview.currentTime !== state.cameraFaceLastVideoTime) {
         try {
           const result = state.cameraFaceLandmarker.detectForVideo(preview, performance.now());
-          state.cameraFaceResults = result.faceLandmarks || null;
+          const next = result.faceLandmarks?.[0];
+          const prev = state.cameraFaceResults?.[0];
+          state.cameraFaceResults = next ? [next.map((q, i) => {
+            const o = prev?.[i];
+            if (!o) return q;
+            // still face: heavy smoothing; fast movement: follow immediately
+            const k = Math.min(1, .2 + Math.hypot(q.x - o.x, q.y - o.y) * 60);
+            return { x: o.x + (q.x - o.x) * k, y: o.y + (q.y - o.y) * k, z: q.z };
+          })] : null;
+          state.cameraFaceLastVideoTime = preview.currentTime;
           state.cameraFaceLastDetectAt = performance.now();
         } catch (error) {
           console.debug("Face tracking frame skipped:", error);
@@ -3679,6 +3897,7 @@
         if (!blob) return showToast("Kollajni tayyorlab bo'lmadi.", "alert");
         setSelectedFile(new File([blob], "kadiragram-collage-" + Date.now() + ".jpg", {type:"image/jpeg"}));
         stopCameraStream();
+        closeCameraCapturePage();
         showToast("4 ta suratdan kollaj tayyor!", "check");
       }, "image/jpeg", .94);
       return;
@@ -3687,6 +3906,7 @@
       if (!blob) return showToast("Rasmni saqlab bo'lmadi.", "alert");
       setSelectedFile(new File([blob], "kadiragram-photo-" + Date.now() + ".jpg", {type:"image/jpeg"}));
       stopCameraStream();
+      closeCameraCapturePage();
       showToast("Rasm tayyor! Endi joylashing.", "check");
     }, "image/jpeg", .94);
   }
@@ -3789,6 +4009,7 @@
       const blob = new Blob(state.cameraChunks, { type: recorder.mimeType || "video/webm" });
       const file = new File([blob], `kadiragram-${Date.now()}.webm`, { type: "video/webm" });
       stopCameraStream();
+      closeCameraCapturePage();
       if (blob.size > 45 * 1024 * 1024) {
         showToast("Video 45 MB dan katta. Qisqaroq video yozing.", "alert");
         return;
@@ -3857,6 +4078,7 @@
       submitButton.classList.toggle("hidden", !state.createFile);
     }
     document.body.classList.toggle("seasonal-story-camera", mode === "story");
+    $("#story-close-friends-row")?.classList.toggle("hidden", mode !== "story");
     $$(".create-mode-tab").forEach((t) => t.classList.toggle("active", t.getAttribute("data-create-mode") === mode));
     const fileInput = $("#create-file-input");
     if (mode === "reel") {
@@ -4094,8 +4316,8 @@
         <div class="story-viewer-row">
           <img class="avatar sm" src="${esc(avatarUrl(person))}" alt="" />
           <div class="story-viewer-details">
-            <strong>${esc(person.username)}${verifiedHtml(person.is_verified)}</strong>
-            ${person.full_name ? `<span>${esc(person.full_name)}</span>` : ""}
+            <strong data-user-content>${esc(person.username)}${verifiedHtml(person.is_verified)}</strong>
+            ${person.full_name ? `<span data-user-content>${esc(person.full_name)}</span>` : ""}
           </div>
           <span class="story-viewed-at">${esc(timeAgo(person.viewed_at))}</span>
           ${person.is_liked ? `<span class="story-viewer-like" title="Like bosgan">${ICONS.heartFilled}</span>` : ""}
@@ -4135,10 +4357,9 @@
       .join("");
 
     const authorInfo = $("#story-author-info");
-    authorInfo.dataset.openProfile = group.user.username;
     authorInfo.innerHTML = `
       <img class="avatar xs" src="${esc(avatarUrl(group.user))}" alt="" />
-      <span>${esc(group.user.username)}</span>
+      <span class="story-author-username" data-open-profile="${esc(group.user.username)}" data-user-content>${esc(group.user.username)}</span>
       <span style="font-weight:400;opacity:0.8;font-size:0.78rem;">${timeAgo(story.created_at)}</span>
     `;
     const img = $("#story-img");
@@ -5590,12 +5811,15 @@
     let chatCameraRecorder = null;
     let chatCameraChunks = [];
     let chatCameraFile = null;
+    let chatCameraPhotoUrl = null;
     let chatCameraFacing = "user";
     let chatCameraStartedAt = 0;
     let chatCameraTimer = null;
     const chatCameraModal = $("#chat-camera-modal");
     const chatCameraPreview = $("#chat-camera-preview");
     const chatCameraPlayback = $("#chat-camera-playback");
+    const chatCameraPhotoPreview = $("#chat-camera-photo-preview");
+    const chatCameraSnapshotBtn = $("#chat-camera-snapshot");
     const chatCameraRecordBtn = $("#chat-camera-record");
     const chatCameraFrontBtn = $("#chat-camera-front");
     const chatCameraBackBtn = $("#chat-camera-back");
@@ -5616,6 +5840,12 @@
       chatCameraTimer = null;
       chatCameraFile = null;
       chatCameraChunks = [];
+      if (chatCameraPhotoUrl) URL.revokeObjectURL(chatCameraPhotoUrl);
+      chatCameraPhotoUrl = null;
+      if (chatCameraPhotoPreview) {
+        chatCameraPhotoPreview.removeAttribute("src");
+        chatCameraPhotoPreview.classList.add("hidden");
+      }
       chatCameraModal?.classList.add("hidden");
       chatCameraPlayback?.pause();
       if (chatCameraPlayback) {
@@ -5634,8 +5864,8 @@
 
     async function startChatCamera() {
       if (!state.activeChatUserId) return showToast("Avval suhbatni tanlang.", "alert");
-      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-        return showToast("Bu brauzerda kamera orqali video yozish qo'llab-quvvatlanmaydi.", "alert");
+      if (!navigator.mediaDevices?.getUserMedia) {
+        return showToast("Bu brauzerda kamera ishlamaydi. Kamera ruxsatini tekshiring.", "alert");
       }
       stopChatCameraStream();
       try {
@@ -5648,7 +5878,11 @@
         chatCameraModal?.classList.remove("hidden");
         chatCameraPreview.classList.remove("hidden");
         chatCameraPlayback.classList.add("hidden");
+        chatCameraPhotoPreview?.classList.add("hidden");
+        if (chatCameraPhotoUrl) URL.revokeObjectURL(chatCameraPhotoUrl);
+        chatCameraPhotoUrl = null;
         chatCameraRecordBtn.classList.remove("hidden", "is-recording");
+        chatCameraSnapshotBtn?.classList.remove("hidden");
         chatCameraFrontBtn.classList.remove("hidden");
         chatCameraBackBtn.classList.remove("hidden");
         chatCameraSendBtn.classList.add("hidden");
@@ -5673,6 +5907,35 @@
       chatCameraFacing = "environment";
       await startChatCamera();
     });
+    chatCameraSnapshotBtn?.addEventListener("click", () => {
+      if (!chatCameraStream || !chatCameraPreview?.videoWidth) {
+        return showToast("Kamera hali tayyor emas. Biroz kuting.", "alert");
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = chatCameraPreview.videoWidth;
+      canvas.height = chatCameraPreview.videoHeight;
+      const context = canvas.getContext("2d");
+      if (!context) return showToast("Suratni tayyorlab bo'lmadi.", "alert");
+      context.drawImage(chatCameraPreview, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        if (!blob) return showToast("Suratni saqlab bo'lmadi. Qayta urinib ko'ring.", "alert");
+        chatCameraFile = new File([blob], `chat-photo-${Date.now()}.jpg`, { type: "image/jpeg" });
+        if (chatCameraPhotoUrl) URL.revokeObjectURL(chatCameraPhotoUrl);
+        chatCameraPhotoUrl = URL.createObjectURL(chatCameraFile);
+        chatCameraPhotoPreview.src = chatCameraPhotoUrl;
+        chatCameraPhotoPreview.classList.remove("hidden");
+        chatCameraPreview.classList.add("hidden");
+        chatCameraPlayback.classList.add("hidden");
+        chatCameraSnapshotBtn.classList.add("hidden");
+        chatCameraRecordBtn.classList.add("hidden");
+        chatCameraFrontBtn.classList.add("hidden");
+        chatCameraBackBtn.classList.add("hidden");
+        chatCameraSendBtn.classList.remove("hidden");
+        chatCameraRetakeBtn.classList.remove("hidden");
+        chatCameraTime.classList.add("hidden");
+        stopChatCameraStream();
+      }, "image/jpeg", 0.94);
+    });
     $("#chat-camera-record")?.addEventListener("click", () => {
       if (!chatCameraStream || !chatCameraRecorder) {
         if (!chatCameraStream) return showToast("Kamera ulanmagan.", "alert");
@@ -5693,6 +5956,7 @@
           clearInterval(chatCameraTimer);
           chatCameraTimer = null;
           chatCameraRecordBtn.classList.remove("is-recording");
+          chatCameraSnapshotBtn?.classList.add("hidden");
           chatCameraFrontBtn.classList.add("hidden");
           chatCameraBackBtn.classList.add("hidden");
           stopChatCameraStream();
@@ -5722,7 +5986,14 @@
       }
     });
     $("#chat-camera-retake")?.addEventListener("click", () => {
-      if (chatCameraPlayback?.src) URL.revokeObjectURL(chatCameraPlayback.src);
+      if (chatCameraPlayback?.src) {
+        URL.revokeObjectURL(chatCameraPlayback.src);
+        chatCameraPlayback.removeAttribute("src");
+      }
+      if (chatCameraPhotoUrl) URL.revokeObjectURL(chatCameraPhotoUrl);
+      chatCameraPhotoUrl = null;
+      chatCameraPhotoPreview?.removeAttribute("src");
+      chatCameraPhotoPreview?.classList.add("hidden");
       chatCameraFile = null;
       startChatCamera();
     });
@@ -5732,33 +6003,14 @@
       closeChatCamera();
       await sendChatMedia(file);
     });
-    $("#chat-media-input")?.addEventListener("change", (e) => {
-      const files = Array.from(e.target.files || []);
-      selectedChatMediaFiles = [...selectedChatMediaFiles, ...files.filter((file) => file.type.startsWith("image/") || file.type.startsWith("video/"))];
+    $("#chat-media-input")?.addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []).filter((file) =>
+        file.type.startsWith("image/") || file.type.startsWith("video/")
+      );
       e.target.value = "";
-      renderChatMediaSelection();
-    });
-    $("#chat-media-selection")?.addEventListener("click", async (event) => {
-      if (event.target.closest("[data-chat-media-clear]")) {
-        selectedChatMediaFiles = [];
-        renderChatMediaSelection();
-        return;
-      }
-      const remove = event.target.closest("[data-chat-media-remove]");
-      if (remove) {
-        selectedChatMediaFiles.splice(Number(remove.dataset.chatMediaRemove), 1);
-        renderChatMediaSelection();
-        return;
-      }
-      if (!event.target.closest("[data-chat-media-send]")) return;
-      const button = event.target.closest("[data-chat-media-send]");
-      const files = [...selectedChatMediaFiles];
       if (!files.length || !state.activeChatUserId) return;
-      button.disabled = true;
-      button.textContent = "Yuborilmoqda...";
+      // Gallery selection sends immediately; each item shows its own in-chat upload preview.
       for (const file of files) await sendChatMedia(file);
-      selectedChatMediaFiles = [];
-      renderChatMediaSelection();
     });
 
     let chatRecorder = null;
@@ -5856,7 +6108,7 @@
           list.insertAdjacentHTML("beforeend", `<div class="comment-row reel-comment-row">
             <img class="avatar reel-comment-avatar" src="${esc(avatarUrl(res.comment))}" alt="" />
             <div class="comment-content">
-              <strong>${esc(res.comment.username)}${verifiedHtml(res.comment.is_verified)}</strong>
+              <strong data-user-content>${esc(res.comment.username)}${verifiedHtml(res.comment.is_verified)}</strong>
               <div class="reel-comment-body">${esc(res.comment.body)}</div>
               <div class="comment-meta"><span>${timeAgo(res.comment.created_at)}</span></div>
             </div>
@@ -5908,7 +6160,7 @@
     $("#camera-start-btn")?.addEventListener("click", startCameraCapture);
     $("#camera-close-btn")?.addEventListener("click", () => {
       stopCameraStream();
-      $("#camera-capture-panel")?.classList.remove("is-live");
+      closeCameraCapturePage();
     });
     $("#camera-gallery-btn")?.addEventListener("click", () => $("#create-file-input")?.click());
     $("#camera-flash-btn")?.addEventListener("click", toggleCameraTorch);
@@ -5972,6 +6224,7 @@
         fd.append("file", state.createFile);
         fd.append("caption", state.createMode === "story" ? encodeStoryCaption($("#create-caption").value.trim()) : $("#create-caption").value);
         fd.append("filter_name", state.createFilter);
+        if (state.createMode === "story") fd.append("close_friends_only", String($("#story-close-friends-only")?.checked || false));
         if (state.createMode === "post") {
           fd.append("location", $("#create-location").value);
           await api("/api/posts", { method: "POST", body: fd });
@@ -6204,7 +6457,8 @@
       if (e.key === "Escape") {
         closeAllDrawers();
         stopCameraStream();
-        $$(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
+        closeCameraCapturePage();
+        $(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
         state.activePostId = null;
         closeStoryViewer();
       }
@@ -6291,15 +6545,22 @@
       return;
     }
 
+    // Restore the last known profile immediately so a refresh or short network
+    // interruption does not look like an account logout.
+    if (state.user?.id) showApp();
+
     try {
       const me = await api("/api/auth/me");
-      state.user = me.user;
-      state.unreadNotifs = me.unread_notifications || 0;
-      state.onlineIds = new Set((me.online_user_ids || []).map(Number));
-      showApp();
-
-    } catch (_) {
-      showAuth();
+      if (me?.user?.id) {
+        state.user = me.user;
+        state.unreadNotifs = me.unread_notifications || 0;
+        state.onlineIds = new Set((me.online_user_ids || []).map(Number));
+        try { localStorage.setItem("pixgram_user", JSON.stringify(me.user)); } catch (_) {}
+        showApp();
+      }
+    } catch (error) {
+      console.warn("[Kadiragram] Session refresh failed; preserving saved session:", error);
+      if (!state.user?.id) showAuth();
     }
   }
 
