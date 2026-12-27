@@ -4311,9 +4311,15 @@
 
   function setSelectedFile(file) {
     if (!file) return;
-    const isVideo = file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+    const supportedVideoName = /\.(mp4|webm|mov|m4v)$/i;
+    const inferredVideoExtension = ({ "video/mp4": ".mp4", "video/webm": ".webm", "video/quicktime": ".mov", "video/x-m4v": ".m4v" })[String(file.type || "").toLowerCase()];
+    // Some mobile file pickers return a valid video MIME type but omit the filename extension.
+    if (file.type.startsWith("video/") && !supportedVideoName.test(file.name) && inferredVideoExtension) {
+      file = new File([file], `kadiragram-${Date.now()}${inferredVideoExtension}`, { type: file.type });
+    }
+    const isVideo = file.type.startsWith("video/") || supportedVideoName.test(file.name);
     const isImage = file.type.startsWith("image/");
-    const supportedVideo = /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+    const supportedVideo = supportedVideoName.test(file.name);
     if (!(isVideo && supportedVideo) && !isImage) {
       showToast("Rasm yoki MP4, WebM, MOV, M4V formatidagi video tanlang.", "alert");
       return;
