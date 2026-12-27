@@ -4860,35 +4860,37 @@
   }
 
   async function openUsersModal(kind, username) {
-    $("#users-modal-title").textContent = kind === "followers" ? "Obunachilar" : "Obunalar";
+    state.usersListUsername = username || state.activeProfileUsername || state.user?.username;
+    state.usersListKind = kind === "followers" ? "followers" : "following";
+    const title = $("#users-modal-title");
+    if (title) title.textContent = state.usersListKind === "followers" ? "Sizga obuna bo‘lganlar" : "Siz obuna bo‘lganlar";
+    $$("[data-users-kind]").forEach((tab) => {
+      const active = tab.dataset.usersKind === state.usersListKind;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
     const list = $("#users-modal-list");
     list.innerHTML = `<div class="drawer-empty">Yuklanmoqda...</div>`;
     $("#users-modal").classList.remove("hidden");
     try {
-      const endpoint = kind === "followers" ? "/api/followers" : "/api/following";
-      const data = await api(`${endpoint}?username=${encodeURIComponent(username)}`);
+      const endpoint = state.usersListKind === "followers" ? "/api/followers" : "/api/following";
+      const data = await api(`${endpoint}?username=${encodeURIComponent(state.usersListUsername)}`);
       const users = data.users || [];
       if (!users.length) {
         list.innerHTML = `<div class="drawer-empty">Ro'yxat bo'sh</div>`;
         return;
       }
-      list.innerHTML = users
-        .map(
-          (u) => `
-          <div class="user-row">
-            <img class="avatar sm" src="${esc(avatarUrl(u))}" alt="" />
-            <div class="user-row-info" data-open-profile="${esc(u.username)}" data-close-first="users-modal">
-              <div class="user-row-username">${esc(u.username)}${verifiedHtml(u.is_verified)}</div>
-              <div class="user-row-sub">${esc(u.full_name)}</div>
-            </div>
-            ${
-              u.id !== state.user?.id
-                ? `<button type="button" class="btn btn-sm ${u.is_following ? "btn-secondary" : "btn-primary"}" data-follow-btn="${esc(u.username)}" data-profile-follow="1">${u.is_following ? "Obuna" : "Obuna bo'lish"}</button>`
-                : ""
-            }
-          </div>`
-        )
-        .join("");
+      list.innerHTML = users.map((u) => `
+        <div class="user-row">
+          <img class="avatar sm" src="${esc(avatarUrl(u))}" alt="" />
+          <div class="user-row-info" data-open-profile="${esc(u.username)}" data-close-first="users-modal">
+            <div class="user-row-username">${esc(u.username)}${verifiedHtml(u.is_verified)}</div>
+            <div class="user-row-sub">${esc(u.full_name)}</div>
+          </div>
+          ${u.id !== state.user?.id
+            ? `<button type="button" class="btn btn-sm ${u.is_following ? "btn-secondary" : "btn-primary"}" data-follow-btn="${esc(u.username)}" data-profile-follow="1">${u.is_following ? "Obuna" : "Obuna bo'lish"}</button>`
+            : ""}
+        </div>`).join("");
     } catch (err) {
       list.innerHTML = `<div class="drawer-empty">${esc(err.message)}</div>`;
     }
@@ -5120,7 +5122,7 @@
       const eventPath = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
       const dispatcherControl = eventPath.find((node) =>
         node instanceof Element && node.matches(
-          "[data-action], [data-nav], [data-story-action], [data-open-profile], [data-open-list], " +
+          "[data-action], [data-nav], [data-story-action], [data-open-profile], [data-open-list], [data-users-kind], " +
           "[data-follow-btn], [data-quick-create], [data-explore-tag], [data-jump-tag], " +
           ".hashtag-link, .notif-item, [data-close-modal], [data-select-filter], " +
           "[data-camera-effect], #empty-add-reel-btn, #open-edit-profile-btn"
@@ -5133,7 +5135,7 @@
       const clickedControl = eventPath.find((node) =>
         node instanceof Element && node.matches(
           "button, a, [role='button'], [data-action], [data-nav], [data-story-action], " +
-          "[data-open-profile], [data-open-list], [data-follow-btn], [data-quick-create], " +
+          "[data-open-profile], [data-open-list], [data-users-kind], [data-follow-btn], [data-quick-create], " +
           "[data-explore-tag], [data-jump-tag], .hashtag-link, .notif-item, [data-close-modal], " +
           "[data-select-filter], [data-camera-effect], #empty-add-reel-btn, #open-edit-profile-btn"
         )
@@ -5228,6 +5230,12 @@
 
       if (findControl("#empty-add-reel-btn")) {
         openCreateModal("reel");
+        return;
+      }
+
+      const usersKindTab = findControl("[data-users-kind]");
+      if (usersKindTab) {
+        openUsersModal(usersKindTab.dataset.usersKind, state.usersListUsername);
         return;
       }
 
