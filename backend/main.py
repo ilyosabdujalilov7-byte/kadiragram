@@ -3181,6 +3181,42 @@ def unblock_user(username: str, current_user: dict = Depends(get_current_user)):
     return {"blocked": False}
 
 
+@app.post("/api/blocks/{target_id}")
+def block_user_by_id(target_id: int, current_user: dict = Depends(get_current_user)):
+    """Block a user by numeric ID, avoiding username URL-encoding issues."""
+    me = int(current_user["id"])
+    if target_id == me:
+        raise HTTPException(status_code=400, detail="O'zingizni bloklay olmaysiz.")
+    with get_db() as conn:
+        target = conn.execute("SELECT id FROM users WHERE id = ?", (target_id,)).fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        conn.execute(
+            "INSERT OR IGNORE INTO blocked_users (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)",
+            (me, target_id, utc_now_iso()),
+        )
+        conn.execute(
+            "DELETE FROM follows WHERE (follower_id = ? AND following_id = ?) OR (follower_id = ? AND following_id = ?)",
+            (me, target_id, target_id, me),
+        )
+        conn.execute(
+            "DELETE FROM follow_requests WHERE (requester_id = ? AND target_id = ?) OR (requester_id = ? AND target_id = ?)",
+            (me, target_id, target_id, me),
+        )
+    return {"blocked": True}
+
+
+@app.delete("/api/blocks/{target_id}")
+def unblock_user_by_id(target_id: int, current_user: dict = Depends(get_current_user)):
+    me = int(current_user["id"])
+    with get_db() as conn:
+        conn.execute(
+            "DELETE FROM blocked_users WHERE blocker_id = ? AND blocked_id = ?",
+            (me, target_id),
+        )
+    return {"blocked": False}
+
+
 @app.get("/api/blocks")
 def list_blocked_users(current_user: dict = Depends(get_current_user)):
     with get_db() as conn:
