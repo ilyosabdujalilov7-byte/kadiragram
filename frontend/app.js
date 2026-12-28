@@ -3172,7 +3172,7 @@
                 <div class="profile-more-menu hidden" id="profile-more-menu">
                   ${isMe ? `<button type="button" data-action="open-settings">${ICONS.settings || ""} Sozlamalar</button>` : ""}
                   <button type="button" data-action="share-profile">Profilni ulashish</button>
-                  ${!isMe ? `<button type="button" class="danger" data-action="block-user" data-username="${esc(u.username)}">Bloklash</button>` : ""}
+                  ${!isMe ? `<button type="button" class="danger" data-action="block-user" data-user-id="${Number(u.id)}" data-username="${esc(u.username)}">Bloklash</button>` : ""}
                 </div>
               </div>
               <button type="button" class="icon-btn profile-find-btn" data-nav="search" aria-label="Odamlarni topish" title="Odamlarni topish"><span class="nav-svg">${ICONS.userPlus}</span></button>
@@ -5695,14 +5695,18 @@
         if (state.currentView === "chat") openChatThread(userId);
         else navigate("chat", userId);
       } else if (action === "block-user") {
-        const username = actionEl.getAttribute("data-username");
-        if (!username || !confirm(`@${username} foydalanuvchisini bloklaysizmi?`)) return;
+        const userId = Number(actionEl.getAttribute("data-user-id"));
+        const username = actionEl.getAttribute("data-username") || "foydalanuvchi";
+        if (!Number.isInteger(userId) || userId <= 0 || !confirm(`@${username} foydalanuvchisini bloklaysizmi?`)) return;
+        actionEl.disabled = true;
         try {
-          await api(`/api/users/${encodeURIComponent(username)}/block`, { method: "POST" });
+          await api(`/api/blocks/${userId}`, { method: "POST" });
           showToast("Foydalanuvchi bloklandi", "check");
           navigate("home");
         } catch (err) {
-          showToast(err.message, "alert");
+          showToast(err.message || "Foydalanuvchini bloklab bo'lmadi", "alert");
+        } finally {
+          actionEl.disabled = false;
         }
       } else if (action === "delete-reel") {
         const rid = Number(actionEl.getAttribute("data-reel-id"));
