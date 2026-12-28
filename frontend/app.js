@@ -7286,3 +7286,10 @@
   }));
   document.getElementById("location-field").appendChild(places);
 })();
+
+// Reel: heshteg maydoni video ostida
+(() => {
+  const zone = document.getElementById("dropzone");
+  const field = document.getElementById("reel-hashtag-field");
+  if (zone && field) zone.after(field);
+})();
