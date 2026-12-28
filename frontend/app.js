@@ -2087,7 +2087,7 @@
             <button type="button" class="comment-like-btn ${c.is_liked ? "liked" : ""}" data-comment-like="${c.id}" aria-label="Kommentga like">${c.is_liked ? ICONS.heartFilled : ICONS.heart} <span>${c.likes_count || 0}</span></button>
             <button type="button" class="comment-reply-btn" data-comment-reply="${c.id}">Javob berish</button>
           </div>
-          <div class="comment-replies">${(c.replies || []).map(r => `<div class="comment-reply"><strong data-open-profile="${esc(r.username)}">${esc(r.username)}</strong> ${esc(r.body)}</div>`).join("")}</div>
+          ${renderReplies(c.replies)}
           <form class="comment-reply-form hidden" data-reply-form="${c.id}">
             <input type="text" maxlength="600" placeholder="Javob yozing..." />
             <button type="submit">Yuborish</button>
@@ -2602,19 +2602,7 @@
         list.innerHTML = `<div class="drawer-empty"><span class="empty-icon">${ICONS.comment}</span>Birinchi izohni qoldiring</div>`;
         return;
       }
-      list.innerHTML = items
-        .map(
-          (c) => `
-          <div class="comment-row reel-comment-row">
-            <img class="avatar reel-comment-avatar" src="${esc(avatarUrl(c))}" alt="" />
-            <div class="comment-content">
-              <strong data-open-profile="${esc(c.username)}" data-close-first="reel-comments-modal">${esc(c.username)}${verifiedHtml(c.is_verified)}</strong>
-              <div class="reel-comment-body">${esc(c.body)}</div>
-              <div class="comment-meta"><span>${timeAgo(c.created_at)}</span></div>
-            </div>
-          </div>`
-        )
-        .join("");
+      list.innerHTML = items.map(renderReelComment).join("");
     } catch (err) {
       list.innerHTML = `<div class="drawer-empty">${esc(err.message)}</div>`;
     }
@@ -3395,6 +3383,128 @@
     } catch (error) { showToast(error?.message || "Izohlarni yuklashda xato.", "alert"); }
   }
 
+  function replyHtml(r) {
+    const avatar = r.is_owner ? `<img class="avatar xs" src="${esc(avatarUrl(r))}" alt="" style="vertical-align:middle;margin-right:6px;" />` : "";
+    return `<div class="comment-reply" style="margin-top:6px;">${avatar}<strong data-open-profile="${esc(r.username)}">${esc(r.username)}</strong> ${formatCaption(r.body)}</div>`;
+  }
+
+  // Video egasining javobi ochiq turadi, qolganlari tugma ostida.
+  function renderReplies(replies = []) {
+    const owner = replies.filter((r) => r.is_owner);
+    const others = replies.filter((r) => !r.is_owner);
+    return `<div class="comment-replies">${owner.map(replyHtml).join("")}
+      <button type="button" class="comment-reply-btn kg-more-replies${others.length ? "" : " hidden"}" style="display:block;margin-top:6px;">Yana ${others.length} ta javob ko'rish</button>
+      <div class="kg-other-replies hidden">${others.map(replyHtml).join("")}</div></div>`;
+  }
+
+  function addReply(row, reply) {
+    const box = row?.querySelector(".comment-replies");
+    if (!box) return;
+    if (reply.is_owner) {
+      box.insertAdjacentHTML("afterbegin", replyHtml(reply));
+      return;
+    }
+    box.querySelector(".kg-other-replies").insertAdjacentHTML("beforeend", replyHtml(reply));
+    box.querySelector(".kg-other-replies").classList.remove("hidden");
+    box.querySelector(".kg-more-replies").classList.add("hidden");
+  }
+
+  function renderReelComment(c) {
+    return `
+      <div class="comment-row reel-comment-row">
+        <img class="avatar reel-comment-avatar" src="${esc(avatarUrl(c))}" alt="" />
+        <div class="comment-content">
+          <strong data-open-profile="${esc(c.username)}" data-close-first="reel-comments-modal">${esc(c.username)}${verifiedHtml(c.is_verified)}</strong>
+          <div class="reel-comment-body">${formatCaption(c.body)}</div>
+          <div class="comment-meta"><span>${timeAgo(c.created_at)}</span>
+            <button type="button" class="comment-reply-btn" data-reel-reply="${c.id}" data-username="${esc(c.username)}">Javob berish</button></div>
+          ${renderReplies(c.replies)}
+          <form class="comment-reply-form hidden" data-reel-reply-form="${c.id}">
+            <input type="text" maxlength="600" placeholder="Javob yozing..." />
+            <button type="submit">Yuborish</button>
+          </form>
+        </div>
+      </div>`;
+  }
+
+  document.addEventListener("click", (event) => {
+    const more = event.target.closest(".kg-more-replies");
+    if (more) {
+      more.nextElementSibling.classList.remove("hidden");
+      more.classList.add("hidden");
+    }
+    const reply = event.target.closest("[data-reel-reply]");
+    if (reply) {
+      const form = reply.closest(".comment-content").querySelector("[data-reel-reply-form]");
+      form.classList.toggle("hidden");
+      form.querySelector("input").focus();
+    }
+  }, true);
+
+  document.addEventListener("submit", async (event) => {
+    const form = event.target.closest("[data-reel-reply-form]");
+    if (!form) return;
+    event.preventDefault();
+    const input = form.querySelector("input");
+    const button = form.querySelector('[type="submit"]');
+    const body = input.value.trim();
+    if (!body || button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await api(`/api/reel-comments/${form.dataset.reelReplyForm}/replies`, { method: "POST", body: { body } });
+      addReply(form.closest(".comment-row"), result.reply);
+      input.value = "";
+      form.classList.add("hidden");
+    } catch (error) { showToast(error.message, "alert"); }
+    finally { button.disabled = false; }
+  }, true);
+
+  // "@" yozilganda foydalanuvchilar ro'yxati chiqadi.
+  (() => {
+    const fields = "#reel-comment-input, #post-comments-input, #create-caption, form[data-comment-form] input, [data-reply-form] input, [data-reel-reply-form] input, .insta-person textarea";
+    const list = document.createElement("div");
+    list.style.cssText = "position:fixed;z-index:2147483647;display:none;overflow-y:auto;max-height:220px;background:var(--surface,#16181d);color:var(--text,#fff);border:1px solid var(--border,#333);border-radius:12px;";
+    let field = null, turn = 0;
+    const hide = () => { list.style.display = "none"; turn++; };
+    const pick = (username) => {
+      const at = field.selectionStart;
+      const before = field.value.slice(0, at).replace(/@[A-Za-z0-9._]*$/, `@${username} `);
+      field.value = before + field.value.slice(at);
+      field.focus();
+      field.setSelectionRange(before.length, before.length);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    document.addEventListener("input", async (event) => {
+      const target = event.target;
+      if (!target.matches?.(fields)) return;
+      const match = target.value.slice(0, target.selectionStart).match(/(^|\s)@([A-Za-z0-9._]*)$/);
+      if (!match) return hide();
+      field = target;
+      const mine = ++turn;
+      try {
+        const data = await api(`/api/mention-users?q=${encodeURIComponent(match[2])}`);
+        if (mine !== turn) return;
+        if (!data.users.length) return hide();
+        list.innerHTML = data.users.map((u) => `<button type="button" data-mention="${esc(u.username)}" style="display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;background:none;border:0;color:inherit;font:inherit;text-align:left;"><img class="avatar xs" src="${esc(avatarUrl(u))}" alt="" />${esc(u.username)}</button>`).join("");
+        if (!list.isConnected) document.body.appendChild(list);
+        const box = field.getBoundingClientRect();
+        list.style.display = "block";
+        list.style.left = `${box.left}px`;
+        list.style.width = `${Math.max(box.width, 220)}px`;
+        list.style.top = `${Math.max(8, box.top - list.offsetHeight - 6)}px`;
+      } catch (_) { hide(); }
+    }, true);
+    list.addEventListener("pointerdown", (event) => event.preventDefault());
+    window.addEventListener("click", (event) => {
+      const item = event.target.closest?.("[data-mention]");
+      if (item && list.contains(item)) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        pick(item.dataset.mention);
+        hide();
+      } else if (event.target !== field) hide();
+    }, true);
+  })();
+
   function renderModalComment(c) {
     const canDelete = c.user_id === state.user?.id;
     return `
@@ -3402,14 +3512,14 @@
         <img class="avatar sm" src="${esc(avatarUrl(c))}" alt="${esc(c.username)}" />
         <div class="comment-content">
           <strong style="cursor:pointer;" data-open-profile="${esc(c.username)}" data-close-first="post-modal">${esc(c.username)}</strong>
-          ${esc(c.body)}
+          ${formatCaption(c.body)}
           <div class="comment-meta">
             <span>${timeAgo(c.created_at)}</span>
             <button type="button" class="comment-like-btn ${c.is_liked ? "liked" : ""}" data-comment-like="${c.id}" aria-label="Kommentga like">${c.is_liked ? ICONS.heartFilled : ICONS.heart} <span>${c.likes_count || 0}</span></button>
             <button type="button" class="comment-reply-btn" data-comment-reply="${c.id}">Javob berish</button>
             ${canDelete ? `<button type="button" class="comment-del-btn" data-action="delete-comment" data-comment-id="${c.id}">O'chirish</button>` : ""}
           </div>
-          <div class="comment-replies">${(c.replies || []).map(r => `<div class="comment-reply"><strong data-open-profile="${esc(r.username)}">${esc(r.username)}</strong> ${esc(r.body)}</div>`).join("")}</div>
+          ${renderReplies(c.replies)}
           <form class="comment-reply-form hidden" data-reply-form="${c.id}">
             <input type="text" maxlength="600" placeholder="Javob yozing..." />
             <button type="submit">Yuborish</button>
@@ -5157,8 +5267,7 @@
         try {
           const result = await api(`/api/comments/${id}/replies`, { method: "POST", body: { body } });
           const row = replyForm.closest(".comment-row, .mini-comment");
-          row?.querySelector(".comment-replies")?.insertAdjacentHTML("beforeend",
-            `<div class="comment-reply"><strong data-open-profile="${esc(result.reply.username)}">${esc(result.reply.username)}</strong> ${esc(result.reply.body)}</div>`);
+          addReply(row, result.reply);
           if (input) input.value = ""; replyForm.classList.add("hidden");
         } catch (error) { showToast(error.message, "alert"); }
         finally { if (button) { button.disabled = false; button.dataset.busy = "0"; } }
@@ -6505,14 +6614,7 @@
         const list = $("#reel-comments-list");
         list?.querySelector(".drawer-empty")?.remove();
         if (list && res.comment) {
-          list.insertAdjacentHTML("beforeend", `<div class="comment-row reel-comment-row">
-            <img class="avatar reel-comment-avatar" src="${esc(avatarUrl(res.comment))}" alt="" />
-            <div class="comment-content">
-              <strong data-user-content>${esc(res.comment.username)}${verifiedHtml(res.comment.is_verified)}</strong>
-              <div class="reel-comment-body">${esc(res.comment.body)}</div>
-              <div class="comment-meta"><span>${timeAgo(res.comment.created_at)}</span></div>
-            </div>
-          </div>`);
+          list.insertAdjacentHTML("beforeend", renderReelComment(res.comment));
           list.scrollTop = list.scrollHeight;
         }
         const cnt = document.querySelector(`.reel-card[data-reel-id="${rid}"] .reel-comment-count`);
@@ -7285,6 +7387,13 @@
     document.getElementById("create-location").value = name;
   }));
   document.getElementById("location-field").appendChild(places);
+})();
+
+// Reel: heshteg maydoni video ostida
+(() => {
+  const zone = document.getElementById("dropzone");
+  const field = document.getElementById("reel-hashtag-field");
+  if (zone && field) zone.after(field);
 })();
 
 // Reel: heshteg maydoni video ostida
