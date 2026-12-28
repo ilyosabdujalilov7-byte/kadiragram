@@ -196,6 +196,15 @@ async def lifespan(_: FastAPI):
             FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS reel_comment_replies (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            comment_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            body TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (comment_id) REFERENCES reel_comments(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )""")
         # Hikoyalar avtomatik 24 soatda tugamasin: eski va yangi hikoyalar saqlanadi.
         conn.execute(
             "UPDATE stories SET expires_at = ?",
@@ -593,7 +602,7 @@ def _fetch_post_dict(conn: sqlite3.Connection, post_id: int, viewer_id: int, pre
                    WHERE r.comment_id = ? ORDER BY r.created_at ASC""",
                 (c["id"],),
             ).fetchall()
-            comment["replies"] = [{**dict(r), "is_verified": bool(r["is_verified"])} for r in replies]
+            comment["replies"] = [{**dict(r), "is_verified": bool(r["is_verified"]), "is_owner": r["user_id"] == item["user_id"]} for r in replies]
             item["recent_comments"].append(comment)
     else:
         item["recent_comments"] = []
@@ -1505,7 +1514,7 @@ async def send_message_media(
 
 
 
-async def _deliver_mention_messages(conn, text: str, actor: dict, kind: str, content_id: int, media_url: str = ""):
+async def _deliver_mention_messages(conn, text: str, actor: dict, kind: str, content_id: int, media_url: str = "", where: str = ""):
     """Send a contextual DM card to each account explicitly mentioned with @username."""
     usernames = list(dict.fromkeys(re.findall(r"(?<![A-Za-z0-9._])@([A-Za-z0-9._]{2,30})", text or "")))
     targets = []
@@ -1523,7 +1532,18 @@ async def _deliver_mention_messages(conn, text: str, actor: dict, kind: str, con
             "INSERT INTO direct_messages (sender_id, recipient_id, body, created_at) VALUES (?, ?, ?, ?)",
             (actor["id"], target["id"], body, created_at),
         )
-        targets.append({"id": int(target["id"]), "message": {
+        place = where or {"post": "postda", "reel": "reelda", "story": "hikoyada", "note": "zametkada"}.get(kind, "")
+        note_text = f"sizni {place} atmetka qildi"
+        post_id = int(content_id) if kind == "post" else None
+        reel_id = int(content_id) if kind == "reel" else None
+        conn.execute(
+            "INSERT INTO notifications (recipient_id, actor_id, type, post_id, reel_id, message, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+            (target["id"], actor["id"], "mention", post_id, reel_id, note_text, created_at),
+        )
+        targets.append({"id": int(target["id"]), "notification": {
+            "actor_id": int(actor["id"]), "actor_username": actor.get("username", ""), "type": "mention",
+            "post_id": post_id, "reel_id": reel_id, "message": note_text, "created_at": created_at,
+        }, "message": {
             "id": cursor.lastrowid, "sender_id": int(actor["id"]), "recipient_id": int(target["id"]),
             "sender_username": actor.get("username", ""), "body": body, "created_at": created_at,
         }})
@@ -1533,6 +1553,7 @@ async def _deliver_mention_messages(conn, text: str, actor: dict, kind: str, con
 async def _push_mention_messages(targets):
     for target in targets or []:
         await ws_manager.send_to_user(target["id"], {"type": "dm_message", "message": target["message"]})
+        await ws_manager.send_to_user(target["id"], {"type": "notification", "notification": target["notification"]})
 
 
 async def _retry_database_operation(operation, action: str):
@@ -2222,7 +2243,7 @@ async def create_post_comment(post_id: int, payload: ReelCommentRequest, current
     with get_db() as mention_conn:
         post_media = mention_conn.execute("SELECT image_url FROM posts WHERE id = ?", (post_id,)).fetchone()
         mention_targets = await _deliver_mention_messages(mention_conn, body, current_user, "post", post_id,
-            post_media["image_url"] if post_media else "")
+            post_media["image_url"] if post_media else "", "izohda")
     await _push_mention_messages(mention_targets)
     return {"comment": comment, "comments_count": comments_count}
 
@@ -2267,7 +2288,7 @@ async def create_comment_reply(comment_id: int, payload: ReelCommentRequest, cur
         raise HTTPException(status_code=400, detail="Javob 1–600 belgi bo'lishi kerak.")
     with get_db() as conn:
         comment = conn.execute(
-            """SELECT c.id, c.user_id, c.post_id, p.user_id AS post_owner_id
+            """SELECT c.id, c.user_id, c.post_id, p.user_id AS post_owner_id, p.image_url
                FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ?""",
             (comment_id,),
         ).fetchone()
@@ -2284,7 +2305,11 @@ async def create_comment_reply(comment_id: int, payload: ReelCommentRequest, cur
                FROM comment_replies r JOIN users u ON u.id = r.user_id WHERE r.id = ?""",
             (cursor.lastrowid,),
         ).fetchone()
-    return {"reply": {**dict(row), "is_verified": bool(row["is_verified"])}}
+        mention_targets = await _deliver_mention_messages(conn, body, current_user, "post", comment["post_id"],
+            comment["image_url"], "izohda")
+    await _notify_reply(comment["user_id"], current_user, comment["post_id"], None, row["created_at"])
+    await _push_mention_messages(mention_targets)
+    return {"reply": {**dict(row), "is_verified": bool(row["is_verified"]), "is_owner": me == comment["post_owner_id"]}}
 
 
 def _post_views_table(conn) -> None:
@@ -2469,7 +2494,21 @@ def list_reel_comments(reel_id: int, current_user: dict = Depends(get_current_us
                WHERE c.reel_id = ? ORDER BY c.created_at ASC LIMIT 200""",
             (reel_id,),
         ).fetchall()
-    return {"comments": [{**dict(row), "is_verified": bool(row["is_verified"])} for row in rows]}
+        comments = [{**dict(row), "is_verified": bool(row["is_verified"]), "replies": []} for row in rows]
+        by_id = {c["id"]: c for c in comments}
+        replies = conn.execute(
+            """SELECT r.id, r.comment_id, r.user_id, r.body, r.created_at,
+                      u.username, u.full_name, u.avatar_url, u.is_verified
+               FROM reel_comment_replies r JOIN users u ON u.id = r.user_id
+               JOIN reel_comments c ON c.id = r.comment_id
+               WHERE c.reel_id = ? ORDER BY r.created_at ASC""",
+            (reel_id,),
+        ).fetchall()
+        for r in replies:
+            if r["comment_id"] in by_id:
+                by_id[r["comment_id"]]["replies"].append(
+                    {**dict(r), "is_verified": bool(r["is_verified"]), "is_owner": r["user_id"] == reel["user_id"]})
+    return {"comments": comments}
 
 
 @app.post("/api/reels/{reel_id}/comments", status_code=status.HTTP_201_CREATED)
@@ -2514,9 +2553,69 @@ async def create_reel_comment(reel_id: int, payload: ReelCommentRequest, current
     with get_db() as mention_conn:
         reel_media = mention_conn.execute("SELECT media_url FROM reels WHERE id = ?", (reel_id,)).fetchone()
         mention_targets = await _deliver_mention_messages(mention_conn, body, current_user, "reel", reel_id,
-            reel_media["media_url"] if reel_media else "")
+            reel_media["media_url"] if reel_media else "", "izohda")
     await _push_mention_messages(mention_targets)
     return {"comment": comment, "comments_count": comments_count}
+
+
+async def _notify_reply(recipient_id: int, actor: dict, post_id, reel_id, created_at: str):
+    if recipient_id == actor["id"]:
+        return
+    message = "izohingizga javob yozdi"
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO notifications (recipient_id, actor_id, type, post_id, reel_id, message, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+            (recipient_id, actor["id"], "comment_reply", post_id, reel_id, message, created_at),
+        )
+    await ws_manager.send_to_user(recipient_id, {"type": "notification", "notification": {
+        "actor_id": actor["id"], "actor_username": actor["username"], "type": "comment_reply",
+        "post_id": post_id, "reel_id": reel_id, "message": message, "created_at": created_at}})
+
+
+@app.post("/api/reel-comments/{comment_id}/replies", status_code=status.HTTP_201_CREATED)
+async def create_reel_comment_reply(comment_id: int, payload: ReelCommentRequest, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    body = payload.body.strip()
+    if not body or len(body) > 600:
+        raise HTTPException(status_code=400, detail="Javob 1–600 belgi bo'lishi kerak.")
+    with get_db() as conn:
+        comment = conn.execute(
+            """SELECT c.user_id, c.reel_id, r.user_id AS owner_id, r.media_url
+               FROM reel_comments c JOIN reels r ON r.id = c.reel_id WHERE c.id = ?""",
+            (comment_id,),
+        ).fetchone()
+        if not comment:
+            raise HTTPException(status_code=404, detail="Komment topilmadi.")
+        _require_user_content_access(conn, comment["owner_id"], me)
+        reply_id = conn.execute(
+            "INSERT INTO reel_comment_replies (comment_id, user_id, body, created_at) VALUES (?, ?, ?, ?) RETURNING id",
+            (comment_id, me, body, utc_now_iso()),
+        ).fetchone()["id"]
+        row = conn.execute(
+            """SELECT r.id, r.comment_id, r.user_id, r.body, r.created_at,
+                      u.username, u.full_name, u.avatar_url, u.is_verified
+               FROM reel_comment_replies r JOIN users u ON u.id = r.user_id
+               WHERE r.id = ?""",
+            (reply_id,),
+        ).fetchone()
+        mention_targets = await _deliver_mention_messages(conn, body, current_user, "reel", comment["reel_id"],
+            comment["media_url"], "izohda")
+    await _notify_reply(comment["user_id"], current_user, None, comment["reel_id"], row["created_at"])
+    await _push_mention_messages(mention_targets)
+    return {"reply": {**dict(row), "is_verified": bool(row["is_verified"]), "is_owner": me == comment["owner_id"]}}
+
+
+@app.get("/api/mention-users")
+def mention_users(q: str = Query(default="", max_length=30), current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT id, username, full_name, avatar_url FROM users
+               WHERE id != ? AND (username LIKE ? OR full_name LIKE ?)
+               ORDER BY username LIMIT 100""",
+            (current_user["id"], f"%{q}%", f"%{q}%"),
+        ).fetchall()
+        users = [dict(r) for r in rows if not _is_blocked(conn, current_user["id"], r["id"])]
+    return {"users": users}
 
 
 @app.get("/api/notifications")
