@@ -2536,10 +2536,9 @@
                 : ""
             }
           </div>
-          ${r.caption ? `<div class="reel-caption">${formatCaption(r.caption)}</div>` : ""}
           ${(() => {
-            const tags = [...new Set((String(r.caption || "").match(/#[a-zA-Z0-9_\u0400-\u04FF]+/g) || []))];
-            return tags.length ? `<div class="reel-hashtag-row" aria-label="Reels heshteglari">${tags.map(tag => `<button type="button" class="reel-hashtag-chip" data-jump-tag="${esc(tag.slice(1))}">${esc(tag)}</button>`).join("")}</div>` : "";
+            const text = String(r.caption || "").replace(/(^|\s)#[a-zA-Z0-9_\u0400-\u04FF]+/g, "$1").trim();
+            return text ? `<div class="reel-caption">${formatCaption(text)}</div>` : "";
           })()}
           <div class="reel-under-actions">
             <button type="button" class="reel-under-action reel-under-comment" data-action="reel-comments" data-reel-id="${r.id}">
