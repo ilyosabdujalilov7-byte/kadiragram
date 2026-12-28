@@ -2305,10 +2305,22 @@ async def create_comment_reply(comment_id: int, payload: ReelCommentRequest, cur
                FROM comment_replies r JOIN users u ON u.id = r.user_id WHERE r.id = ?""",
             (cursor.lastrowid,),
         ).fetchone()
-        mention_targets = await _deliver_mention_messages(conn, body, current_user, "post", comment["post_id"],
-            comment["image_url"], "izohda")
-    await _notify_reply(comment["user_id"], current_user, comment["post_id"], None, row["created_at"])
-    await _push_mention_messages(mention_targets)
+        try:
+            mention_targets = await _deliver_mention_messages(
+                conn, body, current_user, "post", comment["post_id"], comment["image_url"], "izohda"
+            )
+        except Exception as exc:
+            # A mention/DM notification must never cancel a successfully written reply.
+            print(f"[Kadiragram] Reply mention delivery skipped: {exc}")
+            mention_targets = []
+    try:
+        await _notify_reply(comment["user_id"], current_user, comment["post_id"], None, row["created_at"])
+    except Exception as exc:
+        print(f"[Kadiragram] Reply notification skipped: {exc}")
+    try:
+        await _push_mention_messages(mention_targets)
+    except Exception as exc:
+        print(f"[Kadiragram] Reply mention push skipped: {exc}")
     return {"reply": {**dict(row), "is_verified": bool(row["is_verified"]), "is_owner": me == comment["post_owner_id"]}}
 
 
