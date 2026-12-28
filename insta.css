@@ -22,3 +22,34 @@
   #profile-tabs { display:flex; }
   #profile-tabs .profile-tab { flex:1; justify-content:center; font-size:24px; }
 }
+
+
+/* Notes: allow tagged usernames and longer note text to wrap without squeezing. */
+.insta-note {
+  width: 116px;
+  min-width: 116px;
+}
+.insta-note small {
+  max-width: 116px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.25;
+}
+.insta-bubble {
+  width: max-content;
+  min-width: 72px;
+  max-width: 132px;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  text-align: center;
+  line-height: 1.3;
+}
+@media (max-width: 520px) {
+  #insta-notes { gap: 10px; padding-inline: 10px; }
+  .insta-note { width: 104px; min-width: 104px; }
+  .insta-note small { max-width: 104px; }
+  .insta-bubble { max-width: 120px; }
+}
