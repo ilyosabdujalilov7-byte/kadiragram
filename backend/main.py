@@ -695,6 +695,96 @@ def _ensure_messages_table(conn: sqlite3.Connection) -> None:
     return None
 
 
+
+class LiveStartRequest(BaseModel):
+    title: str = ""
+
+class LiveJoinRequest(BaseModel):
+    room_name: str
+
+def _livekit_config():
+    url = os.getenv("LIVEKIT_URL", "").strip()
+    key = os.getenv("LIVEKIT_API_KEY", "").strip()
+    secret = os.getenv("LIVEKIT_API_SECRET", "").strip()
+    if not (url and key and secret):
+        raise HTTPException(status_code=503, detail="LiveKit sozlamalari topilmadi.")
+    return url.replace("wss://", "https://", 1).replace("ws://", "http://", 1), url, key, secret
+
+@app.get("/api/live/rooms")
+async def list_live_rooms(current_user: dict = Depends(get_current_user)):
+    from livekit import api as lkapi
+    host, url, key, secret = _livekit_config()
+    lk = lkapi.LiveKitAPI(host, api_key=key, api_secret=secret)
+    try:
+        result = await lk.room.list_rooms(lkapi.ListRoomsRequest())
+        rooms = []
+        for room in result.rooms:
+            try:
+                meta = json.loads(room.metadata or "{}")
+            except (TypeError, ValueError):
+                continue
+            if meta.get("app") == "kadiragram_live":
+                rooms.append({"room_name": room.name, "username": meta.get("username", "user"), "title": meta.get("title", ""), "viewers": max(0, int(room.num_participants or 0)-1)})
+        return {"rooms": rooms}
+    finally:
+        await lk.aclose()
+
+@app.post("/api/live/start")
+async def start_live(payload: LiveStartRequest, current_user: dict = Depends(get_current_user)):
+    from livekit import api as lkapi
+    host, url, key, secret = _livekit_config()
+    room_name = "kg-live-" + uuid.uuid4().hex[:20]
+    metadata = json.dumps({"app":"kadiragram_live","host_id":str(current_user["id"]),"username":current_user.get("username","user"),"title":payload.title.strip()[:120]}, ensure_ascii=False)
+    lk = lkapi.LiveKitAPI(host, api_key=key, api_secret=secret)
+    try:
+        await lk.room.create_room(lkapi.CreateRoomRequest(name=room_name, empty_timeout=60, departure_timeout=15, max_participants=500, metadata=metadata))
+        token = (lkapi.AccessToken(key, secret).with_identity("u-"+str(current_user["id"])).with_name(current_user.get("username","user")).with_grants(lkapi.VideoGrants(room_join=True, room=room_name, can_publish=True, can_subscribe=True)).to_jwt())
+        return {"token":token,"url":url,"room_name":room_name}
+    finally:
+        await lk.aclose()
+
+@app.post("/api/live/join")
+async def join_live(payload: LiveJoinRequest, current_user: dict = Depends(get_current_user)):
+    from livekit import api as lkapi
+    host, url, key, secret = _livekit_config()
+    if not re.fullmatch(r"kg-live-[a-f0-9]{20}", payload.room_name):
+        raise HTTPException(status_code=400, detail="Jonli efir manzili noto'g'ri.")
+    lk = lkapi.LiveKitAPI(host, api_key=key, api_secret=secret)
+    try:
+        result = await lk.room.list_rooms(lkapi.ListRoomsRequest(names=[payload.room_name]))
+        if not result.rooms:
+            raise HTTPException(status_code=404, detail="Jonli efir tugagan.")
+        try:
+            meta = json.loads(result.rooms[0].metadata or "{}")
+        except (TypeError, ValueError):
+            meta = {}
+        if meta.get("app") != "kadiragram_live":
+            raise HTTPException(status_code=404, detail="Jonli efir topilmadi.")
+        token = (lkapi.AccessToken(key, secret).with_identity("u-"+str(current_user["id"])).with_name(current_user.get("username","user")).with_grants(lkapi.VideoGrants(room_join=True, room=payload.room_name, can_publish=False, can_subscribe=True)).to_jwt())
+        return {"token":token,"url":url,"room_name":payload.room_name}
+    finally:
+        await lk.aclose()
+
+@app.post("/api/live/stop")
+async def stop_live(payload: LiveJoinRequest, current_user: dict = Depends(get_current_user)):
+    from livekit import api as lkapi
+    host, url, key, secret = _livekit_config()
+    lk = lkapi.LiveKitAPI(host, api_key=key, api_secret=secret)
+    try:
+        result = await lk.room.list_rooms(lkapi.ListRoomsRequest(names=[payload.room_name]))
+        if not result.rooms:
+            return {"success":True}
+        try:
+            meta = json.loads(result.rooms[0].metadata or "{}")
+        except (TypeError, ValueError):
+            meta = {}
+        if meta.get("app") != "kadiragram_live" or meta.get("host_id") != str(current_user["id"]):
+            raise HTTPException(status_code=403, detail="Faqat efir egasi tugata oladi.")
+        await lk.room.delete_room(lkapi.DeleteRoomRequest(room=payload.room_name))
+        return {"success":True}
+    finally:
+        await lk.aclose()
+
 @app.get("/api/call-config")
 async def get_call_config(current_user: dict = Depends(get_current_user)):
     """Return fresh, short-lived Xirsys ICE credentials without exposing API secrets."""
