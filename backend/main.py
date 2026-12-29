@@ -9,6 +9,11 @@ import json
 import os
 import hmac
 import io
+import os
+import html
+import urllib.parse
+import urllib.request
+import urllib.error
 import random
 import re
 import sqlite3
@@ -100,6 +105,37 @@ class DeleteMessageRequest(BaseModel):
 
 def _hash_otp(code: str) -> str:
     return hashlib.sha256(code.encode("utf-8")).hexdigest()
+
+
+def _notify_admin_new_registration(username: str, email: str, full_name: str, user_id: int) -> None:
+    """Send registration metadata to the site admin; never send passwords."""
+    bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    admin_id = os.getenv("ADMIN_TELEGRAM_ID", "").strip()
+    if not bot_token or not admin_id:
+        print("Registration notification skipped: TELEGRAM_BOT_TOKEN or ADMIN_TELEGRAM_ID is missing.")
+        return
+
+    message = (
+        "🔔 <b>KADIRAGRAM — YANGI FOYDALANUVCHI</b>\\n\\n"
+        f"Login: <code>{html.escape(username)}</code>\\n"
+        f"Email: <code>{html.escape(email)}</code>\\n"
+        f"Ism: {html.escape(full_name)}\\n"
+        f"User ID: <code>{user_id}</code>"
+    )
+    url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+    body = urllib.parse.urlencode({
+        "chat_id": admin_id,
+        "text": message,
+        "parse_mode": "HTML",
+    }).encode("utf-8")
+    request = urllib.request.Request(url, data=body, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            if response.status != 200:
+                print(f"Registration notification returned HTTP {response.status}.")
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        # A Telegram outage must not turn a successful registration into a 500.
+        print(f"Registration notification failed: {exc}")
 
 
 class ConnectionManager:
@@ -862,6 +898,7 @@ def register(payload: RegisterRequest):
         user_id = cur.lastrowid
         user = _serialize_user_stats(conn, user_id, user_id)
 
+    _notify_admin_new_registration(username, email, full_name, user_id)
     return {"token": create_token(user_id, username), "user": user}
 
 

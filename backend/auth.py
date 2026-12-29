@@ -215,6 +215,7 @@ def get_current_user(authorization: Optional[str] = Header(default=None)) -> dic
 
 router = APIRouter(prefix="/api/auth/telegram", tags=["telegram-otp"])
 
+
 BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 BOT_USERNAME = os.environ.get("TELEGRAM_BOT_USERNAME", "kadiragram_uz_bot").strip()
 
