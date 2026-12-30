@@ -3972,8 +3972,12 @@
   window.kgStartLiveCamera = async function () {
     const panel = $("#camera-capture-panel");
     if (!panel) throw new Error("Kamera oynasi topilmadi.");
-    panel.classList.add("is-live");
     await startCameraCapture();
+    if (state.cameraStream) {
+      panel.classList.add("is-live");
+      $("#camera-start-btn")?.classList.add("hidden");
+      $("#camera-live-tools").textContent = "Effektni tanlang. Pastdagi 🔴 RES tugmasini bossangiz jonli efir boshlanadi.";
+    }
   };
   window.kgGetLiveCameraStream = function () {
     return state.cameraStream || null;
