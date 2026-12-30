@@ -4103,6 +4103,15 @@
   }
 
   function openCreateModal(mode = "post") {
+    // A live broadcast is a camera page, never the normal upload dialog.
+    if (mode === "live") {
+      if (typeof window.kgOpenLiveCamera === "function") {
+        window.kgOpenLiveCamera();
+      } else {
+        showToast("Jonli efir moduli yuklanmadi. Sahifani yangilang.", "alert");
+      }
+      return;
+    }
     state.createMode = mode;
     setCreateMode(mode);
     $("#create-error").classList.add("hidden");
