@@ -3870,6 +3870,44 @@
     }
   }
 
+
+  // Public camera bridge for Kadiragram Live: reuse the same camera UI and face filters.
+  window.kgStartLiveCamera = async () => {
+    state.kgLiveCameraMode = true;
+    await startCameraCapture();
+    return state.cameraStream;
+  };
+  window.kgGetLiveCameraStream = () => {
+    const preview = $("#camera-live-preview");
+    if (!state.cameraStream || !preview?.videoWidth) throw new Error("Kamera hali tayyor emas.");
+    if (state.kgLiveCanvasStream) state.kgLiveCanvasStream.getTracks().forEach((track) => track.stop());
+    const canvas = document.createElement("canvas");
+    canvas.width = preview.videoWidth;
+    canvas.height = preview.videoHeight;
+    const context = canvas.getContext("2d");
+    state.kgLiveDrawing = true;
+    const draw = () => {
+      if (!state.kgLiveDrawing) return;
+      drawCameraFrame(context, canvas, preview);
+      state.kgLiveFrame = requestAnimationFrame(draw);
+    };
+    draw();
+    const output = canvas.captureStream(30);
+    state.cameraStream.getAudioTracks().filter((track) => track.readyState === "live").forEach((track) => output.addTrack(track));
+    state.kgLiveCanvasStream = output;
+    return output;
+  };
+  window.kgStopLiveCamera = () => {
+    state.kgLiveDrawing = false;
+    if (state.kgLiveFrame) cancelAnimationFrame(state.kgLiveFrame);
+    state.kgLiveFrame = 0;
+    if (state.kgLiveCanvasStream) state.kgLiveCanvasStream.getTracks().forEach((track) => track.stop());
+    state.kgLiveCanvasStream = null;
+    state.kgLiveCameraMode = false;
+    stopCameraStream();
+    closeCameraCapturePage();
+  };
+
   function applyCameraEffect() {
     const effect = selectedCameraEffect();
     const preview = $("#camera-live-preview");
