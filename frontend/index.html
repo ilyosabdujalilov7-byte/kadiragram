@@ -415,6 +415,8 @@
     .feed-mode-switch, .search-tabs { display:flex; flex-wrap:wrap; gap:8px; }
     .feed-mode-btn, .explore-filter { border:1px solid var(--border); background:transparent; color:var(--text-muted); border-radius:999px; padding:7px 14px; font-weight:600; font-size:.85rem; }
     .feed-mode-btn.active, .explore-filter.active { background:var(--surface-soft); color:var(--text); }
+    .live-feed-mode-btn { color:#fb7185; border-color:rgba(244,63,94,.45); font-weight:700; }
+    .live-feed-mode-btn:hover { background:rgba(244,63,94,.12); color:#fb7185; }
     .search-header, .explore-header { display:flex; flex-direction:column; gap:12px; }
 
     .chat-sidebar { display:flex; flex-direction:column; min-height:0; overflow-y:auto; border-right:1px solid var(--border); }
@@ -625,6 +627,7 @@
               <div id="live-status-pill" class="live-pill">Jonli</div>
               <div class="feed-mode-switch">
                 <button type="button" class="feed-mode-btn active" data-feed-mode="all">Tavsiyalar</button>
+                <button type="button" class="feed-mode-btn live-feed-mode-btn" id="home-live-broadcast-btn">🔴 Jonli efir</button>
                 <button type="button" class="feed-mode-btn" data-feed-mode="following">Obunalar</button>
               </div>
             </div>
@@ -880,9 +883,9 @@
     </div>
   <div id="story-modal" class="story-modal hidden"><div id="story-frame" class="story-frame"><div id="story-progress" class="story-progress"></div><header class="story-header"><div id="story-author-info" class="story-author-info"></div><div class="story-controls"><button id="story-pause-btn" type="button" class="story-icon-btn" aria-label="Pauza"></button><button id="story-mute-btn" type="button" class="story-icon-btn hidden" aria-label="Ovoz"></button><button id="story-delete-btn" type="button" class="story-icon-btn hidden" aria-label="O'chirish"><span class="nav-svg" data-icon="trash"></span></button><button id="story-close-btn" type="button" class="story-icon-btn" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div></header><button id="story-prev" type="button" class="story-nav-zone prev" aria-label="Oldingi hikoya"></button><button id="story-next" type="button" class="story-nav-zone next" aria-label="Keyingi hikoya"></button><img id="story-img" class="story-img hidden" alt="Hikoya" /><video id="story-video" class="story-video hidden" playsinline></video><div id="story-text-overlay" class="story-text-overlay hidden"></div><div id="story-caption" class="story-caption hidden"></div><footer class="story-footer"><button id="story-views" type="button" class="story-views-btn"></button><button id="story-like-btn" type="button" class="story-like-btn hidden" aria-label="Hikoyaga like"></button></footer><div id="story-viewers-panel" class="story-viewers-panel hidden"><div class="story-viewers-header"><strong>Hikoya faolligi</strong><button id="story-viewers-close" type="button" class="icon-btn" aria-label="Yopish"><span class="nav-svg" data-icon="close"></span></button></div><div class="story-activity-section"><strong>Ko'rganlar</strong><div id="story-viewers-list" class="story-viewers-list"></div></div></div></div></div>
 
-  <script src="app.js?v=20261230-livecamera1"></script>
+  <script src="app.js?v=20261230-livecamera5"></script>
   <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
-  <script src="live.js?v=20261230-live5"></script>
+  <script src="live.js?v=20261230-live11"></script>
   <script src="insta.js?v=20261226-17" defer></script>
   <script>
   (() => {
