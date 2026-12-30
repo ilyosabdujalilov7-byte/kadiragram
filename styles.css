@@ -472,14 +472,16 @@ a:hover {
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: var(--primary);
+  background: #2498ff;
   color: #fff;
   font-size: 9px;
   font-weight: 800;
   margin-left: 4px;
   vertical-align: middle;
   flex-shrink: 0;
+  animation: kgVerifiedSpin 4s linear infinite;
 }
+@keyframes kgVerifiedSpin { to { transform: rotate(360deg); } }
 
 .verified-badge svg {
   width: 10px;
