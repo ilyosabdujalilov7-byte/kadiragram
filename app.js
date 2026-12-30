@@ -5526,12 +5526,17 @@
       $(id)?.addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark", true));
     });
 
-    $$("[data-feed-mode]").forEach((btn) => {
+    $("[data-feed-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.feedMode = btn.getAttribute("data-feed-mode");
-        $$("[data-feed-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+        $("[data-feed-mode]").forEach((b) => b.classList.toggle("active", b === btn));
         loadFeed();
       });
+    });
+    $("#home-live-broadcast-btn")?.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (typeof window.kgOpenLiveCamera === "function") window.kgOpenLiveCamera();
+      else showToast("Jonli efir kamerasi yuklanmadi. Sahifani yangilang.", "alert");
     });
 
     $("#new-posts-banner")?.addEventListener("click", () => {
