@@ -23,16 +23,16 @@ async function showCamera(){
   old?.remove();
   try {
     if (typeof window.kgStartLiveCamera !== "function") throw new Error("Kamera moduli yuklanmagan. Sahifani yangilang.");
-    await window.kgStartLiveCamera();
+    const cameraStream = await window.kgStartLiveCamera();
     const panel=document.querySelector("#camera-capture-panel");
-    if(!panel || !window.kgGetLiveCameraStream) throw new Error("Kamera oynasi ochilmadi.");
+    if(!cameraStream?.getVideoTracks?.().some(track => track.readyState === "live") || !panel || !window.kgGetLiveCameraStream) throw new Error("Kamera ochilmadi. Kamera ruxsatini tekshirib, qayta urinib ko‘ring.");
     const res=document.createElement("button");
     res.id="kg-live-start-res";
     res.type="button";
-    res.textContent="🔴 RES";
+    res.innerHTML="<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3\" fill=\"currentColor\"/><path d=\"M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M2.8 2.8a13 13 0 0 0 0 18.4M21.2 2.8a13 13 0 0 1 0 18.4\"/></svg>";
     res.style.cssText="position:fixed;z-index:100050;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:82px;height:82px;border-radius:50%;border:6px solid white;background:#e11d48;color:white;font-size:19px;font-weight:800;box-shadow:0 4px 24px #0008";
     res.addEventListener("click",async()=>{
-      try { camStream=window.kgGetLiveCameraStream(); res.disabled=true; res.textContent="⏳"; await startBroadcast(); }
+      try { camStream=window.kgGetLiveCameraStream(); res.disabled=true; res.textContent="..."; await startBroadcast(); }
       catch(err){res.disabled=false;res.textContent="🔴 RES";alert(err.message||"Jonli efirni boshlab bo‘lmadi.");}
     });
     document.body.append(res);
