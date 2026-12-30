@@ -785,6 +785,19 @@ async def stop_live(payload: LiveJoinRequest, current_user: dict = Depends(get_c
     finally:
         await lk.aclose()
 
+@app.get("/api/live/viewers")
+async def live_viewers(room_name: str, current_user: dict = Depends(get_current_user)):
+    from livekit import api as lkapi
+    host, url, key, secret = _livekit_config()
+    if not re.fullmatch(r"kg-live-[a-f0-9]{20}", room_name):
+        raise HTTPException(status_code=400, detail="Jonli efir manzili noto'g'ri.")
+    lk = lkapi.LiveKitAPI(host, api_key=key, api_secret=secret)
+    try:
+        result = await lk.room.list_participants(lkapi.ListParticipantsRequest(room=room_name))
+        return {"viewers": [{"username": p.name or p.identity, "identity": p.identity} for p in result.participants]}
+    finally:
+        await lk.aclose()
+
 @app.get("/api/call-config")
 async def get_call_config(current_user: dict = Depends(get_current_user)):
     """Return fresh, short-lived Xirsys ICE credentials without exposing API secrets."""
