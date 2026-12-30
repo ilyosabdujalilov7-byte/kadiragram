@@ -710,6 +710,22 @@ def _livekit_config():
         raise HTTPException(status_code=503, detail="LiveKit sozlamalari topilmadi.")
     return url.replace("wss://", "https://", 1).replace("ws://", "http://", 1), url, key, secret
 
+def _live_host(viewer_id, host_id):
+    """Efir egasini qaytaradi; yopiq akkaunt efiri faqat egasi va obunachilariga ko'rinadi."""
+    try:
+        host_id = int(host_id)
+    except (TypeError, ValueError):
+        return None
+    with get_db() as conn:
+        user = conn.execute("SELECT username, avatar_url, is_private FROM users WHERE id = ?", (host_id,)).fetchone()
+        if not user:
+            return None
+        if user["is_private"] and host_id != viewer_id and not conn.execute(
+            "SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?", (viewer_id, host_id)
+        ).fetchone():
+            return None
+        return {"username": user["username"], "avatar_url": user["avatar_url"] or ""}
+
 @app.get("/api/live/rooms")
 async def list_live_rooms(current_user: dict = Depends(get_current_user)):
     from livekit import api as lkapi
@@ -723,8 +739,9 @@ async def list_live_rooms(current_user: dict = Depends(get_current_user)):
                 meta = json.loads(room.metadata or "{}")
             except (TypeError, ValueError):
                 continue
-            if meta.get("app") == "kadiragram_live":
-                rooms.append({"room_name": room.name, "username": meta.get("username", "user"), "title": meta.get("title", ""), "viewers": max(0, int(room.num_participants or 0)-1)})
+            owner = _live_host(current_user["id"], meta.get("host_id")) if meta.get("app") == "kadiragram_live" else None
+            if owner:
+                rooms.append({"room_name": room.name, "username": owner["username"], "avatar_url": owner["avatar_url"], "is_mine": meta.get("host_id") == str(current_user["id"]), "title": meta.get("title", ""), "viewers": max(0, int(room.num_participants or 0)-1)})
         return {"rooms": rooms}
     finally:
         await lk.aclose()
@@ -760,6 +777,8 @@ async def join_live(payload: LiveJoinRequest, current_user: dict = Depends(get_c
             meta = {}
         if meta.get("app") != "kadiragram_live":
             raise HTTPException(status_code=404, detail="Jonli efir topilmadi.")
+        if not _live_host(current_user["id"], meta.get("host_id")):
+            raise HTTPException(status_code=403, detail="Bu yopiq akkaunt. Efirni faqat obunachilar ko'ra oladi.")
         token = (lkapi.AccessToken(key, secret).with_identity("u-"+str(current_user["id"])).with_name(current_user.get("username","user")).with_grants(lkapi.VideoGrants(room_join=True, room=payload.room_name, can_publish=False, can_subscribe=True)).to_jwt())
         return {"token":token,"url":url,"room_name":payload.room_name}
     finally:
@@ -799,6 +818,8 @@ async def live_viewers(room_name: str, current_user: dict = Depends(get_current_
         meta = json.loads(rooms.rooms[0].metadata or "{}")
         if meta.get("app") != "kadiragram_live":
             raise HTTPException(status_code=404, detail="Jonli efir topilmadi.")
+        if not _live_host(current_user["id"], meta.get("host_id")):
+            raise HTTPException(status_code=403, detail="Bu efirni ko'rishga ruxsat yo'q.")
         result = await lk.room.list_participants(lkapi.ListParticipantsRequest(room=room_name))
         viewers = [{"username": p.name or p.identity, "identity": p.identity} for p in result.participants if p.identity != "u-" + str(meta.get("host_id", ""))]
         return {"viewers": viewers}
