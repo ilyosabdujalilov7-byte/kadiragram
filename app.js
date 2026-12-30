@@ -4110,6 +4110,11 @@
   }
 
   function setCreateMode(mode) {
+    // Live mode bypasses the regular post/reel upload form.
+    if (mode === "live" && typeof window.kgOpenLiveCamera === "function") {
+      window.kgOpenLiveCamera();
+      return;
+    }
     state.createMode = mode;
     const submitButton = $("#create-submit-btn");
     if (submitButton) {
