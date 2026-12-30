@@ -8025,3 +8025,16 @@ html[data-theme="dark"] #create-modal textarea::placeholder {
 
 /* Dedicated hashtag entry for Reel publishing */
 #reel-hashtag-field input{width:100%;box-sizing:border-box;border:1px solid var(--border-color,rgba(128,128,128,.35));border-radius:12px;padding:12px 14px;background:var(--input-bg,rgba(128,128,128,.1));color:inherit;font:inherit}#reel-hashtag-field small{display:block;margin-top:6px;opacity:.72;font-size:12px}
+
+/* Kadiragram Live feed tabs: hide the redundant "live" status label. */
+#live-status-pill { display: none !important; }
+.live-feed-mode-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
+.live-broadcast-logo { display: block; width: 19px; height: 19px; flex: 0 0 19px; color: #fb3f62; }
+@media (max-width: 860px) {
+  .feed-toolbar { display: block; width: 100%; min-width: 0; }
+  .feed-mode-switch { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0 7px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .feed-mode-switch::-webkit-scrollbar { display: none; }
+  .feed-mode-switch .feed-mode-btn { flex: 0 0 auto; min-width: max-content; max-width: none; white-space: nowrap; font-size: clamp(.72rem, 3.1vw, .84rem); padding: 8px clamp(9px, 2.8vw, 13px); line-height: 1.25; }
+  .feed-mode-switch .live-feed-mode-btn { gap: 5px; }
+  .feed-mode-switch .live-broadcast-logo { width: 17px; height: 17px; flex-basis: 17px; }
+}
