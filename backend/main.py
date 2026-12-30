@@ -103,6 +103,13 @@ class DeleteMessageRequest(BaseModel):
     scope: str = "me"
 
 
+class TelegramVerificationActivateRequest(BaseModel):
+    email: str
+    username: str
+    months: int = 1
+    telegram_id: Optional[int] = None
+
+
 def _hash_otp(code: str) -> str:
     return hashlib.sha256(code.encode("utf-8")).hexdigest()
 
@@ -240,6 +247,12 @@ async def lifespan(_: FastAPI):
             body TEXT NOT NULL,
             created_at TEXT NOT NULL,
             FOREIGN KEY (comment_id) REFERENCES reel_comments(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS user_verifications (
+            user_id INTEGER PRIMARY KEY,
+            expires_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )""")
         # Hikoyalar avtomatik 24 soatda tugamasin: eski va yangi hikoyalar saqlanadi.
@@ -520,7 +533,7 @@ def _serialize_user_stats(conn: sqlite3.Connection, user_id: int, viewer_id: int
     row = conn.execute(
         """
         SELECT
-            u.id, u.username, u.full_name, u.bio, u.website, u.avatar_url, u.is_verified, u.created_at,
+            u.id, u.username, u.full_name, u.bio, u.website, u.avatar_url, u.is_verified, uv.expires_at AS verified_until, u.created_at,
             u.is_private,
             (SELECT COUNT(*) FROM posts WHERE user_id = u.id) AS posts_count,
             (SELECT COUNT(*) FROM reels WHERE user_id = u.id) AS reels_count,
@@ -529,6 +542,7 @@ def _serialize_user_stats(conn: sqlite3.Connection, user_id: int, viewer_id: int
             EXISTS(SELECT 1 FROM follows WHERE follower_id = ? AND following_id = u.id) AS is_following,
             EXISTS(SELECT 1 FROM follow_requests WHERE requester_id = ? AND target_id = u.id) AS follow_request_pending
         FROM users u
+        LEFT JOIN user_verifications uv ON uv.user_id = u.id
         WHERE u.id = ?
         """,
         (viewer_id, viewer_id, user_id),
@@ -542,6 +556,14 @@ def _serialize_user_stats(conn: sqlite3.Connection, user_id: int, viewer_id: int
     data["is_private"] = bool(data["is_private"])
     data["follow_request_pending"] = bool(data["follow_request_pending"])
     data["is_verified"] = bool(data["is_verified"])
+    if data.get("verified_until"):
+        try:
+            expiry = datetime.fromisoformat(str(data["verified_until"]).replace("Z", "+00:00"))
+            if expiry.tzinfo is None:
+                expiry = expiry.replace(tzinfo=timezone.utc)
+            data["is_verified"] = data["is_verified"] and expiry > datetime.now(timezone.utc)
+        except (TypeError, ValueError):
+            data["is_verified"] = False
     data["is_online"] = data["id"] in ws_manager.online_user_ids()
     return data
 
@@ -2968,6 +2990,55 @@ def _get_profile_by_username(username: str, me: int) -> dict[str, Any]:
         "reels": [r for r in reels if r],
         "reposts": reposts,
     }
+
+
+
+@app.post("/api/verification/telegram/activate")
+def activate_telegram_verification(
+    payload: TelegramVerificationActivateRequest,
+    x_admin_secret: Optional[str] = Header(default=None, alias="X-Admin-Secret"),
+):
+    """Activate a paid Kadiragram badge after the bot admin verifies the payment."""
+    expected = os.getenv("VERIFY_API_SECRET", "").strip()
+    if not expected or not x_admin_secret or not hmac.compare_digest(x_admin_secret, expected):
+        raise HTTPException(status_code=401, detail="Ruxsat berilmadi.")
+    if payload.months not in (1, 12):
+        raise HTTPException(status_code=400, detail="Tarif muddati noto'g'ri.")
+    email = payload.email.strip().lower()
+    username = payload.username.strip().lstrip("@").lower()
+    if not email or not username:
+        raise HTTPException(status_code=400, detail="Email va username talab qilinadi.")
+    now = datetime.now(timezone.utc)
+    with get_db() as conn:
+        user = conn.execute(
+            "SELECT id, username FROM users WHERE LOWER(email) = ? AND LOWER(username) = ?",
+            (email, username),
+        ).fetchone()
+        if not user:
+            raise HTTPException(status_code=404, detail="Email va username mos akkaunt topilmadi.")
+        existing = conn.execute(
+            "SELECT expires_at FROM user_verifications WHERE user_id = ?",
+            (user["id"],),
+        ).fetchone()
+        start = now
+        if existing:
+            try:
+                old_expiry = datetime.fromisoformat(str(existing["expires_at"]).replace("Z", "+00:00"))
+                if old_expiry.tzinfo is None:
+                    old_expiry = old_expiry.replace(tzinfo=timezone.utc)
+                if old_expiry > start:
+                    start = old_expiry
+            except (TypeError, ValueError):
+                pass
+        expiry = start + timedelta(days=30 if payload.months == 1 else 365)
+        expires_at = expiry.isoformat()
+        conn.execute(
+            "INSERT INTO user_verifications (user_id, expires_at, updated_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET expires_at = excluded.expires_at, updated_at = excluded.updated_at",
+            (user["id"], expires_at, now.isoformat()),
+        )
+        conn.execute("UPDATE users SET is_verified = 1 WHERE id = ?", (user["id"],))
+    return {"status": "activated", "username": user["username"], "expires_at": expires_at}
 
 
 @app.get("/api/profiles")
