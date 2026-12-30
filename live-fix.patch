@@ -1,0 +1,45 @@
+diff --git a/backend/main.py b/backend/main.py
+index a996ced..d7ae882 100644
+--- a/backend/main.py
++++ b/backend/main.py
+@@ -3462,6 +3462,11 @@ def list_blocked_users(current_user: dict = Depends(get_current_user)):
+     return {"users": [dict(row) for row in rows]}
+ 
+ 
++@app.get("/live.js")
++def live_js():
++    return FileResponse(str(FRONTEND_DIR / "live.js"), media_type="text/javascript")
++
++
+ @app.get("/app.js")
+ def serve_frontend_script():
+     return FileResponse(str(FRONTEND_DIR / "app.js"))
+diff --git a/frontend/index.html b/frontend/index.html
+index 33ba637..3399c0d 100644
+--- a/frontend/index.html
++++ b/frontend/index.html
+@@ -882,7 +882,7 @@
+ 
+   <script src="app.js?v=20261230-livecamera1"></script>
+   <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
+-  <script src="live.js?v=20261230-live5"></script>
++  <script src="live.js?v=20261230-live6"></script>
+   <script src="insta.js?v=20261226-17" defer></script>
+   <script>
+   (() => {
+diff --git a/main.py b/main.py
+index fdce495..a377ca8 100644
+--- a/main.py
++++ b/main.py
+@@ -3389,6 +3389,11 @@ def list_blocked_users(current_user: dict = Depends(get_current_user)):
+     return {"users": [dict(row) for row in rows]}
+ 
+ 
++@app.get("/live.js")
++def live_js():
++    return FileResponse(str(FRONTEND_DIR / "live.js"), media_type="text/javascript")
++
++
+ @app.get("/app.js")
+ def serve_frontend_script():
+     return FileResponse(str(FRONTEND_DIR / "app.js"))
