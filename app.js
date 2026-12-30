@@ -3968,6 +3968,21 @@
     }
   }
 
+  // Kadiragram Live: expose the existing camera pipeline to live.js.
+  window.kgStartLiveCamera = async function () {
+    const panel = $("#camera-capture-panel");
+    if (!panel) throw new Error("Kamera oynasi topilmadi.");
+    panel.classList.add("is-live");
+    await startCameraCapture();
+  };
+  window.kgGetLiveCameraStream = function () {
+    return state.cameraStream || null;
+  };
+  window.kgStopLiveCamera = function () {
+    stopCameraStream();
+    closeCameraCapturePage();
+  };
+
   function beginCameraHold() {
     if (state.cameraHoldTimer || state.cameraRecording) return;
     state.cameraHoldStarted = false;
