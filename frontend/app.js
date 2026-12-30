@@ -3793,7 +3793,8 @@
   }
 
   async function startCameraCapture() {
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    // Live broadcasting only needs getUserMedia; MediaRecorder is needed for saving Story/Reel clips, not for a live camera preview.
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || (!state.kgLiveCameraMode && !window.MediaRecorder)) {
       showToast("Kamera uchun HTTPS va zamonaviy brauzer kerak. Saytni https://kadiragram.onrender.com orqali oching.", "alert");
       return;
     }
