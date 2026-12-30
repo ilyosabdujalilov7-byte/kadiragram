@@ -13,7 +13,33 @@ const sc=document.createElement("style");sc.textContent="#kg-live-stage{display:
 let camStream=null;
 const openBtn=stage.querySelector("#kg-stage-open"),recBtn=stage.querySelector("#kg-stage-rec"),preview=stage.querySelector("video");
 function closeStage(){camStream?.getTracks().forEach(t=>t.stop());camStream=null;preview.srcObject=null;stage.style.display="none";}
-function showCamera(){document.querySelector("#create-modal")?.classList.add("hidden");list.classList.add("hidden");openBtn.textContent=T("Kamerani ochish","Открыть камеру");openBtn.hidden=false;recBtn.hidden=true;stage.querySelector("#kg-stage-close").hidden=false;stage.style.display="block";}
+async function showCamera(){
+  document.querySelector("#create-modal")?.classList.add("hidden");
+  list.classList.add("hidden");
+  stage.style.display="none";
+  openBtn.hidden=true;
+  recBtn.hidden=true;
+  const old=document.querySelector("#kg-live-start-res");
+  old?.remove();
+  try {
+    if (typeof window.kgStartLiveCamera !== "function") throw new Error("Kamera moduli yuklanmagan. Sahifani yangilang.");
+    await window.kgStartLiveCamera();
+    const panel=document.querySelector("#camera-capture-panel");
+    if(!panel || !window.kgGetLiveCameraStream) throw new Error("Kamera oynasi ochilmadi.");
+    const res=document.createElement("button");
+    res.id="kg-live-start-res";
+    res.type="button";
+    res.textContent="🔴 RES";
+    res.style.cssText="position:fixed;z-index:100050;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:82px;height:82px;border-radius:50%;border:6px solid white;background:#e11d48;color:white;font-size:19px;font-weight:800;box-shadow:0 4px 24px #0008";
+    res.addEventListener("click",async()=>{
+      try { camStream=window.kgGetLiveCameraStream(); res.disabled=true; res.textContent="⏳"; await startBroadcast(); }
+      catch(err){res.disabled=false;res.textContent="🔴 RES";alert(err.message||"Jonli efirni boshlab bo‘lmadi.");}
+    });
+    document.body.append(res);
+  } catch(err) {
+    alert(err.message||"Kamerani ochib bo‘lmadi.");
+  }
+}
 window.kgOpenLiveCamera=showCamera;
 openBtn.onclick=async()=>{try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:true});preview.srcObject=camStream;openBtn.hidden=true;recBtn.hidden=false;}catch(e){alert(T("Kamera va mikrofonga ruxsat bering.","Разрешите доступ к камере и микрофону."));}};
 recBtn.onclick=async()=>{recBtn.hidden=true;stage.querySelector("#kg-stage-close").hidden=true;await startBroadcast();if(!liveStarted){recBtn.hidden=false;stage.querySelector("#kg-stage-close").hidden=false;}};
@@ -25,7 +51,7 @@ async function connectRoom(d,host,username){if(!window.LivekitClient)throw Error
 async function startBroadcast(){if(liveStarted||broadcastStarting)return;broadcastStarting=true;try{const d=await api("/api/live/start",{title:""});await connectRoom(d,true,"");}catch(e){if(room){await finish(isHost);showCamera();}alert(e.message||"Jonli efirni boshlab bo‘lmadi.");}finally{broadcastStarting=false;}}
 async function join(name,user){try{const d=await api("/api/live/join",{room_name:name});list.classList.add("hidden");await connectRoom(d,false,user);}catch(e){alert(e.message);}}
 async function sendComment(text,sticker=false){if(!room||!text.trim())return;const msg={type:"comment",username:room.localParticipant.name||room.localParticipant.identity,text:text.trim(),sticker};await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(msg)),{reliable:true});addComment(msg.username,msg.text,sticker);}
-async function finish(stop){try{if(viewerTimer)clearInterval(viewerTimer);viewerTimer=null;if(stop&&roomName)await api("/api/live/stop",{room_name:roomName});if(room)await room.disconnect();}catch(e){console.warn(e);}room=null;roomName="";liveStarted=false;overlay.classList.remove("active");$("#kg-live-viewers-sheet").classList.add("hidden");$("#kg-live-comments").innerHTML="";$("#kg-live-remote-video")?.remove();closeStage();list.classList.add("hidden");}
+async function finish(stop){try{if(viewerTimer)clearInterval(viewerTimer);viewerTimer=null;if(stop&&roomName)await api("/api/live/stop",{room_name:roomName});if(room)await room.disconnect();}catch(e){console.warn(e);}room=null;roomName="";liveStarted=false;overlay.classList.remove("active");$("#kg-live-viewers-sheet").classList.add("hidden");$("#kg-live-comments").innerHTML="";$("#kg-live-remote-video")?.remove();document.querySelector("#kg-live-start-res")?.remove();window.kgStopLiveCamera?.();closeStage();list.classList.add("hidden");}
 document.addEventListener("click",e=>{const tab=e.target.closest('[data-create-mode="live"]');if(tab){e.preventDefault();e.stopImmediatePropagation();showCamera();}},true);
 $("#kg-live-viewer-count").onclick=async()=>{$("#kg-live-viewers-sheet").classList.remove("hidden");await loadViewers();};
 $("#kg-live-viewers-close").onclick=()=>$("#kg-live-viewers-sheet").classList.add("hidden");
