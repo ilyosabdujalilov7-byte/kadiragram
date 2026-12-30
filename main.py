@@ -9,9 +9,18 @@ import json
 import os
 import hmac
 import io
+import os
+import html
+import urllib.parse
+import urllib.request
+import urllib.error
 import random
 import re
 import sqlite3
+import subprocess
+import tempfile
+import time
+import mimetypes
 import uuid
 import urllib.parse
 import urllib.request
@@ -35,7 +44,8 @@ from fastapi import (
     status,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel
@@ -51,7 +61,7 @@ from .auth import (
     hash_password,
     verify_password,
 )
-from .database import BASE_DIR, UPLOADS_DIR, get_db, init_db, utc_now_iso
+from .database import BASE_DIR, UPLOADS_DIR, get_db, init_db, reset_db_pool, utc_now_iso
 from .mailer import send_otp_email
 from .models import (
     AccountLinkRequest,
@@ -64,7 +74,8 @@ from .seed import seed_if_empty, seed_reels_if_empty
 
 FRONTEND_DIR = BASE_DIR / "frontend"
 MAX_IMAGE_BYTES = 12 * 1024 * 1024  # 12 MB
-MAX_VIDEO_BYTES = 45 * 1024 * 1024  # 45 MB
+MAX_VIDEO_BYTES = 500 * 1024 * 1024  # 500 MB incoming source limit
+MAX_STORED_VIDEO_BYTES = 150 * 1024 * 1024  # compact file persisted in the media database
 ALLOWED_VIDEO_EXTS = {".mp4", ".webm", ".mov", ".m4v"}
 
 OTP_STORE: dict[str, dict[str, Any]] = {}
@@ -94,6 +105,37 @@ class DeleteMessageRequest(BaseModel):
 
 def _hash_otp(code: str) -> str:
     return hashlib.sha256(code.encode("utf-8")).hexdigest()
+
+
+def _notify_admin_new_registration(username: str, email: str, full_name: str, user_id: int) -> None:
+    """Send registration metadata to the site admin; never send passwords."""
+    bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    admin_id = os.getenv("ADMIN_TELEGRAM_ID", "").strip()
+    if not bot_token or not admin_id:
+        print("Registration notification skipped: TELEGRAM_BOT_TOKEN or ADMIN_TELEGRAM_ID is missing.")
+        return
+
+    message = (
+        "🔔 <b>KADIRAGRAM — YANGI FOYDALANUVCHI</b>\\n\\n"
+        f"Login: <code>{html.escape(username)}</code>\\n"
+        f"Email: <code>{html.escape(email)}</code>\\n"
+        f"Ism: {html.escape(full_name)}\\n"
+        f"User ID: <code>{user_id}</code>"
+    )
+    url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+    body = urllib.parse.urlencode({
+        "chat_id": admin_id,
+        "text": message,
+        "parse_mode": "HTML",
+    }).encode("utf-8")
+    request = urllib.request.Request(url, data=body, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            if response.status != 200:
+                print(f"Registration notification returned HTTP {response.status}.")
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        # A Telegram outage must not turn a successful registration into a 500.
+        print(f"Registration notification failed: {exc}")
 
 
 class ConnectionManager:
@@ -188,6 +230,15 @@ async def lifespan(_: FastAPI):
             body TEXT NOT NULL,
             created_at TEXT NOT NULL,
             FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS reel_comment_replies (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            comment_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            body TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (comment_id) REFERENCES reel_comments(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )""")
         # Hikoyalar avtomatik 24 soatda tugamasin: eski va yangi hikoyalar saqlanadi.
@@ -294,25 +345,171 @@ def _save_uploaded_image(file: UploadFile, subdir: str, max_dim: int = 1440, squ
     dest_dir.mkdir(parents=True, exist_ok=True)
     filename = f"{uuid.uuid4().hex}.jpg"
     img.save(str(dest_dir / filename), format="JPEG", quality=88, optimize=True)
+    _backup_media(f"{subdir}/{filename}", (dest_dir / filename).read_bytes())
     return f"/uploads/{subdir}/{filename}"
 
 
-def _save_uploaded_video(file: UploadFile, subdir: str) -> str:
+def _media_table(conn) -> None:
+    kind = "BYTEA" if os.environ.get("DATABASE_URL", "").strip() else "BLOB"
+    conn.execute(f"CREATE TABLE IF NOT EXISTS media_files (path TEXT PRIMARY KEY, data {kind} NOT NULL)")
+
+
+def _backup_media(path: str, data: bytes) -> None:
+    """Persist uploads, retrying short managed-Postgres connection interruptions."""
+    # Render Postgres can briefly refuse connections during maintenance/recovery.
+    # Keep the upload request alive long enough for the pool's reconnect cycle.
+    # Stay within the web service's normal request window while covering
+    # the Postgres pool's 60-second reconnect cycle.
+    delays = (2, 4, 8, 12, 20, 30, 45, 60, 60)
+    for attempt in range(len(delays) + 1):
+        try:
+            with get_db() as conn:
+                _media_table(conn)
+                conn.execute("INSERT INTO media_files (path, data) VALUES (?, ?) ON CONFLICT (path) DO UPDATE SET data = excluded.data", (path, data))
+            return
+        except Exception as exc:
+            try:
+                import psycopg
+                from psycopg_pool import PoolTimeout
+                transient = isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError, PoolTimeout, TimeoutError))
+            except ImportError:
+                transient = isinstance(exc, TimeoutError)
+            if not transient or attempt >= len(delays):
+                if transient:
+                    raise HTTPException(
+                        status_code=503,
+                        detail="Ma'lumotlar bazasi vaqtincha ulanmayapti. Video serverga to'liq saqlandi, lekin zaxira nusxasi yozilmadi. Birozdan keyin qayta urinib ko'ring.",
+                    ) from exc
+                raise
+            # psycopg_pool stops its own reconnect worker after reconnect_timeout.
+            # Recreate the pool so a fresh DNS lookup/connection is attempted on
+            # every retry instead of reusing a permanently failed pool.
+            reset_db_pool()
+            print(f"[Kadiragram] Temporary database error while backing up {path}; resetting DB pool and retry {attempt + 1}/{len(delays)} in {delays[attempt]}s")
+            time.sleep(delays[attempt])
+
+
+def _restore_media(path: str, target: Path) -> None:
+    with get_db() as conn:
+        _media_table(conn)
+        row = conn.execute("SELECT data FROM media_files WHERE path = ?", (path,)).fetchone()
+    if row:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(bytes(row["data"]))
+
+
+def _save_uploaded_video(file: UploadFile, subdir: str, max_duration_seconds: Optional[int] = None) -> str:
     extension = Path(file.filename or "").suffix.lower()
     if extension not in ALLOWED_VIDEO_EXTS:
+        # MIME-based fallback for mobile browsers that omit a file extension.
+        extension = {
+            "video/mp4": ".mp4",
+            "video/webm": ".webm",
+            "video/quicktime": ".mov",
+            "video/x-m4v": ".m4v",
+        }.get((file.content_type or "").lower(), extension)
+    if extension not in ALLOWED_VIDEO_EXTS:
         raise HTTPException(status_code=400, detail="Video formati MP4, WebM, MOV yoki M4V bo'lishi kerak.")
-    raw = file.file.read()
-    if not raw:
-        raise HTTPException(status_code=400, detail="Video fayl bo'sh.")
-    if len(raw) > MAX_VIDEO_BYTES:
-        raise HTTPException(status_code=400, detail="Video hajmi 45 MB dan oshmasligi kerak.")
 
-    dest_dir = UPLOADS_DIR / subdir
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    filename = f"{uuid.uuid4().hex}{extension}"
-    (dest_dir / filename).write_bytes(raw)
-    return f"/uploads/{subdir}/{filename}"
+    # Accept large source videos for Reels up to 10 minutes. Stream the upload
+    # to a temporary file instead of loading the entire original into RAM.
+    try:
+        file.file.seek(0)
+    except (AttributeError, OSError):
+        pass
 
+    try:
+        import imageio_ffmpeg
+
+        with tempfile.TemporaryDirectory(prefix="kadiragram-video-") as temp_dir:
+            temp_root = Path(temp_dir)
+            input_path = temp_root / f"source{extension}"
+            output_path = temp_root / "ready.mp4"
+            input_size = 0
+            with input_path.open("wb") as target:
+                while True:
+                    chunk = file.file.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    input_size += len(chunk)
+                    if input_size > MAX_VIDEO_BYTES:
+                        raise HTTPException(status_code=413, detail="Video hajmi 500 MB dan oshmasligi kerak.")
+                    target.write(chunk)
+            if input_size == 0:
+                raise HTTPException(status_code=400, detail="Video fayl bo'sh.")
+
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            probe = subprocess.run(
+                [ffmpeg, "-hide_banner", "-i", str(input_path)],
+                capture_output=True, text=True, timeout=30,
+            )
+            media_info = (probe.stderr or "") + (probe.stdout or "")
+            if max_duration_seconds is not None:
+                duration_match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", media_info)
+                if not duration_match:
+                    raise HTTPException(status_code=400, detail="Video davomiyligini aniqlab bo'lmadi. MP4 formatida qayta tanlang.")
+                duration = int(duration_match.group(1)) * 3600 + int(duration_match.group(2)) * 60 + float(duration_match.group(3))
+                if duration > max_duration_seconds:
+                    raise HTTPException(status_code=400, detail="Video 10 daqiqadan oshmasligi kerak.")
+
+            compatible_mp4 = False
+            if extension == ".mp4":
+                media_lower = media_info.lower()
+                has_h264 = "video: h264" in media_lower
+                audio_info = media_lower.split("audio:", 1)
+                has_supported_audio = len(audio_info) == 1 or "aac" in audio_info[1].splitlines()[0]
+                has_browser_pixel_format = "yuv420p" in media_lower
+                compatible_mp4 = has_h264 and has_supported_audio and has_browser_pixel_format
+
+            # Keep small browser-ready MP4 files unchanged. Re-encode larger
+            # sources and unsupported codecs to a compact, browser-friendly MP4
+            # before storing the media backup in Postgres.
+            if compatible_mp4 and input_size <= MAX_STORED_VIDEO_BYTES:
+                ready_path = input_path
+            else:
+                command = [
+                    ffmpeg, "-y", "-i", str(input_path),
+                    "-map", "0:v:0", "-map", "0:a?", "-vf",
+                    "scale=w='min(720,iw)':h=-2:force_original_aspect_ratio=decrease",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
+                    "-pix_fmt", "yuv420p", "-profile:v", "high",
+                    "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+                    "-movflags", "+faststart", "-threads", "2", str(output_path),
+                ]
+                result = subprocess.run(command, capture_output=True, text=True, timeout=600)
+                if result.returncode != 0 or not output_path.is_file() or output_path.stat().st_size < 1024:
+                    raise HTTPException(status_code=422, detail="Video ochilmadi. MP4 yoki iPhone videosini qayta tanlab ko'ring.")
+                ready_path = output_path
+
+            ready_size = ready_path.stat().st_size
+            if ready_size > MAX_STORED_VIDEO_BYTES:
+                raise HTTPException(
+                    status_code=413,
+                    detail="Video qayta ishlangandan keyin ham juda katta. Iltimos, videoni siqib qayta yuklang.",
+                )
+
+            dest_dir = UPLOADS_DIR / subdir
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            filename = f"{uuid.uuid4().hex}.mp4"
+            target_path = dest_dir / filename
+            with ready_path.open("rb") as source, target_path.open("wb") as target:
+                while True:
+                    chunk = source.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    target.write(chunk)
+
+            # Keep the existing durable media backup behavior unchanged.
+            _backup_media(f"{subdir}/{filename}", target_path.read_bytes())
+            return f"/uploads/{subdir}/{filename}"
+    except HTTPException:
+        raise
+    except Exception as exc:
+        print(f"[Kadiragram] Video transcode failed: {exc}")
+        raise HTTPException(
+            status_code=422,
+            detail="Videoni qayta ishlashda xato. Boshqa MP4 video tanlab ko'ring.",
+        )
 
 def _media_type_from_path(path: str) -> str:
     return "video" if Path(path.split("?", 1)[0]).suffix.lower() in ALLOWED_VIDEO_EXTS else "image"
@@ -391,14 +588,16 @@ def _fetch_post_dict(conn: sqlite3.Connection, post_id: int, viewer_id: int, pre
             u.username, u.full_name, u.avatar_url, u.is_verified,
             (SELECT COUNT(*) FROM likes WHERE post_id = p.id) AS likes_count,
             (SELECT COUNT(*) FROM comments WHERE post_id = p.id) AS comments_count,
+            (SELECT COUNT(*) FROM post_reposts WHERE post_id = p.id) AS reposts_count,
             EXISTS(SELECT 1 FROM likes WHERE post_id = p.id AND user_id = ?) AS is_liked,
             EXISTS(SELECT 1 FROM bookmarks WHERE post_id = p.id AND user_id = ?) AS is_bookmarked,
+            EXISTS(SELECT 1 FROM post_reposts WHERE post_id = p.id AND user_id = ?) AS is_reposted,
             EXISTS(SELECT 1 FROM follows WHERE follower_id = ? AND following_id = p.user_id) AS is_following_author
         FROM posts p
         JOIN users u ON u.id = p.user_id
         WHERE p.id = ?
         """,
-        (viewer_id, viewer_id, viewer_id, post_id),
+        (viewer_id, viewer_id, viewer_id, viewer_id, post_id),
     ).fetchone()
     if not row:
         return None
@@ -409,6 +608,7 @@ def _fetch_post_dict(conn: sqlite3.Connection, post_id: int, viewer_id: int, pre
     item["image_url"] = _media_url_for_viewer(item["image_url"], viewer_id)
     item["is_liked"] = bool(item["is_liked"])
     item["is_bookmarked"] = bool(item["is_bookmarked"])
+    item["is_reposted"] = bool(item["is_reposted"])
     item["is_following_author"] = bool(item["is_following_author"])
     item["is_verified"] = bool(item["is_verified"])
     item["author_online"] = item["user_id"] in ws_manager.online_user_ids()
@@ -438,7 +638,7 @@ def _fetch_post_dict(conn: sqlite3.Connection, post_id: int, viewer_id: int, pre
                    WHERE r.comment_id = ? ORDER BY r.created_at ASC""",
                 (c["id"],),
             ).fetchall()
-            comment["replies"] = [{**dict(r), "is_verified": bool(r["is_verified"])} for r in replies]
+            comment["replies"] = [{**dict(r), "is_verified": bool(r["is_verified"]), "is_owner": r["user_id"] == item["user_id"]} for r in replies]
             item["recent_comments"].append(comment)
     else:
         item["recent_comments"] = []
@@ -453,14 +653,16 @@ def _fetch_reel_dict(conn: sqlite3.Connection, reel_id: int, viewer_id: int) -> 
             u.username, u.full_name, u.avatar_url, u.is_verified,
             (SELECT COUNT(*) FROM reel_likes WHERE reel_id = r.id) AS likes_count,
             (SELECT COUNT(*) FROM reel_comments WHERE reel_id = r.id) AS comments_count,
+            (SELECT COUNT(*) FROM reel_reposts WHERE reel_id = r.id) AS reposts_count,
             EXISTS(SELECT 1 FROM reel_likes WHERE reel_id = r.id AND user_id = ?) AS is_liked,
             EXISTS(SELECT 1 FROM reel_bookmarks WHERE reel_id = r.id AND user_id = ?) AS is_bookmarked,
+            EXISTS(SELECT 1 FROM reel_reposts WHERE reel_id = r.id AND user_id = ?) AS is_reposted,
             EXISTS(SELECT 1 FROM follows WHERE follower_id = ? AND following_id = r.user_id) AS is_following_author
         FROM reels r
         JOIN users u ON u.id = r.user_id
         WHERE r.id = ?
         """,
-        (viewer_id, viewer_id, viewer_id, reel_id),
+        (viewer_id, viewer_id, viewer_id, viewer_id, reel_id),
     ).fetchone()
     if not row:
         return None
@@ -470,6 +672,7 @@ def _fetch_reel_dict(conn: sqlite3.Connection, reel_id: int, viewer_id: int) -> 
     item["media_url"] = _media_url_for_viewer(item["media_url"], viewer_id)
     item["is_liked"] = bool(item["is_liked"])
     item["is_bookmarked"] = bool(item["is_bookmarked"])
+    item["is_reposted"] = bool(item["is_reposted"])
     item["is_following_author"] = bool(item["is_following_author"])
     item["is_verified"] = bool(item["is_verified"])
     return item
@@ -491,6 +694,137 @@ def _ensure_messages_table(conn: sqlite3.Connection) -> None:
     # The canonical table is created by backend.database.SCHEMA for SQLite and PostgreSQL.
     return None
 
+
+
+class LiveStartRequest(BaseModel):
+    title: str = ""
+
+class LiveJoinRequest(BaseModel):
+    room_name: str
+
+def _livekit_config():
+    url = os.getenv("LIVEKIT_URL", "").strip()
+    key = os.getenv("LIVEKIT_API_KEY", "").strip()
+    secret = os.getenv("LIVEKIT_API_SECRET", "").strip()
+    if not (url and key and secret):
+        raise HTTPException(status_code=503, detail="LiveKit sozlamalari topilmadi.")
+    return url.replace("wss://", "https://", 1).replace("ws://", "http://", 1), url, key, secret
+
+def _live_host(viewer_id, host_id):
+    """Efir egasini qaytaradi; yopiq akkaunt efiri faqat egasi va obunachilariga ko'rinadi."""
+    try:
+        host_id = int(host_id)
+    except (TypeError, ValueError):
+        return None
+    with get_db() as conn:
+        user = conn.execute("SELECT username, avatar_url, is_private FROM users WHERE id = ?", (host_id,)).fetchone()
+        if not user:
+            return None
+        if user["is_private"] and host_id != viewer_id and not conn.execute(
+            "SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?", (viewer_id, host_id)
+        ).fetchone():
+            return None
+        return {"username": user["username"], "avatar_url": user["avatar_url"] or ""}
+
+@app.get("/api/live/rooms")
+async def list_live_rooms(current_user: dict = Depends(get_current_user)):
+    from livekit import api as lkapi
+    host, url, key, secret = _livekit_config()
+    lk = lkapi.LiveKitAPI(host, api_key=key, api_secret=secret)
+    try:
+        result = await lk.room.list_rooms(lkapi.ListRoomsRequest())
+        rooms = []
+        for room in result.rooms:
+            try:
+                meta = json.loads(room.metadata or "{}")
+            except (TypeError, ValueError):
+                continue
+            owner = _live_host(current_user["id"], meta.get("host_id")) if meta.get("app") == "kadiragram_live" else None
+            if owner:
+                rooms.append({"room_name": room.name, "username": owner["username"], "avatar_url": owner["avatar_url"], "is_mine": meta.get("host_id") == str(current_user["id"]), "title": meta.get("title", ""), "viewers": max(0, int(room.num_participants or 0)-1)})
+        return {"rooms": rooms}
+    finally:
+        await lk.aclose()
+
+@app.post("/api/live/start")
+async def start_live(payload: LiveStartRequest, current_user: dict = Depends(get_current_user)):
+    from livekit import api as lkapi
+    host, url, key, secret = _livekit_config()
+    room_name = "kg-live-" + uuid.uuid4().hex[:20]
+    metadata = json.dumps({"app":"kadiragram_live","host_id":str(current_user["id"]),"username":current_user.get("username","user"),"title":payload.title.strip()[:120]}, ensure_ascii=False)
+    lk = lkapi.LiveKitAPI(host, api_key=key, api_secret=secret)
+    try:
+        await lk.room.create_room(lkapi.CreateRoomRequest(name=room_name, empty_timeout=60, departure_timeout=15, max_participants=500, metadata=metadata))
+        token = (lkapi.AccessToken(key, secret).with_identity("u-"+str(current_user["id"])).with_name(current_user.get("username","user")).with_grants(lkapi.VideoGrants(room_join=True, room=room_name, can_publish=True, can_subscribe=True)).to_jwt())
+        return {"token":token,"url":url,"room_name":room_name}
+    finally:
+        await lk.aclose()
+
+@app.post("/api/live/join")
+async def join_live(payload: LiveJoinRequest, current_user: dict = Depends(get_current_user)):
+    from livekit import api as lkapi
+    host, url, key, secret = _livekit_config()
+    if not re.fullmatch(r"kg-live-[a-f0-9]{20}", payload.room_name):
+        raise HTTPException(status_code=400, detail="Jonli efir manzili noto'g'ri.")
+    lk = lkapi.LiveKitAPI(host, api_key=key, api_secret=secret)
+    try:
+        result = await lk.room.list_rooms(lkapi.ListRoomsRequest(names=[payload.room_name]))
+        if not result.rooms:
+            raise HTTPException(status_code=404, detail="Jonli efir tugagan.")
+        try:
+            meta = json.loads(result.rooms[0].metadata or "{}")
+        except (TypeError, ValueError):
+            meta = {}
+        if meta.get("app") != "kadiragram_live":
+            raise HTTPException(status_code=404, detail="Jonli efir topilmadi.")
+        if not _live_host(current_user["id"], meta.get("host_id")):
+            raise HTTPException(status_code=403, detail="Bu yopiq akkaunt. Efirni faqat obunachilar ko'ra oladi.")
+        token = (lkapi.AccessToken(key, secret).with_identity("u-"+str(current_user["id"])).with_name(current_user.get("username","user")).with_grants(lkapi.VideoGrants(room_join=True, room=payload.room_name, can_publish=False, can_subscribe=True)).to_jwt())
+        return {"token":token,"url":url,"room_name":payload.room_name}
+    finally:
+        await lk.aclose()
+
+@app.post("/api/live/stop")
+async def stop_live(payload: LiveJoinRequest, current_user: dict = Depends(get_current_user)):
+    from livekit import api as lkapi
+    host, url, key, secret = _livekit_config()
+    lk = lkapi.LiveKitAPI(host, api_key=key, api_secret=secret)
+    try:
+        result = await lk.room.list_rooms(lkapi.ListRoomsRequest(names=[payload.room_name]))
+        if not result.rooms:
+            return {"success":True}
+        try:
+            meta = json.loads(result.rooms[0].metadata or "{}")
+        except (TypeError, ValueError):
+            meta = {}
+        if meta.get("app") != "kadiragram_live" or meta.get("host_id") != str(current_user["id"]):
+            raise HTTPException(status_code=403, detail="Faqat efir egasi tugata oladi.")
+        await lk.room.delete_room(lkapi.DeleteRoomRequest(room=payload.room_name))
+        return {"success":True}
+    finally:
+        await lk.aclose()
+
+@app.get("/api/live/viewers")
+async def live_viewers(room_name: str, current_user: dict = Depends(get_current_user)):
+    from livekit import api as lkapi
+    host, url, key, secret = _livekit_config()
+    if not re.fullmatch(r"kg-live-[a-f0-9]{20}", room_name):
+        raise HTTPException(status_code=400, detail="Jonli efir manzili noto'g'ri.")
+    lk = lkapi.LiveKitAPI(host, api_key=key, api_secret=secret)
+    try:
+        rooms = await lk.room.list_rooms(lkapi.ListRoomsRequest(names=[room_name]))
+        if not rooms.rooms:
+            raise HTTPException(status_code=404, detail="Jonli efir tugagan.")
+        meta = json.loads(rooms.rooms[0].metadata or "{}")
+        if meta.get("app") != "kadiragram_live":
+            raise HTTPException(status_code=404, detail="Jonli efir topilmadi.")
+        if not _live_host(current_user["id"], meta.get("host_id")):
+            raise HTTPException(status_code=403, detail="Bu efirni ko'rishga ruxsat yo'q.")
+        result = await lk.room.list_participants(lkapi.ListParticipantsRequest(room=room_name))
+        viewers = [{"username": p.name or p.identity, "identity": p.identity} for p in result.participants if p.identity != "u-" + str(meta.get("host_id", ""))]
+        return {"viewers": viewers}
+    finally:
+        await lk.aclose()
 
 @app.get("/api/call-config")
 async def get_call_config(current_user: dict = Depends(get_current_user)):
@@ -695,6 +1029,7 @@ def register(payload: RegisterRequest):
         user_id = cur.lastrowid
         user = _serialize_user_stats(conn, user_id, user_id)
 
+    _notify_admin_new_registration(username, email, full_name, user_id)
     return {"token": create_token(user_id, username), "user": user}
 
 
@@ -1296,7 +1631,7 @@ async def send_message_media(
         media_url = _save_uploaded_image(file, "messages")
     elif content_type.startswith("video/") or Path(filename).suffix in ALLOWED_VIDEO_EXTS:
         media_kind = "video"
-        media_url = _save_uploaded_video(file, "messages")
+        media_url = await run_in_threadpool(_save_uploaded_video, file, "messages")
     elif content_type.startswith("audio/") or Path(filename).suffix in {".webm", ".ogg", ".m4a", ".mp3", ".wav"}:
         media_kind = "audio"
         raw = file.file.read()
@@ -1311,6 +1646,7 @@ async def send_message_media(
         dest_dir.mkdir(parents=True, exist_ok=True)
         media_url = f"/uploads/messages/{uuid.uuid4().hex}{ext}"
         (UPLOADS_DIR / "messages" / Path(media_url).name).write_bytes(raw)
+        _backup_media(f"messages/{Path(media_url).name}", raw)
     else:
         raise HTTPException(status_code=400, detail="Faqat rasm, video yoki ovozli xabar yuborish mumkin.")
 
@@ -1343,35 +1679,112 @@ async def send_message_media(
     return {"message": msg_data}
 
 
+
+
+
+async def _deliver_mention_messages(conn, text: str, actor: dict, kind: str, content_id: int, media_url: str = "", where: str = ""):
+    """Send a contextual DM card to each account explicitly mentioned with @username."""
+    usernames = list(dict.fromkeys(re.findall(r"(?<![A-Za-z0-9._])@([A-Za-z0-9._]{2,30})", text or "")))
+    targets = []
+    for username in usernames:
+        target = conn.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", (username,)).fetchone()
+        if not target or int(target["id"]) == int(actor["id"]):
+            continue
+        if _is_blocked(conn, int(actor["id"]), int(target["id"])):
+            continue
+        payload = {"kind": kind, "id": int(content_id), "media_url": media_url or "",
+                   "text": (text or "")[:600], "username": actor.get("username", "")}
+        body = "__KADIRAGRAM_MENTION__:" + json.dumps(payload, ensure_ascii=False)
+        created_at = utc_now_iso()
+        cursor = conn.execute(
+            "INSERT INTO direct_messages (sender_id, recipient_id, body, created_at) VALUES (?, ?, ?, ?)",
+            (actor["id"], target["id"], body, created_at),
+        )
+        place = where or {"post": "postda", "reel": "reelda", "story": "hikoyada", "note": "zametkada"}.get(kind, "")
+        note_text = f"sizni {place} atmetka qildi"
+        post_id = int(content_id) if kind == "post" else None
+        reel_id = int(content_id) if kind == "reel" else None
+        conn.execute(
+            "INSERT INTO notifications (recipient_id, actor_id, type, post_id, reel_id, message, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+            (target["id"], actor["id"], "mention", post_id, reel_id, note_text, created_at),
+        )
+        targets.append({"id": int(target["id"]), "notification": {
+            "actor_id": int(actor["id"]), "actor_username": actor.get("username", ""), "type": "mention",
+            "post_id": post_id, "reel_id": reel_id, "message": note_text, "created_at": created_at,
+        }, "message": {
+            "id": cursor.lastrowid, "sender_id": int(actor["id"]), "recipient_id": int(target["id"]),
+            "sender_username": actor.get("username", ""), "body": body, "created_at": created_at,
+        }})
+    return targets
+
+
+async def _push_mention_messages(targets):
+    for target in targets or []:
+        await ws_manager.send_to_user(target["id"], {"type": "dm_message", "message": target["message"]})
+        await ws_manager.send_to_user(target["id"], {"type": "notification", "notification": target["notification"]})
+
+
+async def _retry_database_operation(operation, action: str):
+    """Retry media-record writes when the managed Postgres instance briefly restarts."""
+    delays = (1, 2, 4, 6)
+    for attempt, delay in enumerate((*delays, None)):
+        try:
+            return await operation()
+        except Exception as exc:
+            try:
+                import psycopg
+                from psycopg_pool import PoolTimeout
+                transient = isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError, PoolTimeout, TimeoutError))
+            except ImportError:
+                transient = isinstance(exc, TimeoutError)
+            if not transient:
+                raise
+            if delay is None:
+                print(f"[Kadiragram] Database remained unavailable while saving {action}: {exc}")
+                raise HTTPException(
+                    status_code=503,
+                    detail="Ma'lumotlar bazasi vaqtincha ulanmayapti. Video saqlandi, lekin joylash yakunlanmadi. Iltimos, birozdan keyin qayta urinib ko'ring.",
+                ) from exc
+            print(f"[Kadiragram] Temporary database error while saving {action}; retry {attempt + 1}/4 in {delay}s")
+            await asyncio.sleep(delay)
+
 @app.post("/api/posts", status_code=status.HTTP_201_CREATED)
-def create_post(
+async def create_post(
     file: UploadFile = File(...),
     caption: str = Form(default=""),
     location: str = Form(default=""),
     filter_name: str = Form(default="normal"),
+    close_friends_only: bool = Form(default=False),
     current_user: dict = Depends(get_current_user),
 ):
     content_type = (file.content_type or "").lower()
+    extension = Path(file.filename or "").suffix.lower()
     if content_type.startswith("image/"):
         media_url = _save_uploaded_image(file, "posts")
-    elif content_type.startswith("video/"):
-        media_url = _save_uploaded_video(file, "posts")
+    elif content_type.startswith("video/") or extension in ALLOWED_VIDEO_EXTS:
+        media_url = await run_in_threadpool(_save_uploaded_video, file, "posts", 600)
     else:
         raise HTTPException(status_code=400, detail="Rasm yoki qo'llab-quvvatlanadigan video tanlang.")
     allowed_filters = {"normal", "warm", "cool", "vintage", "bw", "vivid", "fade", "dramatic"}
     clean_filter = filter_name if filter_name in allowed_filters else "normal"
-    with get_db() as conn:
-        cursor = conn.execute(
-            "INSERT INTO posts (user_id, image_url, caption, location, filter_name, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (current_user["id"], media_url, caption.strip()[:2200], location.strip()[:120], clean_filter, utc_now_iso()),
-        )
-        post_id = cursor.lastrowid
-        post = _fetch_post_dict(conn, post_id, current_user["id"], preview_comments=2)
+    async def save_post():
+        with get_db() as conn:
+            cursor = conn.execute(
+                "INSERT INTO posts (user_id, image_url, caption, location, filter_name, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (current_user["id"], media_url, caption.strip()[:2200], location.strip()[:120], clean_filter, utc_now_iso()),
+            )
+            post_id = cursor.lastrowid
+            post = _fetch_post_dict(conn, post_id, current_user["id"], preview_comments=2)
+            mention_targets = await _deliver_mention_messages(conn, caption, current_user, "post", post_id, media_url)
+        return post, mention_targets
+
+    post, mention_targets = await _retry_database_operation(save_post, "post")
+    await _push_mention_messages(mention_targets)
     return {"post": post}
 
 
 @app.post("/api/reels", status_code=status.HTTP_201_CREATED)
-def create_reel(
+async def create_reel(
     file: UploadFile = File(...),
     caption: str = Form(default=""),
     audio_name: str = Form(default="Original audio"),
@@ -1379,21 +1792,28 @@ def create_reel(
     current_user: dict = Depends(get_current_user),
 ):
     content_type = (file.content_type or "").lower()
+    extension = Path(file.filename or "").suffix.lower()
     if content_type.startswith("image/"):
         media_url = _save_uploaded_image(file, "reels")
-    elif content_type.startswith("video/"):
-        media_url = _save_uploaded_video(file, "reels")
+    elif content_type.startswith("video/") or extension in ALLOWED_VIDEO_EXTS:
+        media_url = await run_in_threadpool(_save_uploaded_video, file, "reels", 600)
     else:
         raise HTTPException(status_code=400, detail="Reel uchun rasm yoki video tanlang.")
     scale = min(1.5, max(0.5, float(media_scale)))
     media_type = _media_type_from_path(media_url)
-    with get_db() as conn:
-        cursor = conn.execute(
-            "INSERT INTO reels (user_id, media_url, media_type, media_scale, caption, audio_name, views_count, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
-            (current_user["id"], media_url, media_type, scale, caption.strip()[:2200], (audio_name.strip() or "Original audio")[:120], utc_now_iso()),
-        )
-        reel_id = cursor.lastrowid
-        reel = _fetch_reel_dict(conn, reel_id, current_user["id"])
+    async def save_reel():
+        with get_db() as conn:
+            cursor = conn.execute(
+                "INSERT INTO reels (user_id, media_url, media_type, media_scale, caption, audio_name, views_count, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+                (current_user["id"], media_url, media_type, scale, caption.strip()[:2200], (audio_name.strip() or "Original audio")[:120], utc_now_iso()),
+            )
+            reel_id = cursor.lastrowid
+            reel = _fetch_reel_dict(conn, reel_id, current_user["id"])
+            mention_targets = await _deliver_mention_messages(conn, caption, current_user, "reel", reel_id, media_url)
+        return reel, mention_targets
+
+    reel, mention_targets = await _retry_database_operation(save_reel, "reel")
+    await _push_mention_messages(mention_targets)
     return {"reel": reel}
 
 
@@ -1432,17 +1852,19 @@ def delete_reel(reel_id: int, current_user: dict = Depends(get_current_user)):
 
 
 @app.post("/api/stories", status_code=status.HTTP_201_CREATED)
-def create_story(
+async def create_story(
     file: UploadFile = File(...),
     caption: str = Form(default=""),
     filter_name: str = Form(default="normal"),
+    close_friends_only: bool = Form(default=False),
     current_user: dict = Depends(get_current_user),
 ):
     content_type = (file.content_type or "").lower()
+    extension = Path(file.filename or "").suffix.lower()
     if content_type.startswith("image/"):
         media_url = _save_uploaded_image(file, "stories", max_dim=1440)
-    elif content_type.startswith("video/"):
-        media_url = _save_uploaded_video(file, "stories")
+    elif content_type.startswith("video/") or extension in ALLOWED_VIDEO_EXTS:
+        media_url = await run_in_threadpool(_save_uploaded_video, file, "stories")
     else:
         raise HTTPException(status_code=400, detail="Hikoya uchun rasm yoki video tanlang.")
     now = datetime.now(timezone.utc)
@@ -1450,12 +1872,22 @@ def create_story(
     expires_at = "9999-12-31T23:59:59+00:00"
     allowed_filters = {"normal", "warm", "cool", "vintage", "bw", "vivid", "fade", "dramatic"}
     clean_filter = filter_name if filter_name in allowed_filters else "normal"
-    with get_db() as conn:
-        cursor = conn.execute(
-            "INSERT INTO stories (user_id, image_url, caption, filter_name, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (current_user["id"], media_url, caption.strip()[:500], clean_filter, now.isoformat(), expires_at),
-        )
-        story_id = cursor.lastrowid
+    async def save_story():
+        with get_db() as conn:
+            try:
+                conn.execute("ALTER TABLE stories ADD COLUMN close_friends_only INTEGER NOT NULL DEFAULT 0")
+            except Exception:
+                pass
+            cursor = conn.execute(
+                "INSERT INTO stories (user_id, image_url, caption, filter_name, created_at, expires_at, close_friends_only) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (current_user["id"], media_url, caption.strip()[:500], clean_filter, now.isoformat(), expires_at, int(close_friends_only)),
+            )
+            story_id = cursor.lastrowid
+            mention_targets = await _deliver_mention_messages(conn, caption, current_user, "story", story_id, media_url)
+        return story_id, mention_targets
+
+    story_id, mention_targets = await _retry_database_operation(save_story, "story")
+    await _push_mention_messages(mention_targets)
     return {"story": {"id": story_id, "image_url": media_url, "caption": caption.strip()[:500], "expires_at": expires_at}}
 
 
@@ -1482,6 +1914,9 @@ def list_stories(current_user: dict = Depends(get_current_user)):
                   SELECT 1 FROM follows f
                   WHERE f.follower_id = ? AND f.following_id = s.user_id
               ))
+              AND (COALESCE(s.close_friends_only, 0) = 0 OR s.user_id = ? OR EXISTS (
+                  SELECT 1 FROM close_friends cf WHERE cf.owner_id = s.user_id AND cf.friend_id = ?
+              ))
               AND NOT EXISTS (
                   SELECT 1 FROM blocked_users b
                   WHERE (b.blocker_id = ? AND b.blocked_id = s.user_id)
@@ -1489,7 +1924,7 @@ def list_stories(current_user: dict = Depends(get_current_user)):
               )
             ORDER BY s.created_at ASC
             """,
-            (me, me, now, me, me, me, me),
+            (me, me, now, me, me, me, me, me, me),
         ).fetchall()
 
         groups_by_user = {}
@@ -1631,6 +2066,64 @@ def toggle_story_like(story_id: int, current_user: dict = Depends(get_current_us
         ).fetchone()[0]
     return {"is_liked": is_liked, "likes_count": likes_count}
 
+
+
+@app.post("/api/posts/{post_id}/repost")
+def toggle_post_repost(post_id: int, current_user: dict = Depends(get_current_user)):
+    me = int(current_user["id"])
+    with get_db() as conn:
+        post = conn.execute("SELECT id, user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if not post:
+            raise HTTPException(status_code=404, detail="Post topilmadi.")
+        _require_user_content_access(conn, post["user_id"], me)
+        existing = conn.execute(
+            "SELECT 1 FROM post_reposts WHERE post_id = ? AND user_id = ?", (post_id, me)
+        ).fetchone()
+        if existing:
+            conn.execute("DELETE FROM post_reposts WHERE post_id = ? AND user_id = ?", (post_id, me))
+            is_reposted = False
+        else:
+            conn.execute(
+                "INSERT INTO post_reposts (user_id, post_id, created_at) VALUES (?, ?, ?)",
+                (me, post_id, utc_now_iso()),
+            )
+            is_reposted = True
+        reposts_count = conn.execute(
+            "SELECT COUNT(*) FROM post_reposts WHERE post_id = ?", (post_id,)
+        ).fetchone()[0]
+    return {"is_reposted": is_reposted, "reposts_count": reposts_count, "post_id": post_id}
+
+
+@app.get("/api/posts/saved")
+def list_saved_posts(current_user: dict = Depends(get_current_user)):
+    """Return the current user's saved posts for the profile's Saved tab."""
+    me = int(current_user["id"])
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT p.id
+            FROM bookmarks b
+            JOIN posts p ON p.id = b.post_id
+            JOIN users u ON u.id = p.user_id
+            WHERE b.user_id = ?
+              AND (p.user_id = ? OR u.is_private = 0 OR EXISTS (
+                  SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = p.user_id
+              ))
+              AND NOT EXISTS (
+                  SELECT 1 FROM blocked_users bu
+                  WHERE (bu.blocker_id = ? AND bu.blocked_id = p.user_id)
+                     OR (bu.blocker_id = p.user_id AND bu.blocked_id = ?)
+              )
+            ORDER BY b.created_at DESC
+            """,
+            (me, me, me, me, me),
+        ).fetchall()
+        posts = []
+        for row in rows:
+            post = _fetch_post_dict(conn, row["id"], me, preview_comments=2)
+            if post:
+                posts.append(post)
+    return {"posts": posts}
 
 
 @app.post("/api/posts/{post_id}/bookmark")
@@ -1915,6 +2408,11 @@ async def create_post_comment(post_id: int, payload: ReelCommentRequest, current
     comment = {**dict(row), "is_verified": bool(row["is_verified"])}
     if notification_payload:
         await ws_manager.send_to_user(owner_id, {"type": "notification", "notification": notification_payload})
+    with get_db() as mention_conn:
+        post_media = mention_conn.execute("SELECT image_url FROM posts WHERE id = ?", (post_id,)).fetchone()
+        mention_targets = await _deliver_mention_messages(mention_conn, body, current_user, "post", post_id,
+            post_media["image_url"] if post_media else "", "izohda")
+    await _push_mention_messages(mention_targets)
     return {"comment": comment, "comments_count": comments_count}
 
 
@@ -1958,7 +2456,7 @@ async def create_comment_reply(comment_id: int, payload: ReelCommentRequest, cur
         raise HTTPException(status_code=400, detail="Javob 1–600 belgi bo'lishi kerak.")
     with get_db() as conn:
         comment = conn.execute(
-            """SELECT c.id, c.user_id, c.post_id, p.user_id AS post_owner_id
+            """SELECT c.id, c.user_id, c.post_id, p.user_id AS post_owner_id, p.image_url
                FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ?""",
             (comment_id,),
         ).fetchone()
@@ -1975,7 +2473,52 @@ async def create_comment_reply(comment_id: int, payload: ReelCommentRequest, cur
                FROM comment_replies r JOIN users u ON u.id = r.user_id WHERE r.id = ?""",
             (cursor.lastrowid,),
         ).fetchone()
-    return {"reply": {**dict(row), "is_verified": bool(row["is_verified"])}}
+        try:
+            mention_targets = await _deliver_mention_messages(
+                conn, body, current_user, "post", comment["post_id"], comment["image_url"], "izohda"
+            )
+        except Exception as exc:
+            # A mention/DM notification must never cancel a successfully written reply.
+            print(f"[Kadiragram] Reply mention delivery skipped: {exc}")
+            mention_targets = []
+    try:
+        await _notify_reply(comment["user_id"], current_user, comment["post_id"], None, row["created_at"])
+    except Exception as exc:
+        print(f"[Kadiragram] Reply notification skipped: {exc}")
+    try:
+        await _push_mention_messages(mention_targets)
+    except Exception as exc:
+        print(f"[Kadiragram] Reply mention push skipped: {exc}")
+    return {"reply": {**dict(row), "is_verified": bool(row["is_verified"]), "is_owner": me == comment["post_owner_id"]}}
+
+
+def _post_views_table(conn) -> None:
+    conn.execute("CREATE TABLE IF NOT EXISTS post_views (user_id INTEGER NOT NULL, post_id INTEGER NOT NULL, PRIMARY KEY (user_id, post_id))")
+
+
+@app.post("/api/posts/{post_id}/view")
+def record_post_view(post_id: int, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    with get_db() as conn:
+        post = conn.execute("SELECT user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if not post:
+            raise HTTPException(status_code=404, detail="Post topilmadi.")
+        _require_user_content_access(conn, post["user_id"], me)
+        _post_views_table(conn)
+        conn.execute("INSERT OR IGNORE INTO post_views (user_id, post_id) VALUES (?, ?)", (me, post_id))
+        count = conn.execute("SELECT COUNT(*) AS n FROM post_views WHERE post_id = ?", (post_id,)).fetchone()["n"]
+    return {"views_count": count}
+
+
+@app.get("/api/post-views")
+def post_view_counts(ids: str = Query(default="", max_length=2000), current_user: dict = Depends(get_current_user)):
+    wanted = [int(x) for x in ids.split(",") if x.isdigit()][:200]
+    views = {}
+    with get_db() as conn:
+        _post_views_table(conn)
+        for post_id in wanted:
+            views[post_id] = conn.execute("SELECT COUNT(*) AS n FROM post_views WHERE post_id = ?", (post_id,)).fetchone()["n"]
+    return {"views": views}
 
 
 @app.post("/api/reels/{reel_id}/view")
@@ -2022,6 +2565,32 @@ def record_reel_watch(reel_id: int, current_user: dict = Depends(get_current_use
             (me, reel_id),
         ).fetchone()["watch_count"]
     return {"watch_count": count}
+
+
+@app.post("/api/reels/{reel_id}/repost")
+def toggle_reel_repost(reel_id: int, current_user: dict = Depends(get_current_user)):
+    me = int(current_user["id"])
+    with get_db() as conn:
+        reel = conn.execute("SELECT id, user_id FROM reels WHERE id = ?", (reel_id,)).fetchone()
+        if not reel:
+            raise HTTPException(status_code=404, detail="Reel topilmadi.")
+        _require_user_content_access(conn, reel["user_id"], me)
+        existing = conn.execute(
+            "SELECT 1 FROM reel_reposts WHERE reel_id = ? AND user_id = ?", (reel_id, me)
+        ).fetchone()
+        if existing:
+            conn.execute("DELETE FROM reel_reposts WHERE reel_id = ? AND user_id = ?", (reel_id, me))
+            is_reposted = False
+        else:
+            conn.execute(
+                "INSERT INTO reel_reposts (user_id, reel_id, created_at) VALUES (?, ?, ?)",
+                (me, reel_id, utc_now_iso()),
+            )
+            is_reposted = True
+        reposts_count = conn.execute(
+            "SELECT COUNT(*) FROM reel_reposts WHERE reel_id = ?", (reel_id,)
+        ).fetchone()[0]
+    return {"is_reposted": is_reposted, "reposts_count": reposts_count, "reel_id": reel_id}
 
 
 @app.post("/api/reels/{reel_id}/bookmark")
@@ -2105,7 +2674,21 @@ def list_reel_comments(reel_id: int, current_user: dict = Depends(get_current_us
                WHERE c.reel_id = ? ORDER BY c.created_at ASC LIMIT 200""",
             (reel_id,),
         ).fetchall()
-    return {"comments": [{**dict(row), "is_verified": bool(row["is_verified"])} for row in rows]}
+        comments = [{**dict(row), "is_verified": bool(row["is_verified"]), "replies": []} for row in rows]
+        by_id = {c["id"]: c for c in comments}
+        replies = conn.execute(
+            """SELECT r.id, r.comment_id, r.user_id, r.body, r.created_at,
+                      u.username, u.full_name, u.avatar_url, u.is_verified
+               FROM reel_comment_replies r JOIN users u ON u.id = r.user_id
+               JOIN reel_comments c ON c.id = r.comment_id
+               WHERE c.reel_id = ? ORDER BY r.created_at ASC""",
+            (reel_id,),
+        ).fetchall()
+        for r in replies:
+            if r["comment_id"] in by_id:
+                by_id[r["comment_id"]]["replies"].append(
+                    {**dict(r), "is_verified": bool(r["is_verified"]), "is_owner": r["user_id"] == reel["user_id"]})
+    return {"comments": comments}
 
 
 @app.post("/api/reels/{reel_id}/comments", status_code=status.HTTP_201_CREATED)
@@ -2147,7 +2730,72 @@ async def create_reel_comment(reel_id: int, payload: ReelCommentRequest, current
     comment = {**dict(row), "is_verified": bool(row["is_verified"])}
     if notification_payload:
         await ws_manager.send_to_user(owner_id, {"type": "notification", "notification": notification_payload})
+    with get_db() as mention_conn:
+        reel_media = mention_conn.execute("SELECT media_url FROM reels WHERE id = ?", (reel_id,)).fetchone()
+        mention_targets = await _deliver_mention_messages(mention_conn, body, current_user, "reel", reel_id,
+            reel_media["media_url"] if reel_media else "", "izohda")
+    await _push_mention_messages(mention_targets)
     return {"comment": comment, "comments_count": comments_count}
+
+
+async def _notify_reply(recipient_id: int, actor: dict, post_id, reel_id, created_at: str):
+    if recipient_id == actor["id"]:
+        return
+    message = "izohingizga javob yozdi"
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO notifications (recipient_id, actor_id, type, post_id, reel_id, message, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+            (recipient_id, actor["id"], "comment_reply", post_id, reel_id, message, created_at),
+        )
+    await ws_manager.send_to_user(recipient_id, {"type": "notification", "notification": {
+        "actor_id": actor["id"], "actor_username": actor["username"], "type": "comment_reply",
+        "post_id": post_id, "reel_id": reel_id, "message": message, "created_at": created_at}})
+
+
+@app.post("/api/reel-comments/{comment_id}/replies", status_code=status.HTTP_201_CREATED)
+async def create_reel_comment_reply(comment_id: int, payload: ReelCommentRequest, current_user: dict = Depends(get_current_user)):
+    me = current_user["id"]
+    body = payload.body.strip()
+    if not body or len(body) > 600:
+        raise HTTPException(status_code=400, detail="Javob 1–600 belgi bo'lishi kerak.")
+    with get_db() as conn:
+        comment = conn.execute(
+            """SELECT c.user_id, c.reel_id, r.user_id AS owner_id, r.media_url
+               FROM reel_comments c JOIN reels r ON r.id = c.reel_id WHERE c.id = ?""",
+            (comment_id,),
+        ).fetchone()
+        if not comment:
+            raise HTTPException(status_code=404, detail="Komment topilmadi.")
+        _require_user_content_access(conn, comment["owner_id"], me)
+        reply_id = conn.execute(
+            "INSERT INTO reel_comment_replies (comment_id, user_id, body, created_at) VALUES (?, ?, ?, ?) RETURNING id",
+            (comment_id, me, body, utc_now_iso()),
+        ).fetchone()["id"]
+        row = conn.execute(
+            """SELECT r.id, r.comment_id, r.user_id, r.body, r.created_at,
+                      u.username, u.full_name, u.avatar_url, u.is_verified
+               FROM reel_comment_replies r JOIN users u ON u.id = r.user_id
+               WHERE r.id = ?""",
+            (reply_id,),
+        ).fetchone()
+        mention_targets = await _deliver_mention_messages(conn, body, current_user, "reel", comment["reel_id"],
+            comment["media_url"], "izohda")
+    await _notify_reply(comment["user_id"], current_user, None, comment["reel_id"], row["created_at"])
+    await _push_mention_messages(mention_targets)
+    return {"reply": {**dict(row), "is_verified": bool(row["is_verified"]), "is_owner": me == comment["owner_id"]}}
+
+
+@app.get("/api/mention-users")
+def mention_users(q: str = Query(default="", max_length=30), current_user: dict = Depends(get_current_user)):
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT id, username, full_name, avatar_url FROM users
+               WHERE id != ? AND (username LIKE ? OR full_name LIKE ?)
+               ORDER BY username LIMIT 100""",
+            (current_user["id"], f"%{q}%", f"%{q}%"),
+        ).fetchall()
+        users = [dict(r) for r in rows if not _is_blocked(conn, current_user["id"], r["id"])]
+    return {"users": users}
 
 
 @app.get("/api/notifications")
@@ -2278,14 +2926,47 @@ def _get_profile_by_username(username: str, me: int) -> dict[str, Any]:
         user = _serialize_user_stats(conn, uid, me)
         can_view_content = _can_view_user_content(conn, uid, me)
         user["can_view_content"] = can_view_content
+        reposts = []
         if can_view_content:
             post_rows = conn.execute("SELECT id FROM posts WHERE user_id = ? ORDER BY created_at DESC", (uid,)).fetchall()
             posts = [_fetch_post_dict(conn, r["id"], me, preview_comments=0) for r in post_rows]
             reel_rows = conn.execute("SELECT id FROM reels WHERE user_id = ? ORDER BY created_at DESC", (uid,)).fetchall()
             reels = [_fetch_reel_dict(conn, r["id"], me) for r in reel_rows]
+            repost_rows = conn.execute(
+                """
+                SELECT 'post' AS content_type, pr.post_id AS content_id, pr.created_at AS reposted_at,
+                       p.user_id AS owner_id
+                FROM post_reposts pr JOIN posts p ON p.id = pr.post_id
+                WHERE pr.user_id = ?
+                UNION ALL
+                SELECT 'reel' AS content_type, rr.reel_id AS content_id, rr.created_at AS reposted_at,
+                       r.user_id AS owner_id
+                FROM reel_reposts rr JOIN reels r ON r.id = rr.reel_id
+                WHERE rr.user_id = ?
+                ORDER BY reposted_at DESC
+                LIMIT 100
+                """,
+                (uid, uid),
+            ).fetchall()
+            for repost_row in repost_rows:
+                if not _can_view_user_content(conn, int(repost_row["owner_id"]), me):
+                    continue
+                if repost_row["content_type"] == "post":
+                    content = _fetch_post_dict(conn, int(repost_row["content_id"]), me, preview_comments=0)
+                else:
+                    content = _fetch_reel_dict(conn, int(repost_row["content_id"]), me)
+                if content:
+                    content["content_type"] = repost_row["content_type"]
+                    content["reposted_at"] = repost_row["reposted_at"]
+                    reposts.append(content)
         else:
-            posts, reels = [], []
-    return {"user": user, "posts": [p for p in posts if p], "reels": [r for r in reels if r]}
+            posts, reels, reposts = [], [], []
+    return {
+        "user": user,
+        "posts": [p for p in posts if p],
+        "reels": [r for r in reels if r],
+        "reposts": reposts,
+    }
 
 
 @app.get("/api/profiles")
@@ -2436,13 +3117,19 @@ def upload_avatar(file: UploadFile = File(...), current_user: dict = Depends(get
 
 
 @app.get("/uploads/{file_path:path}")
-def serve_upload(file_path: str, media_token: Optional[str] = Query(default=None)):
+def serve_upload(
+    file_path: str,
+    request: Request,
+    media_token: Optional[str] = Query(default=None),
+):
     uploads_root = UPLOADS_DIR.resolve()
     full_path = (uploads_root / file_path).resolve()
     try:
         full_path.relative_to(uploads_root)
     except ValueError:
         raise HTTPException(status_code=404, detail="Fayl topilmadi.")
+    if not full_path.is_file():
+        _restore_media(file_path.replace("\\", "/"), full_path)
     if not full_path.is_file():
         raise HTTPException(status_code=404, detail="Fayl topilmadi.")
 
@@ -2466,7 +3153,48 @@ def serve_upload(file_path: str, media_token: Optional[str] = Query(default=None
                 if not viewer_id:
                     raise HTTPException(status_code=401, detail="Yopiq akkaunt kontentini ko'rish uchun ruxsat kerak.")
                 _require_user_content_access(conn, owner_id, viewer_id)
-    return FileResponse(str(full_path))
+    # Browsers request byte ranges for video playback, scrubbing and previews.
+    # Honor a single Range header so mobile Safari can stream MP4 reliably.
+    range_header = request.headers.get("range")
+    if range_header:
+        match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
+        file_size = full_path.stat().st_size
+        if not match or (not match.group(1) and not match.group(2)):
+            raise HTTPException(status_code=416, detail="Video diapazoni noto'g'ri.", headers={"Content-Range": f"bytes */{file_size}"})
+        if not match.group(1):
+            suffix_length = int(match.group(2))
+            start = max(0, file_size - suffix_length)
+            end = file_size - 1
+        else:
+            start = int(match.group(1))
+            end = min(int(match.group(2)) if match.group(2) else file_size - 1, file_size - 1)
+        if start >= file_size or end < start:
+            raise HTTPException(status_code=416, detail="Video diapazoni mavjud emas.", headers={"Content-Range": f"bytes */{file_size}"})
+        length = end - start + 1
+
+        def stream_file():
+            with full_path.open("rb") as source:
+                source.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = source.read(min(1024 * 1024, remaining))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+                    yield chunk
+
+        media_type = mimetypes.guess_type(full_path.name)[0] or "application/octet-stream"
+        return StreamingResponse(
+            stream_file(),
+            status_code=206,
+            media_type=media_type,
+            headers={
+                "Accept-Ranges": "bytes",
+                "Content-Length": str(length),
+                "Content-Range": f"bytes {start}-{end}/{file_size}",
+            },
+        )
+    return FileResponse(str(full_path), headers={"Accept-Ranges": "bytes"})
 
 
 app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
@@ -2618,6 +3346,35 @@ def unblock_user(username: str, current_user: dict = Depends(get_current_user)):
         if not target:
             raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
         conn.execute("DELETE FROM blocked_users WHERE blocker_id = ? AND blocked_id = ?", (current_user["id"], target["id"]))
+    return {"blocked": False}
+
+
+@app.post("/api/blocks/{target_id}")
+def block_user_by_id(target_id: int, current_user: dict = Depends(get_current_user)):
+    """Create a block record; keep this operation independent of follow tables."""
+    me = int(current_user["id"])
+    if target_id == me:
+        raise HTTPException(status_code=400, detail="O'zingizni bloklay olmaysiz.")
+    with get_db() as conn:
+        target = conn.execute("SELECT id FROM users WHERE id = ?", (target_id,)).fetchone()
+        if target is None:
+            raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
+        conn.execute(
+            "INSERT INTO blocked_users (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) "
+            "ON CONFLICT (blocker_id, blocked_id) DO NOTHING",
+            (me, target_id, utc_now_iso()),
+        )
+    return {"blocked": True}
+
+
+@app.delete("/api/blocks/{target_id}")
+def unblock_user_by_id(target_id: int, current_user: dict = Depends(get_current_user)):
+    me = int(current_user["id"])
+    with get_db() as conn:
+        conn.execute(
+            "DELETE FROM blocked_users WHERE blocker_id = ? AND blocked_id = ?",
+            (me, target_id),
+        )
     return {"blocked": False}
 
 
