@@ -18,7 +18,8 @@ async function startBroadcast(){if(liveStarted||broadcastStarting)return;broadca
 async function join(name,user){try{const d=await api("/api/live/join",{room_name:name});list.classList.add("hidden");await connectRoom(d,false,user);}catch(e){alert(e.message);}}
 async function sendComment(text,sticker=false){if(!room||!text.trim())return;const msg={type:"comment",username:room.localParticipant.name||room.localParticipant.identity,text:text.trim(),sticker};await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(msg)),{reliable:true});addComment(msg.username,msg.text,sticker);}
 async function finish(stop){resButton.classList.add("hidden");try{if(viewerTimer)clearInterval(viewerTimer);viewerTimer=null;if(stop&&roomName)await api("/api/live/stop",{room_name:roomName});if(room)await room.disconnect();}catch(e){console.warn(e);}room=null;roomName="";liveStarted=false;overlay.classList.remove("active");$("#kg-live-viewers-sheet").classList.add("hidden");$("#kg-live-comments").innerHTML="";$("#kg-live-remote-video")?.remove();$("#camera-record-btn")?.classList.remove("recording");window.kgStopLiveCamera?.();list.classList.add("hidden");}
-document.addEventListener("click",e=>{const tab=e.target.closest('[data-create-mode="live"]');if(tab){e.preventDefault();e.stopImmediatePropagation();showCamera();}},true);
+// app.js routes the live tab directly here, bypassing the upload form.
+window.kgOpenLiveCamera=showCamera;
 
 document.addEventListener("click",e=>{if(e.target.closest("#camera-close-btn")&&cameraPanel()?.classList.contains("is-live")){e.preventDefault();e.stopImmediatePropagation();if(liveStarted)finish(true);else window.kgStopLiveCamera?.();}},true);
 $("#kg-live-viewer-count").onclick=async()=>{$("#kg-live-viewers-sheet").classList.remove("hidden");await loadViewers();};
