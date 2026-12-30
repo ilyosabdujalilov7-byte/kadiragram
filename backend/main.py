@@ -793,8 +793,15 @@ async def live_viewers(room_name: str, current_user: dict = Depends(get_current_
         raise HTTPException(status_code=400, detail="Jonli efir manzili noto'g'ri.")
     lk = lkapi.LiveKitAPI(host, api_key=key, api_secret=secret)
     try:
+        rooms = await lk.room.list_rooms(lkapi.ListRoomsRequest(names=[room_name]))
+        if not rooms.rooms:
+            raise HTTPException(status_code=404, detail="Jonli efir tugagan.")
+        meta = json.loads(rooms.rooms[0].metadata or "{}")
+        if meta.get("app") != "kadiragram_live":
+            raise HTTPException(status_code=404, detail="Jonli efir topilmadi.")
         result = await lk.room.list_participants(lkapi.ListParticipantsRequest(room=room_name))
-        return {"viewers": [{"username": p.name or p.identity, "identity": p.identity} for p in result.participants]}
+        viewers = [{"username": p.name or p.identity, "identity": p.identity} for p in result.participants if p.identity != "u-" + str(meta.get("host_id", ""))]
+        return {"viewers": viewers}
     finally:
         await lk.aclose()
 
