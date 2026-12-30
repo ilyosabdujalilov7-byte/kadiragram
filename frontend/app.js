@@ -5952,6 +5952,12 @@
       });
     });
 
+    $("#home-live-broadcast-btn")?.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (typeof window.kgOpenLiveCamera === "function") window.kgOpenLiveCamera();
+      else showToast("Jonli efir kamerasi yuklanmadi. Sahifani yangilang.", "alert");
+    });
+
     $("#new-posts-banner")?.addEventListener("click", () => {
       $("#new-posts-banner").classList.add("hidden");
       loadFeed();
