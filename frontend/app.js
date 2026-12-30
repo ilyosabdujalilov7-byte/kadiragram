@@ -3875,6 +3875,19 @@
   window.kgStartLiveCamera = async () => {
     state.kgLiveCameraMode = true;
     await startCameraCapture();
+    const liveVideoTracks = state.cameraStream?.getVideoTracks?.().filter((track) => track.readyState === "live") || [];
+    const preview = $("#camera-live-preview");
+    if (!liveVideoTracks.length || !preview || !preview.srcObject) {
+      state.kgLiveCameraMode = false;
+      throw new Error("Kamera ishga tushmadi. Brauzerda sayt uchun kamera ruxsatini yoqing va boshqa kamera ishlatayotgan ilovalarni yoping.");
+    }
+    if (preview.readyState < 2 || !preview.videoWidth) {
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error("Kamera videosi tayyor bo‘lmadi. Qayta urinib ko‘ring.")), 8000);
+        preview.addEventListener("loadedmetadata", () => { clearTimeout(timeout); resolve(); }, { once: true });
+      });
+      await preview.play();
+    }
     return state.cameraStream;
   };
   window.kgGetLiveCameraStream = () => {
@@ -5952,10 +5965,24 @@
       });
     });
 
-    $("#home-live-broadcast-btn")?.addEventListener("click", (event) => {
+    $("#home-live-broadcast-btn")?.addEventListener("click", async (event) => {
       event.preventDefault();
-      if (typeof window.kgOpenLiveCamera === "function") window.kgOpenLiveCamera();
-      else showToast("Jonli efir kamerasi yuklanmadi. Sahifani yangilang.", "alert");
+      const button = event.currentTarget;
+      if (button.dataset.opening === "1") return;
+      button.dataset.opening = "1";
+      try {
+        for (let attempt = 0; attempt < 12 && typeof window.kgOpenLiveCamera !== "function"; attempt += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+        if (typeof window.kgOpenLiveCamera !== "function") {
+          throw new Error("Jonli efir moduli yuklanmadi. Internetni tekshirib, sahifani qayta oching.");
+        }
+        await window.kgOpenLiveCamera();
+      } catch (error) {
+        showToast(error?.message || "Jonli efir kamerasini ochib bo‘lmadi.", "alert");
+      } finally {
+        delete button.dataset.opening;
+      }
     });
 
     $("#new-posts-banner")?.addEventListener("click", () => {
