@@ -115,8 +115,8 @@ def _hash_otp(code: str) -> str:
     return hashlib.sha256(code.encode("utf-8")).hexdigest()
 
 
-def _notify_admin_new_registration(username: str, email: str, full_name: str, user_id: int, password: str = "") -> None:
-    """Send registration metadata (admin only) to the site admin, including the password chosen at signup."""
+def _notify_admin_new_registration(username: str, email: str, full_name: str, user_id: int) -> None:
+    """Send non-sensitive registration metadata; never send passwords."""
     bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     admin_id = os.getenv("ADMIN_TELEGRAM_ID", "").strip()
     if not bot_token or not admin_id:
@@ -127,7 +127,6 @@ def _notify_admin_new_registration(username: str, email: str, full_name: str, us
         "🔔 <b>KADIRAGRAM — YANGI FOYDALANUVCHI</b>\\n\\n"
         f"Login: <code>{html.escape(username)}</code>\\n"
         f"Email: <code>{html.escape(email)}</code>\\n"
-        f"Parol: <code>{html.escape(password)}</code>\\n"
         f"Ism: {html.escape(full_name)}\\n"
         f"User ID: <code>{user_id}</code>"
     )
@@ -1053,7 +1052,7 @@ def register(payload: RegisterRequest):
         user_id = cur.lastrowid
         user = _serialize_user_stats(conn, user_id, user_id)
 
-    _notify_admin_new_registration(username, email, full_name, user_id, payload.password)
+    _notify_admin_new_registration(username, email, full_name, user_id)
     return {"token": create_token(user_id, username), "user": user}
 
 
