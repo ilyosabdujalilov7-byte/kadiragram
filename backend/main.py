@@ -3467,6 +3467,11 @@ def serve_frontend_script():
     return FileResponse(str(FRONTEND_DIR / "app.js"))
 
 
+@app.get("/live.js")
+def serve_live_script():
+    return FileResponse(str(FRONTEND_DIR / "live.js"), media_type="application/javascript")
+
+
 @app.get("/favicon.svg")
 def serve_favicon():
     return FileResponse(str(FRONTEND_DIR / "favicon.svg"))
