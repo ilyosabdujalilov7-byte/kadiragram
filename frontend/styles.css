@@ -8038,3 +8038,71 @@ html[data-theme="dark"] #create-modal textarea::placeholder {
   .feed-mode-switch .live-feed-mode-btn { gap: 5px; }
   .feed-mode-switch .live-broadcast-logo { width: 17px; height: 17px; flex-basis: 17px; }
 }
+
+
+/* Kadiragram mobile polish: keep navigation clear of iPhone safe areas. */
+@media (max-width: 860px) {
+  #app-view .bottom-nav {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 10px) !important;
+    width: auto !important;
+    height: 62px !important;
+    min-height: 62px !important;
+    padding: 6px 9px !important;
+    gap: 7px !important;
+    border: 1px solid rgba(75, 125, 255, .30) !important;
+    border-radius: 22px !important;
+    background: rgba(14, 25, 58, .76) !important;
+    box-shadow: 0 8px 30px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.12) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    backdrop-filter: blur(22px) saturate(1.5);
+  }
+  #app-view .bottom-nav-item {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    height: 46px !important;
+    min-height: 46px !important;
+    border-radius: 15px !important;
+  }
+  #app-view .bottom-nav-item.active {
+    background: rgba(48, 105, 235, .34) !important;
+    border: 1px solid rgba(112, 157, 255, .38) !important;
+    color: #fff !important;
+  }
+  #app-view.reels-active .bottom-nav {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 10px) !important;
+    height: 62px !important;
+    min-height: 62px !important;
+    padding: 6px 9px !important;
+  }
+  #app-view.reels-active #view-reels {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    height: calc(100dvh - 82px - env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #app-view.reels-active #view-reels .reel-card {
+    height: 100% !important;
+    min-height: 0 !important;
+    flex-basis: 100% !important;
+  }
+  #reel-comments-modal .reel-comment-form,
+  #post-comments-modal .post-comments-form {
+    padding-left: max(18px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(18px, env(safe-area-inset-right, 0px)) !important;
+  }
+}
+
+/* A liked Reel colors only its heart; the count and label stay white. */
+#view-reels .reel-action-btn.liked {
+  color: #fff !important;
+}
+#view-reels .reel-action-btn.liked .reel-action-icon {
+  color: #ff315d !important;
+}
+
+/* Follow controls should be softly rounded, not fully pill-shaped. */
+#view-reels .reel-follow-pill {
+  border-radius: 12px !important;
+  padding: 6px 13px !important;
+}
